@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Minero de Bloques</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b1220; overflow: hidden; font-family: system-ui, sans-serif; color: #e2e8f0; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    /* Transición mientras el iframe cambia de mapa (aquí podría ir un anuncio) */
+    #viaje {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: #0b1220; color: #cbd5e1; font: 600 1rem system-ui, sans-serif; z-index: 10;
+    }
+
+    /* Pantalla de perfil */
+    #perfil {
+      position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+      background: #0b1220; padding: 16px; box-sizing: border-box; overflow-y: auto;
+    }
+    #perfil.oculto { display: none; }
+    .tarjeta {
+      width: 100%; max-width: 360px; background: #111c33; border: 1px solid #1e2d4d; border-radius: 16px;
+      padding: 22px 20px; box-sizing: border-box; margin: auto;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.3rem; text-align: center; }
+    .sub { margin: 0 0 18px; text-align: center; font-size: 0.82rem; color: #94a3b8; }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: #94a3b8; margin: 14px 0 6px; }
+    #nombre {
+      width: 100%; box-sizing: border-box; font: 700 1.6rem system-ui, sans-serif; letter-spacing: 0.25em;
+      text-align: center; text-transform: uppercase; padding: 10px; border-radius: 10px;
+      border: 2px solid #334155; background: #0b1220; color: #f8fafc; outline: none;
+    }
+    #nombre:focus { border-color: #fbbf24; }
+    #nombre.mal { border-color: #ef4444; }
+    #nombre.bien { border-color: #22c55e; }
+    .estado { min-height: 1.1em; margin-top: 5px; font-size: 0.75rem; text-align: center; color: #94a3b8; }
+    .estado.mal { color: #f87171; }
+    .estado.bien { color: #4ade80; }
+    #colores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .col {
+      position: relative; aspect-ratio: 1; border-radius: 10px; border: 3px solid transparent; padding: 0;
+      cursor: pointer; box-sizing: border-box;
+    }
+    .col.sel { border-color: #fff; box-shadow: 0 0 0 2px #fbbf24; }
+    .col.ocupado { opacity: 0.25; cursor: not-allowed; }
+    .col.ocupado::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
+    #vista { display: flex; flex-direction: column; align-items: center; margin: 16px 0 2px; gap: 4px; }
+    #vista .tag { margin-bottom: 24px; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.1em; }
+    #vista .cuerpo { width: 34px; height: 38px; border-radius: 6px; position: relative; }
+    #vista .cuerpo::before { content: ''; position: absolute; left: 6px; top: -14px; width: 22px; height: 18px; background: #fcd9b0; border-radius: 6px 6px 3px 3px; }
+    #vista .cuerpo::after { content: ''; position: absolute; left: 4px; top: -20px; width: 26px; height: 9px; background: #eab308; border-radius: 8px 8px 0 0; }
+    button.principal {
+      width: 100%; margin-top: 18px; padding: 13px; font: 700 1rem system-ui, sans-serif; border: 0; border-radius: 10px;
+      background: #fbbf24; color: #1c1917; cursor: pointer;
+    }
+    button.principal:disabled { opacity: 0.45; cursor: default; }
+    button.sec { width: 100%; margin-top: 8px; padding: 10px; font: 600 0.85rem system-ui, sans-serif; border: 1px solid #334155; border-radius: 10px; background: transparent; color: #cbd5e1; cursor: pointer; display: none; }
+    #msg { margin-top: 12px; min-height: 1.1em; text-align: center; font-size: 0.8rem; color: #f87171; }
+  </style>
+</head>
+<body>
+  <iframe id="juego" title="Minero de Bloques" allow="fullscreen"></iframe>
+  <div id="viaje"></div>
+
+  <div id="perfil">
+    <div class="tarjeta">
+      <h1>⛏️ Minero de Bloques</h1>
+      <p class="sub">Elige tu nombre y el color de tu minero. Así te verán los demás.</p>
+
+      <label for="nombre">Nombre (hasta 4 letras o números)</label>
+      <input id="nombre" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      <div id="estadoNombre" class="estado"></div>
+
+      <label>Color</label>
+      <div id="colores"></div>
+
+      <div id="vista"><span class="tag" id="vistaTag"></span><div class="cuerpo" id="vistaCuerpo"></div></div>
+
+      <button class="principal" id="entrar" disabled>Cargando…</button>
+      <button class="sec" id="sinConexion">Entrar sin registrar (sin conexión)</button>
+      <div id="msg"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, getDocs, collection, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyByACwwNrf4FR6XuI8LFqzZb27pwM_NJoM",
+      authDomain: "minero-1441d.firebaseapp.com",
+      projectId: "minero-1441d",
+      storageBucket: "minero-1441d.firebasestorage.app",
+      messagingSenderId: "448628476066",
+      appId: "1:448628476066:web:5d3625adbcd6f8ad71affb",
+      measurementId: "G-0TS0Y8V82T"
+    };
+
+    const MAPA_INICIAL = 'mapa_uno.html';
+    const PALETA = ['#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e','#10b981','#14b8a6',
+                    '#06b6d4','#0ea5e9','#3b82f6','#1d4ed8','#6366f1','#8b5cf6','#a855f7','#d946ef',
+                    '#ec4899','#f43f5e','#78350f','#64748b','#f8fafc','#1f2937','#fda4af','#a3e635'];
+
+    const $ = function(id) { return document.getElementById(id); };
+    const inNombre = $('nombre'), estadoNombre = $('estadoNombre'), cont = $('colores');
+    const btn = $('entrar'), msg = $('msg'), sinCon = $('sinConexion');
+    const juego = $('juego'), viaje = $('viaje');
+
+    let db = null, uid = null;
+    let ocupados = {};          // color (hex minúscula) -> true si lo tiene otra persona
+    let colorSel = null;
+    let nombreOk = false;       // el nombre es válido y está libre (o es el mío)
+    let chequeo = 0;
+
+    const keyColor = function(c) { return c.slice(1).toLowerCase(); };
+    const refN = function(n) { return doc(db, 'mundo', 'registro', 'nombres', n); };
+    const refC = function(k) { return doc(db, 'mundo', 'registro', 'colores', k); };
+    const refP = function(u) { return doc(db, 'mundo', 'registro', 'perfiles', u); };
+
+    function limpiar(v) { return v.toUpperCase().replace(/[^A-Z0-9Ñ]/g, '').slice(0, 4); }
+
+    // ----- Pantalla -----
+    function dibujarColores() {
+      cont.innerHTML = '';
+      PALETA.forEach(function(c) {
+        const b = document.createElement('button');
+        const k = keyColor(c);
+        b.className = 'col' + (ocupados[k] ? ' ocupado' : '') + (colorSel === c ? ' sel' : '');
+        b.style.background = c;
+        b.type = 'button';
+        b.setAttribute('aria-label', 'Color ' + c);
+        b.addEventListener('click', function() {
+          if (ocupados[k]) { setMsg('Ese color ya lo tiene otro jugador.'); return; }
+          colorSel = c; setMsg(''); dibujarColores(); actualizar();
+        });
+        cont.appendChild(b);
+      });
+    }
+    function actualizar() {
+      $('vistaTag').textContent = inNombre.value || '····';
+      $('vistaTag').style.color = colorSel || '#94a3b8';
+      $('vistaCuerpo').style.background = colorSel || '#475569';
+      btn.disabled = !(nombreOk && colorSel);
+    }
+    function setMsg(t) { msg.textContent = t || ''; }
+    function setEstado(t, cls) { estadoNombre.textContent = t; estadoNombre.className = 'estado ' + (cls || ''); inNombre.className = cls || ''; }
+
+    // ----- Comprobar si el nombre está libre -----
+    inNombre.addEventListener('input', function() {
+      inNombre.value = limpiar(inNombre.value);
+      nombreOk = false; actualizar(); setMsg('');
+      const n = inNombre.value;
+      const mio = ++chequeo;
+      if (!n) { setEstado(''); return; }
+      if (!db) { setEstado('Sin conexión: no se puede comprobar', 'mal'); return; }
+      setEstado('Comprobando…');
+      getDoc(refN(n)).then(function(s) {
+        if (mio !== chequeo) return;
+        if (s.exists() && s.data().uid !== uid) { setEstado('Ese nombre ya está en uso', 'mal'); nombreOk = false; }
+        else { setEstado('Nombre disponible', 'bien'); nombreOk = true; }
+        actualizar();
+      }).catch(function() { if (mio === chequeo) setEstado('No se pudo comprobar', 'mal'); });
+    });
+
+    // ----- Guardar perfil (nombre y color únicos) -----
+    async function registrar(nombre, color) {
+      const k = keyColor(color);
+      await runTransaction(db, async function(tx) {
+        const sn = await tx.get(refN(nombre));
+        const sc = await tx.get(refC(k));
+        const sp = await tx.get(refP(uid));
+        if (sn.exists() && sn.data().uid !== uid) throw new Error('NOMBRE');
+        if (sc.exists() && sc.data().uid !== uid) throw new Error('COLOR');
+        if (sp.exists()) {   // libera lo que tenía antes, para que otros puedan usarlo
+          const o = sp.data();
+          if (o.nombre && o.nombre !== nombre) tx.delete(refN(o.nombre));
+          if (o.color && o.color !== k) tx.delete(refC(o.color));
+        }
+        tx.set(refN(nombre), { uid: uid });
+        tx.set(refC(k), { uid: uid });
+        tx.set(refP(uid), { nombre: nombre, color: k });
+      });
+    }
+
+    function entrar(nombre, color) {
+      try { localStorage.setItem('minero-perfil', JSON.stringify({ nombre: nombre, color: color })); } catch (e) {}
+      $('perfil').classList.add('oculto');
+      juego.src = MAPA_INICIAL;
+    }
+
+    btn.addEventListener('click', async function() {
+      const nombre = inNombre.value, color = colorSel;
+      if (!nombre || !color) return;
+      btn.disabled = true; btn.textContent = 'Guardando…'; setMsg('');
+      try {
+        await registrar(nombre, color);
+        entrar(nombre, color);
+      } catch (e) {
+        btn.textContent = 'Entrar';
+        if (e && e.message === 'NOMBRE') { setEstado('Ese nombre ya está en uso', 'mal'); nombreOk = false; }
+        else if (e && e.message === 'COLOR') { setMsg('Alguien acaba de tomar ese color. Elige otro.'); await cargarOcupados(); colorSel = null; dibujarColores(); }
+        else { setMsg('No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.'); console.warn(e); }
+        actualizar();
+      }
+    });
+
+    sinCon.addEventListener('click', function() {
+      const n = limpiar(inNombre.value) || 'MINE';
+      entrar(n, colorSel || PALETA[10]);
+    });
+
+    async function cargarOcupados() {
+      const snap = await getDocs(collection(db, 'mundo', 'registro', 'colores'));
+      ocupados = {};
+      snap.forEach(function(d) { if (d.data().uid !== uid) ocupados[d.id] = true; });
+    }
+
+    // ----- Inicio: último perfil guardado -----
+    (async function iniciar() {
+      let guardado = null;
+      try {
+        const q = JSON.parse(localStorage.getItem('minero-perfil') || 'null');
+        if (q && /^[A-Z0-9Ñ]{1,4}$/.test(q.nombre) && /^#[0-9a-fA-F]{6}$/.test(q.color)) guardado = q;
+      } catch (e) {}
+      if (guardado) { inNombre.value = guardado.nombre; colorSel = guardado.color.toLowerCase(); }
+      dibujarColores(); actualizar();
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        const cred = await signInAnonymously(getAuth(app));
+        uid = cred.user.uid;
+        db = getFirestore(app);
+        // Si el navegador no recuerda nada (otro dispositivo o datos borrados), se recupera de la nube
+        if (!guardado) {
+          const sp = await getDoc(refP(uid));
+          if (sp.exists()) {
+            inNombre.value = sp.data().nombre;
+            colorSel = '#' + sp.data().color;
+          }
+        }
+        await cargarOcupados();
+        if (colorSel && ocupados[keyColor(colorSel)]) colorSel = null;
+        dibujarColores();
+        btn.textContent = 'Entrar';
+        if (inNombre.value) inNombre.dispatchEvent(new Event('input'));
+        actualizar();
+      } catch (e) {
+        console.warn('Sin conexión al registro:', e);
+        btn.textContent = 'Entrar';
+        setMsg('No se pudo conectar para registrar tu nombre y color.');
+        sinCon.style.display = 'block';
+      }
+    })();
+
+    // ----- Cambio de mapa dentro del iframe -----
+    window.addEventListener('message', function(e) {
+      if (e.origin !== location.origin || !e.data || e.data.tipo !== 'minero-cruzando') return;
+      viaje.textContent = 'Viajando al ' + String(e.data.nombre || 'mapa').toLowerCase() + '…';
+      viaje.style.display = 'flex';
+    });
+    juego.addEventListener('load', function() { viaje.style.display = 'none'; });
+  </script>
+</body>
+</html>
