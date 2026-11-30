@@ -4287,8 +4287,12 @@
         }
       });
       tools = newTools;
-      heldIdx = (Number.isInteger(d.heldIdx) && d.heldIdx >= -1 && d.heldIdx < Math.min(TOOL_SLOTS, tools.length) && tools[d.heldIdx].type !== 'bag') ? d.heldIdx : tools.findIndex(function(t, i) { return i < TOOL_SLOTS && t.type !== 'bag'; });
-      oreSlots = newOre;
+      oreSlots = newOre;   // primero los minerales: así nada de lo siguiente puede dejarlos sin cargar
+      // Mano: la que se guardó (-1 = mano vacía); si no es válida, la primera herramienta que no sea la mochila
+      const hi = d.heldIdx;
+      heldIdx = (Number.isInteger(hi) && (hi === -1 || (hi >= 0 && hi < Math.min(TOOL_SLOTS, tools.length) && tools[hi] && tools[hi].type !== 'bag')))
+        ? hi
+        : tools.findIndex(function(t, i) { return i < TOOL_SLOTS && t.type !== 'bag'; });
       compactOre();
       life = Math.max(0.5, Math.min(LIFE_MAX, d.life));
       updateUI();
