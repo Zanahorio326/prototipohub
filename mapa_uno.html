@@ -327,6 +327,14 @@
     body.map-tres #tailor-section { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 10px; background: #0b1324; border: 2px solid #a855f7; border-radius: 12px; }
     body.map-tres #shop-section { display: none; }
     body.map-tres .shop-title { color: #d8b4fe; }
+    #healer-section { display: none; }
+    body.map-cuatro #healer-section { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 10px; background: #0b1324; border: 2px solid #10b981; border-radius: 12px; }
+    body.map-cuatro #shop-section { display: none; }
+    body.map-cuatro .shop-title { color: #6ee7b7; }
+    #healer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    #heal-note { font-size: 0.72rem; color: #94a3b8; text-align: center; }
+    #btn-attack.heal { background: #10b981; }
+    #btn-attack.heal:active { background: #059669; }
     .tl-sub { font-size: 0.75rem; color: #94a3b8; font-weight: 700; }
     .tl-pal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
     .tl-pal button { width: auto; aspect-ratio: 1; padding: 0; border-radius: 6px; border: 2px solid transparent; }
@@ -926,6 +934,17 @@
         <button id="tl-save">Guardar colores</button>
       </div>
     </div>
+
+    <!-- Curandero (solo en el mapa cuatro) -->
+    <div id="healer-section">
+      <div class="shop-head"><div class="shop-title">💚 Curandero</div><button id="heal-swap" class="swap" aria-label="Pagar con monedas o con oro y carne">🔁</button></div>
+      <div id="healer-grid">
+        <button class="shop-tile" id="heal-buy-bandage"><span class="cost"></span><span class="eq">=</span><span class="item"><span class="emo">🩹</span></span><span class="cap">Vendaje</span></button>
+        <button class="shop-tile" id="heal-buy-brew"><span class="cost"></span><span class="eq">=</span><span class="item"><span class="emo">🧪</span></span><span class="cap">Brebaje</span></button>
+        <button class="shop-tile" id="heal-buy-salve"><span class="cost"></span><span class="eq">=</span><span class="item"><span class="emo">🧴</span></span><span class="cap">Ungüento</span></button>
+      </div>
+      <div id="heal-note"></div>
+    </div>
   </div>
 
   <script>
@@ -947,7 +966,10 @@
              salidas: [{ lado: 'izquierda', a: 'mapa_uno.html', llegaPor: 'derecha', nombre: 'Mapa uno' },
                        { lado: 'derecha', a: 'mapa_tres.html', llegaPor: 'izquierda', nombre: 'Mapa tres' }] },
       tres: { nombre: 'Mapa tres', npc: 'sastre', npcCol: 5, inicio: 0,
-              salidas: [{ lado: 'izquierda', a: 'mapa_dos.html', llegaPor: 'derecha', nombre: 'Mapa dos' }] }
+              salidas: [{ lado: 'izquierda', a: 'mapa_dos.html', llegaPor: 'derecha', nombre: 'Mapa dos' },
+                        { lado: 'derecha', a: 'mapa_cuatro.html', llegaPor: 'izquierda', nombre: 'Mapa cuatro' }] },
+      cuatro: { nombre: 'Mapa cuatro', npc: 'curandero', npcCol: 4, inicio: 0,
+                salidas: [{ lado: 'izquierda', a: 'mapa_tres.html', llegaPor: 'derecha', nombre: 'Mapa tres' }] }
     };
     const MAP = MAPS[MAP_ID];
     document.title = 'Minero de Bloques · ' + MAP.nombre;
@@ -987,6 +1009,10 @@
       sword: { label: 'Espada', icon: '🗡️', max: 15, cost: 2, plural: 'espadas' },
       // La mochila ocupa una ranura de herramientas, no se sostiene ni se regala: suma 4 ranuras de herramientas y 4 de minerales
       bag: { label: 'Mochila', icon: '🎒', max: 1, plural: 'mochilas' },
+      // Curación (la vende el Curandero): pilas de 5, botón "Curar" con el ítem en la mano
+      bandage: { label: 'Vendaje',  icon: '🩹', max: 5, plural: 'vendajes' },
+      brew:    { label: 'Brebaje',  icon: '🧪', max: 5, plural: 'brebajes' },
+      salve:   { label: 'Ungüento', icon: '🧴', max: 5, plural: 'ungüentos' },
       // La dinamita no se desgasta: es una pila de hasta 5 por ranura de herramientas
       // (en `uses` guarda cuántas quedan).
       // (max = dinamitas por ranura; no hay tope total, solo el de ranuras libres)
@@ -1036,7 +1062,9 @@
       });
     }
     function dynamiteStackWithRoom() { return stackWithRoom('dynamite'); }
-    function isStackType(ty) { return ty === 'dynamite' || ty === 'cooked'; }   // herramientas que se guardan en pilas de 5
+    // Cuánto cura cada uno (regenera corazones, nunca crea nuevos). area: también cura a los que están en tu misma casilla
+    const HEAL = { bandage: { amt: 1 }, brew: { amt: 2.5 }, salve: { amt: 3.5, area: true } };
+    function isStackType(ty) { return ty === 'dynamite' || ty === 'cooked' || !!HEAL[ty]; }   // herramientas que se guardan en pilas de 5
 
     // '' si se puede comprar; si no, el motivo (sin contar el oro)
     function toolBuyBlock(type) {
@@ -1697,7 +1725,7 @@
     function openTrade() {
       closeSocial(true);
       closeInventory();
-      showInventoryIn('trade-panel', MAP.npc === 'herrero' ? 'forge-section' : (MAP.npc === 'sastre' ? 'tailor-section' : 'shop-section'));   // inventario visible, encima de la tienda
+      showInventoryIn('trade-panel', MAP.npc === 'herrero' ? 'forge-section' : (MAP.npc === 'sastre' ? 'tailor-section' : (MAP.npc === 'curandero' ? 'healer-section' : 'shop-section')));   // inventario visible, encima de la tienda
       document.getElementById('trade-panel').classList.add('open');
       if (MAP.npc === 'sastre') tailorInit();
       updateTradePanel();
@@ -1812,6 +1840,7 @@
     function updateTradePanel() {
       if (MAP.npc === 'herrero') { updateForgePanel(); return; }
       if (MAP.npc === 'sastre') { updateTailorPanel(); return; }
+      if (MAP.npc === 'curandero') { updateHealerPanel(); return; }
       updateNatTile();
       const gold = oreCount('gold');
       document.getElementById('trade-info').textContent = 'Toca un cuadro para cambiar';
@@ -2091,6 +2120,49 @@
       ctx.restore();
     }
 
+    function drawHealer() {
+      const s = TILE / 50;
+      const cx = MERCHANT_COL * TILE + TILE / 2;
+      const cy = TILE / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, 17, 12, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Túnica verde con cinturón de hierbas
+      ctx.fillStyle = '#059669';
+      ctx.fillRect(-9, -1, 18, 17);
+      ctx.fillStyle = '#047857';
+      ctx.fillRect(-9, -1, 4, 17);
+      ctx.fillStyle = '#a16207';
+      ctx.fillRect(-9, 8, 18, 3);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(-5, 6, 3, 6);
+      ctx.fillRect(1, 6, 3, 6);
+      // Capucha y cara
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(-9, -19, 18, 8);
+      ctx.fillRect(-9, -14, 4, 13);
+      ctx.fillRect(5, -14, 4, 13);
+      ctx.fillStyle = '#fcd9b6';
+      ctx.fillRect(-5, -13, 10, 11);
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(-3, -9, 2, 2);
+      ctx.fillRect(1, -9, 2, 2);
+      // Bastón con cruz
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(12, -14, 3, 30);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(9, -12, 9, 3);
+      ctx.fillRect(12, -16, 3, 11);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(13, -14, 1, 7);
+      ctx.fillRect(11, -11, 5, 1);
+      ctx.restore();
+    }
+
     function drawTailor() {
       const s = TILE / 50;
       const cx = MERCHANT_COL * TILE + TILE / 2;
@@ -2204,6 +2276,7 @@
         if (nearestMoleInReach() !== null) mode = 'attack';
         else if (nearMerchant()) mode = 'trade';
         else if (heldType() === 'cooked') mode = 'eat';   // solo si no se puede golpear ni comerciar
+        else if (HEAL[heldType()]) mode = 'heal';          // ídem para curarse
         else if (!soc.open && socNear(SOC_NEAR)) mode = 'social';   // ... ni comer
       }
       if (mode !== actionMode) {
@@ -2211,11 +2284,14 @@
         const b = document.getElementById('btn-attack');
         b.classList.toggle('trade', mode === 'trade');
         b.classList.toggle('eat', mode === 'eat');
+        b.classList.toggle('heal', mode === 'heal');
         b.classList.toggle('social', mode === 'social');
-        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : '🤝 Comerciar')) : (mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : '👊 Golpear topo'));
+        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : '👊 Golpear topo'));
         b.disabled = (mode === null);
         if (mode === 'trade' && MAP.npc === 'herrero') {
           flashHint('Herrero: cada forja pide además 1 de carbón');
+        } else if (mode === 'trade' && MAP.npc === 'curandero') {
+          flashHint('Curandero: todo con monedas 🪙 · toca 🔁 para pagar con oro y carne');
         } else if (mode === 'trade' && MAP.npc === 'sastre') {
           flashHint('Sastre: mochila por 5 monedas 🪙 (el herrero las acuña) · cambia tus colores gratis');
         } else if (mode === 'trade') {
@@ -2236,8 +2312,119 @@
       if (actionMode === 'attack') attackMole();
       else if (actionMode === 'trade') openTrade();
       else if (actionMode === 'eat') eatCooked();
+      else if (actionMode === 'heal') useHeal();
       else if (actionMode === 'social') openSocial();
     }
+
+    // ===== CURANDERO (mapa cuatro): vendajes, brebajes y ungüentos =====
+    // Se pagan con monedas 🪙; con 🔁 se paga con oro y carne (la cruda, y para el ungüento la cocinada)
+    const HEAL_COST = {
+      bandage: { coin: 2, alt: { gold: 1, meat: 1 } },
+      brew:    { coin: 4, alt: { gold: 2, meat: 2 } },
+      salve:   { coin: 5, alt: { gold: 3, cooked: 2 } }
+    };
+    function healCostHtml(type) {
+      const c = HEAL_COST[type];
+      if (!shopReverse) return '<span class="emo">🪙</span><b>x' + c.coin + '</b>';
+      let h = '<i class="sq sq-gold"></i><b>x' + c.alt.gold + '</b>';
+      if (c.alt.meat) h += '<span class="emo">🥩</span><b>x' + c.alt.meat + '</b>';
+      if (c.alt.cooked) h += '<span class="emo">🍖</span><b>x' + c.alt.cooked + '</b>';
+      return h;
+    }
+    function healAfford(type) {   // '' si alcanza lo que pide, o el motivo
+      const c = HEAL_COST[type];
+      if (!shopReverse) return oreCount('coin') >= c.coin ? '' : 'Necesitas ' + c.coin + ' monedas 🪙';
+      if (oreCount('gold') < c.alt.gold) return 'Necesitas ' + c.alt.gold + ' de oro';
+      if (c.alt.meat && oreCount('meat') < c.alt.meat) return 'Necesitas ' + c.alt.meat + ' de carne cruda';
+      if (c.alt.cooked && toolUnits('cooked') < c.alt.cooked) return 'Necesitas ' + c.alt.cooked + ' de carne cocinada';
+      return '';
+    }
+    // Paga y entrega 1 ítem. Si no cabe, deja todo como estaba y devuelve el motivo ('' = comprado)
+    function healTryBuy(type) {
+      const why = healAfford(type);
+      if (why) return why;
+      const c = HEAL_COST[type];
+      const bo = JSON.stringify(oreSlots), bt = JSON.stringify(tools), bh = heldIdx;
+      if (!shopReverse) removeOre('coin', c.coin);
+      else {
+        removeOre('gold', c.alt.gold);
+        if (c.alt.meat) removeOre('meat', c.alt.meat);
+        if (c.alt.cooked) removeToolUnits('cooked', c.alt.cooked);
+      }
+      if (addToolUnits(type, 1) < 1) {
+        oreSlots = JSON.parse(bo); tools = JSON.parse(bt); heldIdx = bh;
+        return 'Inventario lleno';
+      }
+      return '';
+    }
+    function buyHeal(type) {
+      if (gameOver || !nearMerchant()) return;
+      const why = healTryBuy(type);
+      if (why) { flashHint(why); return; }
+      playGold();
+      updateUI();
+      floaters.push({ x: MERCHANT_COL * TILE + TILE / 2, y: TILE * 1.0, life: 1.1, text: '+1 ' + TOOL_DEFS[type].icon + ' ' + TOOL_DEFS[type].label, color: '#6ee7b7' });
+    }
+    function updateHealerPanel() {
+      ['bandage', 'brew', 'salve'].forEach(function(t) {
+        const el = document.getElementById('heal-buy-' + t);
+        el.querySelector('.cost').innerHTML = healCostHtml(t);
+        // ¿se puede comprar? se prueba en seco (paga y entrega) y se deja todo como estaba
+        const bo = JSON.stringify(oreSlots), bt = JSON.stringify(tools), bh = heldIdx;
+        const why = gameOver ? 'x' : healTryBuy(t);
+        oreSlots = JSON.parse(bo); tools = JSON.parse(bt); heldIdx = bh;
+        el.classList.toggle('off', !!why);
+      });
+      document.getElementById('heal-note').textContent = shopReverse
+        ? 'Pagando con oro y carne · 🔁 vuelve a monedas'
+        : 'Pagando con monedas 🪙 · 🔁 para pagar con oro y carne';
+    }
+
+    // Curar: regenera corazones, nunca crea nuevos
+    function healSelf(amount, from) {
+      const before = life;
+      life = Math.min(LIFE_MAX, life + amount);
+      const gained = life - before;
+      if (gained <= 0) return;
+      floaters.push({ x: miner.x, y: miner.y - TILE * 0.8, life: 1.2, text: '+' + String(gained).replace('.', ',') + ' ❤' + (from ? ' de ' + from : ''), color: '#86efac' });
+      playGold();
+      updateUI();
+    }
+    function useHeal() {
+      const ty = heldType();
+      const h = HEAL[ty];
+      if (gameOver || !h) return;
+      const mc = minerCell();
+      const near = [];   // los de mi misma casilla (solo el ungüento)
+      if (h.area && !offlineMode && mp.active) {
+        Object.keys(mp.players).forEach(function(id) {
+          const p = mp.players[id];
+          const px = p.tx != null ? p.tx : p.x, py = p.ty != null ? p.ty : p.y;   // posición real (no la interpolada)
+          if (Math.floor(px / TILE) === mc[0] && Math.floor(py / TILE) === mc[1]) near.push(id);
+        });
+      }
+      if (life >= LIFE_MAX && !near.length) { flashHint('Ya tienes la vida completa'); return; }
+      const t = heldTool();
+      t.uses -= 1;
+      if (t.uses <= 0) removeHeldTool();
+      healSelf(h.amt);
+      near.forEach(function(id) { if (mp.api.curaEnviar) mp.api.curaEnviar(id, h.amt).catch(function() {}); });
+      updateUI();
+    }
+    // Me llegó una cura de otro jugador: se aplica una vez y se borra el aviso
+    const curasVistas = {};
+    function onCuraChange(id, d) {
+      if (!d || d.to !== mp.uid || curasVistas[id]) return;
+      curasVistas[id] = true;
+      mp.api.curaBorrar(id).catch(function() {});
+      const amt = Math.min(4, Math.max(0, Number(d.amount) || 0));
+      if (gameOver || !amt || mp.api.now() - (d.at || 0) > 30000) return;
+      healSelf(amt, d.from || '');
+    }
+    document.getElementById('heal-swap').addEventListener('click', function() { shopReverse = !shopReverse; updateUI(); });
+    ['bandage', 'brew', 'salve'].forEach(function(t) {
+      document.getElementById('heal-buy-' + t).addEventListener('click', function() { buyHeal(t); });
+    });
 
     // ===== SASTRE (mapa tres): vende la mochila y cambia los colores del traje =====
     const BAG_PRICE = 5;   // monedas 🪙
@@ -2406,7 +2593,7 @@
     }
 
     // ----- objetos que se pueden dar: minerales, dinamita y carne cocida (nunca pico ni espada) -----
-    const SOC_TOOLS = ['dynamite', 'cooked'];
+    const SOC_TOOLS = ['dynamite', 'cooked', 'bandage', 'brew', 'salve'];
     function toolUnits(type) { let n = 0; tools.forEach(function(t) { if (t.type === type) n += t.uses; }); return n; }
     function socAvailable() {
       const out = [];
@@ -3147,10 +3334,10 @@
           return;
         }
         hurtMiner(PUNCH_COST);
-      } else if (heldType() === 'sword' || heldType() === 'cooked') {
+      } else if (heldType() === 'sword' || heldType() === 'cooked' || HEAL[heldType()]) {
         // La espada y la carne no sirven para picar bloques (no se gastan ni cuestan vida)
         shake = 2;
-        flashHint(heldType() === 'cooked' ? 'Con la carne en la mano no se pica: equipa un pico' : 'La espada es para pelear: equipa un pico para picar');
+        flashHint(heldType() === 'cooked' || HEAL[heldType()] ? 'Con eso en la mano no se pica: equipa un pico' : 'La espada es para pelear: equipa un pico para picar');
         return;
       } else {
         // Cada golpe gasta 1 uso del pico que tienes en la mano (se rompe a 0 y desaparece)
@@ -3393,6 +3580,7 @@
     document.getElementById('forge-coin').addEventListener('click', mintCoin);
     if (MAP.npc === 'herrero') document.getElementById('npc-title').textContent = '🔨 Herrero';
     if (MAP.npc === 'sastre') document.getElementById('npc-title').textContent = '🧵 Sastre';
+    if (MAP.npc === 'curandero') document.getElementById('npc-title').textContent = '💚 Curandero';
     document.getElementById('tailor-bag').addEventListener('click', buyBag);
 
     document.getElementById('btn-inv').addEventListener('click', function() {
@@ -3618,6 +3806,13 @@
         ctx.moveTo(7, -4);
         ctx.lineTo(4, 1);
         ctx.stroke();
+      } else if (HEAL[held]) {
+        // Ítem de curación en la mano: su emoji
+        ctx.font = '15px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(TOOL_DEFS[held].icon, 12, -8);
       } else if (held === 'cooked') {
         // Muslo de carne: hueso con carne dorada
         ctx.strokeStyle = '#f5f5f4';
@@ -3805,6 +4000,7 @@
 
       if (MAP.npc === 'herrero') drawBlacksmith();
       else if (MAP.npc === 'sastre') drawTailor();
+      else if (MAP.npc === 'curandero') drawHealer();
       else drawMerchant();
 
       updateBlasts();
@@ -4138,6 +4334,7 @@
       mp.unsubs.push(mp.api.watchPlayers(onPlayersSnapshot));
       mp.unsubs.push(mp.api.watchMoles(epoch, onMolesChange, function() { markSynced('moles'); }));
       mp.unsubs.push(mp.api.watchBlasts(epoch, onBlastsChange, function() { markSynced('blasts'); }));
+      if (mp.api.watchCuras) mp.unsubs.push(mp.api.watchCuras(onCuraChange));
       mpTick();
       refreshCloudStatus();
     }
@@ -4407,6 +4604,7 @@
       const chunksCol = collection(db, 'mundo', MAP_ID, 'cambios');
       const molesCol = collection(db, 'mundo', MAP_ID, 'topos');
       const blastsCol = collection(db, 'mundo', MAP_ID, 'dinamitas');
+      const curasCol = collection(db, 'mundo', MAP_ID, 'curas');   // ungüentos: curas para otros jugadores, se borran al aplicarse
       const playersCol = collection(db, 'jugadores');
       const meRef = doc(db, 'jugadores', uid);           // posición, mano, topos
 
@@ -4539,6 +4737,18 @@
         },
         removeBlast: function(id) { return deleteDoc(doc(blastsCol, id)); },
         watchBlasts: function(epoch, cb, onFirst) { return watchEntities(blastsCol, epoch, cb, onFirst); },
+
+        // --- Ungüento: curar a quien está en mi misma casilla ---
+        curaEnviar: function(to, amount) {
+          const id = uid.slice(0, 6) + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+          return setDoc(doc(curasCol, id), { to: to, amount: amount, from: (typeof PERFIL !== 'undefined' && PERFIL ? PERFIL.nombre : ''), at: serverNow() });
+        },
+        curaBorrar: function(id) { return deleteDoc(doc(curasCol, id)); },
+        watchCuras: function(cb) {
+          return onSnapshot(curasCol, function(snap) {
+            snap.docChanges().forEach(function(ch) { if (ch.type === 'added') cb(ch.doc.id, ch.doc.data()); });
+          });
+        },
 
         // --- Sastre: cambiar los colores del traje (misma regla que la pantalla de inicio) ---
         perfilOcupados: async function() {
