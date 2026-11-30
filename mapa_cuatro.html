@@ -4302,9 +4302,10 @@
       lastSaved = str;
       cloud.save(data).then(function() {
         setCloudStatus('☁️ Guardado', '#4ade80');
-      }).catch(function() {
+      }).catch(function(e) {
         lastSaved = '';
-        setCloudStatus('⚠️ Sin guardar', '#f59e0b');
+        console.warn('No se pudo guardar:', e);
+        setCloudStatus('⚠️ Sin guardar (' + String((e && (e.code || e.message)) || 'error').slice(0, 28) + ')', '#f59e0b');
       });
     }
 
@@ -4341,13 +4342,19 @@
       }
       cloud = api;
       loadingStage('Cargando tu inventario…');
-      api.load().then(function(d) {
+      // Si la primera lectura falla (conexión que recién despierta), se reintenta una vez
+      api.load().catch(function(e) {
+        console.warn('Cargar partida, reintentando:', e);
+        return new Promise(function(r) { setTimeout(r, 1500); }).then(function() { return api.load(); });
+      }).then(function(d) {
         if (offlineMode) return;
         applySaveData(d);
         cloudLoaded = true;
         setCloudStatus('☁️ Listo', '#4ade80');
-      }).catch(function() {
-        setCloudStatus('⚠️ No se pudo cargar', '#f59e0b');   // sin cargar no se guarda, para no pisar la partida
+      }).catch(function(e) {
+        console.warn('No se pudo cargar:', e);
+        // Se muestra el motivo para poder diagnosticarlo (p. ej. permission-denied, unavailable)
+        setCloudStatus('⚠️ No se pudo cargar (' + String((e && (e.code || e.message)) || 'error').replace(/^[a-z-]+\//, '').slice(0, 28) + ')', '#f59e0b');   // sin cargar no se guarda, para no pisar la partida
       }).then(function() {
         if (!offlineMode) startMultiplayer(api);
       });
@@ -4389,7 +4396,7 @@
         });
       }).catch(function(e) {
         console.warn('Multijugador no disponible:', e);
-        setCloudStatus('⚠️ Sin multijugador', '#f59e0b');
+        setCloudStatus('⚠️ Sin multijugador (' + String((e && (e.code || e.message)) || 'error').slice(0, 28) + ')', '#f59e0b');
         showLoadingActions('No se pudo buscar partida.');
       });
     }
@@ -4675,7 +4682,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
-      getFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, deleteDoc, getDocs, collection, query, where,
+      getFirestore, initializeFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, deleteDoc, getDocs, collection, query, where,
       onSnapshot, serverTimestamp, increment, runTransaction
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
     // Realtime Database: posiciones de los jugadores y Socializar (datos pequeños que cambian muy seguido)
@@ -4703,7 +4710,9 @@
       const app = initializeApp(firebaseConfig);
       const cred = await signInAnonymously(getAuth(app));
       const uid = cred.user.uid;
-      const db = getFirestore(app);
+      // Si la red bloquea la conexión continua de Firestore, cambia sola a una más compatible
+      let db;
+      try { db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); } catch (e) { db = getFirestore(app); }
 
       const saveRef = doc(db, 'partidas', uid);          // inventario del jugador
       const worldRef = doc(db, 'mundo', MAP_ID);         // { seed, epoch } · un mundo por mapa
