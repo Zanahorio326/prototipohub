@@ -660,6 +660,10 @@
     #btn-attack.trade:active {
       background: #16a34a;
     }
+    #btn-attack.explore { background: #0ea5e9; }
+    #btn-attack.explore:active { background: #0284c7; }
+    /* En espera: una barra se va llenando hasta que se pueda volver a explorar */
+    #btn-attack.explore.cooling { background: linear-gradient(to right, #0369a1 var(--p, 0%), #334155 var(--p, 0%)); color: #cbd5e1; }
     #btn-attack.social { background: #8b5cf6; }
     #btn-attack.social:active { background: #7c3aed; }
     #btn-attack.invite { animation: invitePulse 1s ease-in-out infinite; }
@@ -885,7 +889,7 @@
 
     <!-- Herrero (solo en el mapa dos): repara y mejora la herramienta que tienes en la mano -->
     <div id="forge-section">
-    <div class="shop-head"><div class="shop-title">🔨 Herrería</div></div>
+    <div class="shop-head"><div class="shop-title">🔨 Herrería</div><button id="forge-swap" class="swap" aria-label="Pagar con carbón y oro, o con una moneda">🔁</button></div>
     <div id="forge-info"></div>
     <div id="forge-grid">
       <button class="shop-tile" id="forge-repair">
@@ -972,7 +976,7 @@
                 salidas: [{ lado: 'izquierda', a: 'mapa_tres.html', llegaPor: 'derecha', nombre: 'Mapa tres' }] }
     };
     const MAP = MAPS[MAP_ID];
-    document.title = 'Minero de Bloques · ' + MAP.nombre;
+    document.title = 'Minero de Bloques';
     document.body.classList.add('map-' + MAP_ID);
     // Por qué lado llegaste (lo manda el mapa anterior en la dirección): define dónde apareces
     const ARRIVE_SIDE = new URLSearchParams(location.search).get('desde');
@@ -1754,9 +1758,21 @@
       const t = heldTool();
       return t && (t.type === 'pick' || t.type === 'sword') ? t : null;
     }
+    // Con 🔁: 1 carbón + 1 oro se pagan con 1 moneda 🪙 (es lo mismo que se acuña)
+    function forgeAlt(c) {
+      if (!c || !shopReverse || c.coal < 1 || c.gold < 1) return c ? Object.assign({ coin: 0 }, c) : c;
+      return { stone: c.stone, gold: c.gold - 1, nat: c.nat, coal: c.coal - 1, coin: 1 };
+    }
     function forgeCost(kind, t) {
-      if (kind === 'repair') return { stone: FORGE_STONE, gold: FORGE_GOLD.repair, nat: 0, coal: 1 };
-      return FORGE_UP[toolStars(t)] || null;
+      if (kind === 'repair') return forgeAlt({ stone: FORGE_STONE, gold: FORGE_GOLD.repair, nat: 0, coal: 1 });
+      return forgeAlt(FORGE_UP[toolStars(t)] || null);
+    }
+    function forgeCostHtml(c) {
+      return '<i class="sq sq-stone"></i><b>x' + c.stone + '</b>'
+        + (c.gold ? '<i class="sq sq-gold"></i><b>x' + c.gold + '</b>' : '')
+        + (c.coal ? '<i class="sq sq-coal"></i><b>x' + c.coal + '</b>' : '')
+        + (c.coin ? '<span class="emo">🪙</span><b>x' + c.coin + '</b>' : '')
+        + (c.nat ? '<i class="sq sq-nat"></i><b>x' + c.nat + '</b>' : '');
     }
 
     // '' si se puede; si no, el motivo
@@ -1769,6 +1785,7 @@
       if (oreCount('stone') < c.stone) return 'Necesitas ' + c.stone + ' de piedra';
       if (oreCount('gold') < c.gold) return 'Necesitas ' + c.gold + ' de oro';
       if (oreCount('coal') < c.coal) return 'Necesitas ' + c.coal + ' de carbón';
+      if (c.coin && oreCount('coin') < c.coin) return 'Necesitas ' + c.coin + ' moneda 🪙';
       if (c.nat && oreCount('natalalita') < c.nat) return 'Necesitas ' + c.nat + ' de Natalalita';
       return '';
     }
@@ -1780,8 +1797,9 @@
       const t = forgeTarget();
       const c = forgeCost(kind, t);
       removeOre('stone', c.stone);
-      removeOre('gold', c.gold);
-      removeOre('coal', c.coal);
+      if (c.gold) removeOre('gold', c.gold);
+      if (c.coal) removeOre('coal', c.coal);
+      if (c.coin) removeOre('coin', c.coin);
       if (c.nat) removeOre('natalalita', c.nat);
       if (kind === 'upgrade') {
         t.stars = toolStars(t) + 1;   // sube el máximo al doble; los usos actuales NO se reparan
@@ -1817,6 +1835,7 @@
     }
 
     function updateForgePanel() {
+      document.getElementById('forge-swap').title = shopReverse ? 'Pagando con monedas' : 'Pagando con carbón y oro';
       document.getElementById('forge-coin').classList.toggle('off', gameOver || oreCount('coal') < 1 || oreCount('gold') < 1);
       const t = forgeTarget();
       const def = t ? TOOL_DEFS[t.type] : null;
@@ -1826,11 +1845,10 @@
         : 'Pon un pico o una espada en la mano (en el inventario)';
       // El cuadro de mejorar muestra el costo del siguiente nivel
       const up = document.getElementById('forge-upgrade');
-      const c = t ? forgeCost('upgrade', t) : FORGE_UP[0];
+      const c = t ? forgeCost('upgrade', t) : forgeAlt(FORGE_UP[0]);
       const next = t ? toolStars(t) + 1 : 1;
-      up.querySelector('.cost').innerHTML = c
-        ? '<i class="sq sq-stone"></i><b>x' + c.stone + '</b><i class="sq sq-gold"></i><b>x' + c.gold + '</b><i class="sq sq-coal"></i><b>x' + c.coal + '</b>' + (c.nat ? '<i class="sq sq-nat"></i><b>x' + c.nat + '</b>' : '')
-        : '';
+      up.querySelector('.cost').innerHTML = c ? forgeCostHtml(c) : '';
+      document.getElementById('forge-repair').querySelector('.cost').innerHTML = forgeCostHtml(forgeCost('repair', t));
       up.querySelector('.item').innerHTML = '<span class="emo">' + (c ? '⭐'.repeat(next) : '⭐⭐') + '</span>';
       up.querySelector('.cap').textContent = c ? 'Mejorar' : 'Máximo';
       document.getElementById('forge-repair').classList.toggle('off', gameOver || forgeBlock('repair') !== '');
@@ -1851,7 +1869,10 @@
       off('trade-buy-dynamite', gameOver || gold < TOOL_DEFS.dynamite.cost || toolBuyBlock('dynamite') !== '');
       off('trade-sell', gameOver || (shopReverse ? oreCount('gold') < NATALALITA_SELL : oreCount('natalalita') <= 0));
       off('trade-sell-meat', gameOver || oreCount('meat') < MEAT_PER_NAT);
-      off('trade-cook', gameOver || oreCount('coal') < 1 || oreCount('gold') < 1 || oreCount('meat') < 1 || (!stackWithRoom('cooked') && tools.length >= toolCap()));
+      document.getElementById('trade-cook').querySelector('.cost').innerHTML = shopReverse
+        ? '<span class="emo">🪙</span><b>x1</b><span class="emo">🥩</span><b>x1</b>'
+        : '<i class="sq sq-coal"></i><b>x1</b><i class="sq sq-gold"></i><b>x1</b><span class="emo">🥩</span><b>x1</b>';
+      off('trade-cook', gameOver || (shopReverse ? oreCount('coin') < 1 : (oreCount('coal') < 1 || oreCount('gold') < 1)) || oreCount('meat') < 1 || (!stackWithRoom('cooked') && tools.length >= toolCap()));
     }
 
     // Comprar una herramienta (solo se vende aquí): va al inventario con su durabilidad completa.
@@ -2024,13 +2045,17 @@
     // Cocinar: 1 carbón + 1 oro + 1 carne de topo → 1 carne cocida (herramienta, pilas de 5)
     function cookMeat() {
       if (gameOver || !nearMerchant()) return;
-      if (oreCount('coal') < 1) { flashHint('Necesitas 1 de carbón'); return; }
-      if (oreCount('gold') < 1) { flashHint('Necesitas 1 de oro'); return; }
+      if (shopReverse) {   // con 🔁: 1 moneda 🪙 vale lo mismo que 1 carbón + 1 oro
+        if (oreCount('coin') < 1) { flashHint('Necesitas 1 moneda 🪙'); return; }
+      } else {
+        if (oreCount('coal') < 1) { flashHint('Necesitas 1 de carbón'); return; }
+        if (oreCount('gold') < 1) { flashHint('Necesitas 1 de oro'); return; }
+      }
       if (oreCount('meat') < 1) { flashHint('Necesitas 1 de carne de topo'); return; }
       const stack = stackWithRoom('cooked');
       if (!stack && tools.length >= toolCap()) { flashHint('Inventario lleno'); return; }
-      removeOre('coal', 1);
-      removeOre('gold', 1);
+      if (shopReverse) removeOre('coin', 1);
+      else { removeOre('coal', 1); removeOre('gold', 1); }
       removeOre('meat', 1);
       if (stack) stack.uses += 1;
       else tools.push({ type: 'cooked', uses: 1 });
@@ -2278,6 +2303,7 @@
         else if (heldType() === 'cooked') mode = 'eat';   // solo si no se puede golpear ni comerciar
         else if (HEAL[heldType()]) mode = 'heal';          // ídem para curarse
         else if (!soc.open && socNear(SOC_NEAR)) mode = 'social';   // ... ni comer
+        else if (nearExit()) mode = 'explore';                      // lo último: solo si no hay nada más que hacer
       }
       if (mode !== actionMode) {
         actionMode = mode;
@@ -2286,9 +2312,12 @@
         b.classList.toggle('eat', mode === 'eat');
         b.classList.toggle('heal', mode === 'heal');
         b.classList.toggle('social', mode === 'social');
-        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : '👊 Golpear topo'));
+        b.classList.toggle('explore', mode === 'explore');
+        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : '👊 Golpear topo')));
         b.disabled = (mode === null);
-        if (mode === 'trade' && MAP.npc === 'herrero') {
+        if (mode === 'explore' && exploreLeft() <= 0) {
+          flashHint('¿Qué habrá más allá? Toca Explorar');
+        } else if (mode === 'trade' && MAP.npc === 'herrero') {
           flashHint('Herrero: cada forja pide además 1 de carbón');
         } else if (mode === 'trade' && MAP.npc === 'curandero') {
           flashHint('Curandero: todo con monedas 🪙 · toca 🔁 para pagar con oro y carne');
@@ -2299,6 +2328,7 @@
         }
       }
 
+      updateExploreBtn();
       socPeek();
       document.getElementById('btn-attack').classList.toggle('invite', actionMode === 'social' && soc.invite);
 
@@ -2314,6 +2344,73 @@
       else if (actionMode === 'eat') eatCooked();
       else if (actionMode === 'heal') useHeal();
       else if (actionMode === 'social') openSocial();
+      else if (actionMode === 'explore') explore();
+    }
+
+    // ===== EXPLORAR: llegar al borde de la superficie y tocar el botón (una vez cada 3 minutos) =====
+    const EXPLORE_MS = 3 * 60 * 1000;
+    function exploreLast() { try { return Number(localStorage.getItem('minero-explorar')) || 0; } catch (e) { return 0; } }
+    function exploreLeft() { return Math.max(0, exploreLast() + EXPLORE_MS - Date.now()); }
+    function nearExit() {
+      if (gameOver || crossing) return null;
+      const mc = minerCell();
+      return MAP.salidas.find(function(e) { return mc[1] === 0 && mc[0] === edgeCol(e.lado); }) || null;
+    }
+    function explore() {
+      const exit = nearExit();
+      if (!exit || exploreLeft() > 0) return;
+      try { localStorage.setItem('minero-explorar', String(Date.now())); } catch (e) {}
+      crossMap(exit);
+    }
+    // Cuenta regresiva: el texto marca el tiempo y una barra se va llenando
+    let exploreTxt = '';
+    function updateExploreBtn() {
+      if (actionMode !== 'explore') { exploreTxt = ''; return; }
+      const b = document.getElementById('btn-attack');
+      const left = exploreLeft();
+      const txt = left > 0 ? '🌍 ' + Math.floor(Math.ceil(left / 1000) / 60) + ':' + String(Math.ceil(left / 1000) % 60).padStart(2, '0') : '🌍 Explorar';
+      if (txt !== exploreTxt) { exploreTxt = txt; b.textContent = txt; }
+      b.classList.toggle('cooling', left > 0);
+      b.style.setProperty('--p', Math.round((1 - left / EXPLORE_MS) * 100) + '%');
+      b.disabled = left > 0;
+    }
+    // Brillo que sale del suelo en la casilla del borde: invita a acercarse sin explicar nada
+    function drawExits() {
+      const t = performance.now() / 1000;
+      const dim = exploreLeft() > 0 ? 0.4 : 1;
+      MAP.salidas.forEach(function(e) {
+        const x0 = edgeCol(e.lado) * TILE, cx = x0 + TILE / 2, fy = TILE;   // fy = el suelo
+        const pulse = 0.65 + 0.35 * Math.sin(t * 2.4);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Resplandor en el piso
+        ctx.save();
+        ctx.translate(cx, fy);
+        ctx.scale(1, 0.4);
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, TILE * 1.4);
+        g.addColorStop(0, 'rgba(186,230,253,' + (1 * pulse * dim) + ')');
+        g.addColorStop(0.5, 'rgba(56,189,248,' + (0.7 * pulse * dim) + ')');
+        g.addColorStop(1, 'rgba(56,189,248,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, TILE * 1.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        // Haz de luz que sube
+        const bw = TILE * 0.95;
+        const lg = ctx.createLinearGradient(0, fy, 0, fy - TILE * 2.4);
+        lg.addColorStop(0, 'rgba(147,210,253,' + (0.85 * pulse * dim) + ')');
+        lg.addColorStop(1, 'rgba(186,230,253,0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(cx - bw / 2, fy - TILE * 2.4, bw, TILE * 2.4);
+        // Chispas que suben
+        for (let i = 0; i < 5; i++) {
+          const ph = (t * 0.55 + i / 5) % 1;
+          const px = cx + Math.sin(i * 7.3 + t * 1.3) * TILE * 0.22;
+          const py = fy - ph * TILE * 1.5;
+          ctx.fillStyle = 'rgba(224,242,254,' + ((1 - ph) * 0.9 * dim) + ')';
+          ctx.fillRect(px - 2, py - 2, 4, 4);
+        }
+        ctx.restore();
+      });
     }
 
     // ===== CURANDERO (mapa cuatro): vendajes, brebajes y ungüentos =====
@@ -3578,6 +3675,7 @@
     document.getElementById('forge-repair').addEventListener('click', function() { forge('repair'); });
     document.getElementById('forge-upgrade').addEventListener('click', function() { forge('upgrade'); });
     document.getElementById('forge-coin').addEventListener('click', mintCoin);
+    document.getElementById('forge-swap').addEventListener('click', function() { shopReverse = !shopReverse; updateUI(); });
     if (MAP.npc === 'herrero') document.getElementById('npc-title').textContent = '🔨 Herrero';
     if (MAP.npc === 'sastre') document.getElementById('npc-title').textContent = '🧵 Sastre';
     if (MAP.npc === 'curandero') document.getElementById('npc-title').textContent = '💚 Curandero';
@@ -3643,7 +3741,7 @@
     function crossMap(exit) {
       crossing = true;
       closeSocial(true);
-      document.getElementById('load-text').textContent = 'Viajando al ' + exit.nombre.toLowerCase() + '…';
+      document.getElementById('load-text').textContent = 'Explorando…';
       loadingEl.style.display = 'flex';
       loadingEl.classList.remove('hide');
       document.getElementById('load-actions').classList.remove('show');
@@ -3998,6 +4096,7 @@
         }
       }
 
+      drawExits();
       if (MAP.npc === 'herrero') drawBlacksmith();
       else if (MAP.npc === 'sastre') drawTailor();
       else if (MAP.npc === 'curandero') drawHealer();
@@ -4010,7 +4109,7 @@
       for (let i = 0; i < moles.length; i++) drawMole(moles[i]);
 
       updateMiner();
-      checkCross();
+      // (ya no se cruza solo: en el borde aparece el botón Explorar)
       drawRemotePlayers();
       drawMiner(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined);
 

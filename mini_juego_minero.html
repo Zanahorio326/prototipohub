@@ -337,7 +337,7 @@
     // ----- Cambio de mapa dentro del iframe -----
     window.addEventListener('message', function(e) {
       if (e.origin !== location.origin || !e.data || e.data.tipo !== 'minero-cruzando') return;
-      viaje.textContent = 'Viajando al ' + String(e.data.nombre || 'mapa').toLowerCase() + '…';
+      viaje.textContent = 'Explorando…';
       viaje.style.display = 'flex';
     });
     juego.addEventListener('load', function() { viaje.style.display = 'none'; });
