@@ -3962,6 +3962,61 @@
     }
 
     // ===== RENDER =====
+    // ===== CIELO (solo estético): día soleado, todo en píxeles =====
+    const SKY_ROWS = 4;
+    let skyOff = 0;
+    const SKY_COLORS = ['#2f8fe8', '#3d9bee', '#4ea8f3', '#62b5f6', '#78c1f8', '#8fcdfa', '#a6d8fb', '#bce3fc', '#d0ecfd', '#e1f4fe'];
+    // Nubes: filas de [desplazamiento, ancho] en "píxeles grandes"
+    const CLOUD_SHAPE = [[3, 6], [1, 10], [0, 12], [1, 10]];
+    const CLOUDS = [
+      { y: -3.3, x: 0.08, s: 1.0, sp: 7 },
+      { y: -2.2, x: 0.55, s: 1.4, sp: 4 },
+      { y: -1.2, x: 0.85, s: 0.8, sp: 9 },
+      { y: -3.5, x: 0.78, s: 0.7, sp: 6 }
+    ];
+    function drawSky() {
+      const bot = TILE;                         // el suelo: arriba de la fila 1
+      if (camY > bot) return;
+      const P = Math.max(4, Math.round(TILE / 8));
+      const W = canvas.width;
+      const top = -SKY_ROWS * TILE;
+      const y0 = Math.min(top, camY) - P;
+      const bandH = Math.ceil((bot - top) / SKY_COLORS.length);
+      ctx.fillStyle = SKY_COLORS[0];
+      ctx.fillRect(0, y0, W, top - y0);
+      for (let i = 0; i < SKY_COLORS.length; i++) {
+        const y = top + i * bandH;
+        ctx.fillStyle = SKY_COLORS[i];
+        ctx.fillRect(0, y, W, bandH + 1);
+        if (i < SKY_COLORS.length - 1) {          // borde tramado (dither) entre una franja y la siguiente
+          ctx.fillStyle = SKY_COLORS[i + 1];
+          for (let x = (i % 2) * P; x < W; x += P * 2) ctx.fillRect(x, y + bandH - P, P, P);
+        }
+      }
+      // Colinas lejanas, en escalones
+      const hill = function(col, amp, ph, w) {
+        ctx.fillStyle = col;
+        for (let x = 0, i = 0; x < W; x += w, i++) {
+          const h = Math.max(1, Math.round(amp * (1.6 + Math.sin(i * 0.37 + ph) + 0.6 * Math.sin(i * 0.13 + ph * 2)))) * P;
+          ctx.fillRect(x, bot - h, w, h);
+        }
+      };
+      hill('#a4dccb', 1.1, 1.0, P * 2);
+      hill('#86d095', 0.75, 4.0, P * 2);
+      // Nubes que se desplazan despacio
+      const t = performance.now() / 1000;
+      CLOUDS.forEach(function(c) {
+        const u = Math.max(3, Math.round(P * c.s));
+        const cw = 12 * u;
+        const x0 = Math.floor(((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw);
+        const y1 = Math.round(c.y * TILE);
+        CLOUD_SHAPE.forEach(function(r, j) {
+          ctx.fillStyle = j === CLOUD_SHAPE.length - 1 ? '#d6e9fb' : '#ffffff';
+          ctx.fillRect(x0 + r[0] * u, y1 + j * u, r[1] * u, u);
+        });
+      });
+    }
+
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -3969,7 +4024,9 @@
       ensureRows(Math.floor(miner.y / TILE) + VIEW_ROWS + 6);
 
       // Cámara: sigue al minero suavemente hacia abajo
-      const camTarget = Math.max(0, miner.y - canvas.height * 0.45);
+      // En la superficie (capa 0) la cámara sube despacio y deja ver 4 bloques de cielo; al bajar, vuelve
+      skyOff += ((miner.row === 0 ? SKY_ROWS * TILE : 0) - skyOff) * 0.04;
+      const camTarget = Math.max(-skyOff, miner.y - canvas.height * 0.45);
       camY += (camTarget - camY) * 0.12;
 
       ctx.save();                       // (1) sacudida
@@ -3982,6 +4039,8 @@
       ctx.save();                       // (2) mundo (se desplaza con la cámara)
       ctx.translate(0, -Math.round(camY));
 
+      drawSky();
+
       // Bloques (solo las filas visibles)
       const firstRow = Math.max(0, Math.floor(camY / TILE));
       const lastRow = Math.min(grid.length - 1, Math.floor((camY + canvas.height) / TILE) + 1);
@@ -3993,6 +4052,7 @@
           const def = BLOCK_DEFS[cell.type];
 
           if (cell.type === 'empty') {
+            if (r === 0) continue;   // el aire de la superficie es cielo
             ctx.fillStyle = '#020617';
             ctx.fillRect(x, y, TILE, TILE);
             ctx.fillStyle = '#0f172a';
@@ -4117,18 +4177,23 @@
       // Se disipa suavemente al entrar a la capa 1.
       fogAmt += ((miner.row === 0 ? 1 : 0) - fogAmt) * 0.1;
       if (fogAmt > 0.01) {
+        // En píxeles: 5 franjas con borde tramado en vez de un degradé suave
+        const P = Math.max(4, Math.round(TILE / 8));
         const fogTop = TILE;                       // borde superior de la fila 1
-        const fogSoft = fogTop + TILE * 0.7;       // hasta aquí el borde se difumina
+        const STEPS = 5;
+        const aOf = function(k) { return 0.93 * fogAmt * Math.min(1, Math.max(0, k / STEPS)); };
+        for (let k = 0; k < STEPS; k++) {
+          const y = fogTop + k * P;
+          ctx.fillStyle = 'rgba(2,6,23,' + aOf(k + 0.5) + ')';
+          ctx.fillRect(0, y, canvas.width, P);
+          ctx.fillStyle = 'rgba(2,6,23,' + aOf(k + 1.5) + ')';
+          for (let x = (k % 2) * P; x < canvas.width; x += P * 2) ctx.fillRect(x, y, P, P);
+        }
+        const solidTop = fogTop + STEPS * P;
         const fogBottom = camY + canvas.height;
-        const fogColor = 'rgba(2,6,23,' + (0.93 * fogAmt) + ')';
-        const g = ctx.createLinearGradient(0, fogTop, 0, fogSoft);
-        g.addColorStop(0, 'rgba(2,6,23,0)');
-        g.addColorStop(1, fogColor);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, fogTop, canvas.width, fogSoft - fogTop);
-        if (fogBottom > fogSoft) {
-          ctx.fillStyle = fogColor;
-          ctx.fillRect(0, fogSoft, canvas.width, fogBottom - fogSoft);
+        if (fogBottom > solidTop) {
+          ctx.fillStyle = 'rgba(2,6,23,' + (0.93 * fogAmt) + ')';
+          ctx.fillRect(0, solidTop, canvas.width, fogBottom - solidTop);
         }
       }
 
