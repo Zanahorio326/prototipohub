@@ -4559,7 +4559,7 @@
       if (!document.hidden) mp.lastSend = 0;   // al volver a la pestaña, avisa de inmediato
     });
 
-    setInterval(saveNow, 2000);
+    setInterval(saveNow, 10000);   // antes cada 2 s: cada guardado es una escritura (también se guarda al salir o cambiar de pestaña)
     document.addEventListener('visibilitychange', function() { if (document.hidden) saveNow(); });
     window.addEventListener('pagehide', saveNow);
     window.addEventListener('pagehide', function() { closeSocial(true); });
@@ -4582,7 +4582,7 @@
     // Realtime Database: posiciones de los jugadores y Socializar (datos pequeños que cambian muy seguido)
     import {
       getDatabase, ref as rref, set as rset, update as rupdate, remove as rremove, get as rget,
-      onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, runTransaction as rtdbTx
+      onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, runTransaction as rtdbTx, increment as rincr
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
     const firebaseConfig = {
@@ -4616,6 +4616,7 @@
       const playersR = rref(rdb, 'jugadores/' + MAP_ID);          // Realtime DB: una carpeta por mapa
       const meR = rref(rdb, 'jugadores/' + MAP_ID + '/' + uid);   // mi posición, mano, color…
       onValue(rref(rdb, '.info/connected'), function(sn) { if (sn.val()) onDisconnect(meR).remove(); });   // al cerrar la pestaña desaparezco solo
+      const vivoR = rref(rdb, 'vivo/' + MAP_ID);                  // latido del mundo (antes un documento que todos escuchaban)
       const socR = function(id) { return rref(rdb, 'sociales/' + MAP_ID + '/' + id); };
       const clean = function(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)); };
       const withTimeout = function(pr, ms) { return Promise.race([pr, new Promise(function(_, no) { setTimeout(function() { no(new Error('tiempo agotado')); }, ms); })]); };
@@ -4642,15 +4643,26 @@
       }
       try { await syncClock(); } catch (e) {}
 
-      // Escucha una colección de entidades del mundo actual y avisa de cada cambio (agregado / modificado / quitado)
-      function watchEntities(col, epoch, cb, onFirst) {
-        const q = query(col, where('e', '==', epoch));
-        let first = false;
-        return onSnapshot(q, function(snap) {
-          const list = snap.docChanges().map(function(ch) { return { type: ch.type, id: ch.doc.id, data: ch.doc.data() }; });
-          if (list.length) cb(list);
-          if (!first && !snap.metadata.fromCache) { first = true; if (onFirst) onFirst(); }
-        });
+      // Escucha las entidades del mundo actual (topos, dinamitas) y avisa de cada cambio (added / modified / removed)
+      function watchEntities(node, epoch, cb, onFirst) {
+        const r = rref(rdb, node + '/' + MAP_ID);
+        let ready = false;
+        const init = [];
+        const fire = function(type) {
+          return function(sn) {
+            const d = sn.val();
+            if (!d || d.e !== epoch) return;
+            const item = { type: type, id: sn.key, data: d };
+            if (ready) cb([item]); else init.push(item);
+          };
+        };
+        const offs = [
+          onChildAdded(r, fire('added')),
+          onChildChanged(r, fire('modified')),
+          onChildRemoved(r, fire('removed'))
+        ];
+        onValue(r, function() { ready = true; if (init.length) cb(init.splice(0)); if (onFirst) onFirst(); }, { onlyOnce: true });
+        return function() { offs.forEach(function(f) { f(); }); };
       }
 
       window.gameCloudHook({
@@ -4683,7 +4695,8 @@
           });
           const w = worldSnap.exists() ? worldSnap.data() : null;
           // El mundo también tiene su propio latido: si alguien lo renovó hace poco, sigue habiendo partida
-          const aliveMs = w && w.alive && w.alive.toMillis ? w.alive.toMillis() : 0;
+          let aliveMs = 0;
+          try { aliveMs = Number((await withTimeout(rget(vivoR), 6000)).val()) || 0; } catch (e) {}
           const worldAlive = now - aliveMs < JOIN_TTL;
           if (w && w.epoch && (others.length > 0 || worldAlive)) {
             return { seed: w.seed, epoch: w.epoch, fresh: false, others: others.length };
@@ -4692,63 +4705,56 @@
           const epoch = now.toString(36) + Math.random().toString(36).slice(2, 6);
           const seed = Math.floor(Math.random() * 4294967296);
           await setDoc(worldRef, { seed: seed, epoch: epoch, startedAt: now, alive: serverTimestamp() });
-          try {   // limpieza del mundo anterior (si falla no importa: los cambios viejos se ignoran por su epoch)
-            const old = await getDocs(chunksCol);
-            await Promise.all(old.docs.filter(function(d) { return d.data().e !== epoch; })
-              .map(function(d) { return deleteDoc(d.ref); }));
-            // También los topos y dinamitas del mundo anterior
-            const oldE = await Promise.all([getDocs(molesCol), getDocs(blastsCol)]);
-            await Promise.all(oldE[0].docs.concat(oldE[1].docs).filter(function(d) { return d.data().e !== epoch; })
-              .map(function(d) { return deleteDoc(d.ref); }));
+          try {   // limpieza del mundo anterior (si falla no importa: lo viejo se ignora por su epoch)
+            await Promise.all([
+              rset(vivoR, now),
+              rremove(rref(rdb, 'cambios/' + MAP_ID)),
+              rremove(rref(rdb, 'topos/' + MAP_ID)),
+              rremove(rref(rdb, 'dinamitas/' + MAP_ID))
+            ]);
           } catch (e) { console.warn('Limpieza parcial:', e); }
           return { seed: seed, epoch: epoch, fresh: true, others: 0 };
         },
 
         // Latido del mundo: los jugadores conectados lo renuevan cada pocos segundos
-        touchWorld: function() { return updateDoc(worldRef, { alive: serverTimestamp() }); },
+        touchWorld: function() { return rset(vivoR, serverNow()); },
 
         watchWorld: function(cb) {
           return onSnapshot(worldRef, function(s) { if (s.exists()) cb(s.data()); });
         },
 
-        // Cambios de bloques del mundo actual (llegan como { "fila_col": "d1", ... })
+        // Cambios de bloques del mundo actual: UN valor por casilla ("fila_col": "d1"). Guarda el estado, no el historial.
         watchChanges: function(epoch, cb, onFirst) {
-          const q = query(chunksCol, where('e', '==', epoch));
-          let first = false;
-          return onSnapshot(q, function(snap) {
-            snap.docChanges().forEach(function(ch) {
-              if (ch.type !== 'removed') cb(ch.doc.data().cells || {});
-            });
-            // Avisa una sola vez, cuando ya llegó el estado real del servidor (no solo la caché vacía)
-            if (!first && !snap.metadata.fromCache) { first = true; if (onFirst) onFirst(); }
-          });
+          const r = rref(rdb, 'cambios/' + MAP_ID + '/' + epoch);
+          let ready = false;
+          const init = {};
+          const on = function(sn) {
+            if (ready) { const o = {}; o[sn.key] = sn.val(); cb(o); } else init[sn.key] = sn.val();
+          };
+          const offs = [onChildAdded(r, on), onChildChanged(r, on)];
+          onValue(r, function() { ready = true; cb(init); if (onFirst) onFirst(); }, { onlyOnce: true });
+          return function() { offs.forEach(function(f) { f(); }); };
         },
 
+        // Todos los cambios de un envío viajan en UNA sola escritura
         sendCells: function(epoch, cells) {
-          const groups = {};
-          Object.keys(cells).forEach(function(key) {
-            const chunk = Math.floor(Number(key.split('_')[0]) / CHUNK_ROWS);
-            (groups[chunk] = groups[chunk] || {})[key] = cells[key];
-          });
-          return Promise.all(Object.keys(groups).map(function(chunk) {
-            return setDoc(doc(chunksCol, epoch + '_' + chunk), { e: epoch, cells: groups[chunk] }, { merge: true });
-          }));
+          return rupdate(rref(rdb, 'cambios/' + MAP_ID + '/' + epoch), cells);
         },
 
         // --- Topos y dinamitas compartidos ---
         spawnMole: function(epoch, m) {
-          return setDoc(doc(molesCol, m.id), { e: epoch, col: m.col, row: m.row, hp: m.hp, at: m.at });
+          return rset(rref(rdb, 'topos/' + MAP_ID + '/' + m.id), { e: epoch, col: m.col, row: m.row, hp: m.hp, at: m.at });
         },
-        moveMole: function(id, col, row) { return updateDoc(doc(molesCol, id), { col: col, row: row }); },
-        hitMole: function(id, dmg) { return updateDoc(doc(molesCol, id), { hp: increment(-dmg) }); },
-        killMole: function(id) { return deleteDoc(doc(molesCol, id)); },
-        watchMoles: function(epoch, cb, onFirst) { return watchEntities(molesCol, epoch, cb, onFirst); },
+        moveMole: function(id, col, row) { return rupdate(rref(rdb, 'topos/' + MAP_ID + '/' + id), { col: col, row: row }); },
+        hitMole: function(id, dmg) { return rupdate(rref(rdb, 'topos/' + MAP_ID + '/' + id), { hp: rincr(-dmg) }); },
+        killMole: function(id) { return rremove(rref(rdb, 'topos/' + MAP_ID + '/' + id)); },
+        watchMoles: function(epoch, cb, onFirst) { return watchEntities('topos', epoch, cb, onFirst); },
 
         addBlast: function(epoch, b) {
-          return setDoc(doc(blastsCol, b.id), { e: epoch, col: b.col, row: b.row, owner: b.owner, explodeAt: b.explodeAt });
+          return rset(rref(rdb, 'dinamitas/' + MAP_ID + '/' + b.id), { e: epoch, col: b.col, row: b.row, owner: b.owner, explodeAt: b.explodeAt });
         },
-        removeBlast: function(id) { return deleteDoc(doc(blastsCol, id)); },
-        watchBlasts: function(epoch, cb, onFirst) { return watchEntities(blastsCol, epoch, cb, onFirst); },
+        removeBlast: function(id) { return rremove(rref(rdb, 'dinamitas/' + MAP_ID + '/' + id)); },
+        watchBlasts: function(epoch, cb, onFirst) { return watchEntities('dinamitas', epoch, cb, onFirst); },
 
         // --- Ungüento: curar a quien está en mi misma casilla ---
         curaEnviar: function(to, amount) {
@@ -4858,7 +4864,7 @@
         // Al salir: borra mi registro y, si era el último, marca el mundo como vacío para que el próximo reinicie
         leave: function(lastOne) {
           const jobs = [rremove(meR)];
-          if (lastOne) jobs.push(updateDoc(worldRef, { alive: 0 }));
+          if (lastOne) jobs.push(rset(vivoR, 0));
           return Promise.all(jobs);
         }
       });
