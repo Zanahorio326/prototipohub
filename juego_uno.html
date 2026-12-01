@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FORJA RÚNICA - Minijuego Arcade Medieval</title>
+    <style>
+        /* ==========================================================================
+           ESTILOS GENERALES Y ESTÉTICA MEDIEVAL DE FRAGUA (100% AUTOCONTENIDO)
+           ========================================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #070504;
+            background-image:
+                radial-gradient(circle at 50% 52%, rgba(214, 92, 22, 0.22) 0%, rgba(74, 28, 10, 0.16) 40%, #100b08 75%, #070504 100%),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 2px, transparent 2px, transparent 10px);
+            font-family: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+            color: #f4e6cc;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* ==========================================================================
+           BARRA SUPERIOR (HUD): PROGRESO LINEAL, 3 GEMAS RUBÍ Y SONIDO
+           ========================================================================== */
+        .hud-top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .forged-plate {
+            background: linear-gradient(180deg, #271d16 0%, #140e0a 100%);
+            border: 2px solid #c9963e;
+            box-shadow:
+                inset 0 0 0 2px rgba(255, 220, 140, 0.24),
+                0 4px 12px rgba(0, 0, 0, 0.8);
+            border-radius: 10px;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .progress-text {
+            font-size: clamp(0.88rem, 2.4vw, 1.12rem);
+            font-weight: 800;
+            letter-spacing: 0.07em;
+            color: #ffdf91;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+            white-space: nowrap;
+        }
+
+        /* 3 Gemas Rubí de Vida engastadas en hierro */
+        .gems-container {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .ruby-gem {
+            width: 20px;
+            height: 20px;
+            transform: rotate(45deg);
+            border-radius: 4px;
+            background: radial-gradient(circle at 35% 35%, #ff8fa3 0%, #d91e36 52%, #6e0917 100%);
+            border: 2px solid #e0b254;
+            box-shadow:
+                0 0 8px rgba(224, 38, 62, 0.7),
+                inset 0 0 4px rgba(255, 220, 225, 0.65);
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+
+        .ruby-gem.lost {
+            background: radial-gradient(circle at 35% 35%, #473e39 0%, #241e1b 70%, #120e0c 100%);
+            border-color: #5c4b3b;
+            box-shadow: none;
+            opacity: 0.45;
+            transform: rotate(45deg) scale(0.84);
+        }
+
+        .btn-sound {
+            pointer-events: auto;
+            cursor: pointer;
+            background: linear-gradient(180deg, #2d2119 0%, #1a120d 100%);
+            border: 2px solid #c9963e;
+            border-radius: 10px;
+            padding: 8px 12px;
+            color: #f2d492;
+            font-family: inherit;
+            font-size: clamp(0.75rem, 2vw, 0.88rem);
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.75);
+            transition: transform 0.12s ease, border-color 0.15s ease;
+        }
+
+        .btn-sound:hover {
+            border-color: #ffd678;
+        }
+
+        .btn-sound:active {
+            transform: scale(0.95);
+        }
+
+        /* ==========================================================================
+           PANTALLAS SUPERPUESTAS (MENÚ INICIAL Y FIN DE PARTIDA)
+           ========================================================================== */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: radial-gradient(circle at center, rgba(16, 11, 8, 0.65) 0%, rgba(7, 5, 4, 0.88) 100%);
+            z-index: 20;
+        }
+
+        .overlay.hidden {
+            display: none !important;
+            pointer-events: none !important;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 430px;
+            background: linear-gradient(180deg, #261b14 0%, #130c08 100%);
+            border: 3px solid #c9963e;
+            box-shadow:
+                inset 0 0 0 2px rgba(255, 219, 138, 0.22),
+                0 18px 42px rgba(0, 0, 0, 0.92);
+            border-radius: 16px;
+            padding: 28px 24px;
+            text-align: center;
+        }
+
+        .rune-divider {
+            color: #c9963e;
+            font-size: 0.95rem;
+            letter-spacing: 0.35em;
+            margin-bottom: 8px;
+            opacity: 0.88;
+        }
+
+        .modal-title {
+            font-size: clamp(1.65rem, 5vw, 2.2rem);
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            color: #ffdfa0;
+            text-shadow: 0 3px 10px rgba(255, 123, 28, 0.45);
+            margin-bottom: 10px;
+        }
+
+        .modal-subtitle {
+            font-size: clamp(0.88rem, 2.5vw, 1rem);
+            line-height: 1.55;
+            color: #d6c3a5;
+            margin-bottom: 22px;
+        }
+
+        .final-stats {
+            background: rgba(10, 7, 5, 0.75);
+            border: 1px solid rgba(201, 150, 62, 0.45);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 22px;
+        }
+
+        .final-progress-value {
+            font-size: clamp(1.25rem, 4vw, 1.65rem);
+            font-weight: 900;
+            color: #ffe299;
+            margin-bottom: 6px;
+        }
+
+        .final-seal-value {
+            font-size: clamp(0.95rem, 2.8vw, 1.15rem);
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            color: #ffb84d;
+        }
+
+        .btn-forge {
+            cursor: pointer;
+            width: 100%;
+            max-width: 250px;
+            padding: 14px 26px;
+            border-radius: 12px;
+            border: 2px solid #ffd882;
+            background: linear-gradient(180deg, #b85a14 0%, #7a2e08 100%);
+            color: #fff5d6;
+            font-family: inherit;
+            font-size: clamp(1.05rem, 3vw, 1.22rem);
+            font-weight: 900;
+            letter-spacing: 0.12em;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 240, 195, 0.45),
+                0 6px 18px rgba(0, 0, 0, 0.8);
+            transition: transform 0.12s ease, filter 0.15s ease;
+        }
+
+        .btn-forge:hover {
+            filter: brightness(1.12);
+        }
+
+        .btn-forge:active {
+            transform: scale(0.96);
+        }
+
+        /* ----- Modo parque (dentro del mapa): apuesta y premio con monedas ----- */
+        .embed-only { display: none; }
+        body.emb .embed-only { display: block; }
+        body.emb #btn-start, body.emb #btn-restart { display: none; }
+        body.emb .overlay { overflow: auto; padding: 56px 12px 12px; align-items: flex-start; }
+        body.emb .modal-card { padding: 16px 14px; margin: auto 0; }
+        body.emb .modal-subtitle { margin-bottom: 12px; font-size: 0.82rem; }
+        body.emb .final-stats { margin-bottom: 12px; }
+        .bet-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; font-weight: 800; letter-spacing: 0.06em; color: #ffdf91; }
+        .bet-btn { cursor: pointer; padding: 8px 14px; border-radius: 10px; border: 2px solid #5c4b3b; background: #1a120d; color: #d6c3a5; font-family: inherit; font-size: 1rem; font-weight: 800; }
+        .bet-btn.sel { border-color: #ffd882; background: linear-gradient(180deg, #b85a14 0%, #7a2e08 100%); color: #fff5d6; }
+        .saldo-row { font-size: 0.85rem; color: #d6c3a5; margin-top: 4px; }
+        .saldo-row b { color: #ffe299; }
+        .bet-msg { min-height: 1.2em; margin-top: 6px; font-size: 0.82rem; color: #e0533c; }
+        .final-pay { font-size: clamp(0.9rem, 2.6vw, 1.05rem); font-weight: 800; color: #ffe299; margin-top: 8px; }
+
+        @media (max-width: 480px) {
+            .hud-top {
+                padding: 10px 10px;
+            }
+            .forged-plate {
+                padding: 6px 10px;
+                gap: 7px;
+            }
+            .ruby-gem {
+                width: 16px;
+                height: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <!-- Barra Superior de Progreso Lineal y 3 Gemas Rubí -->
+        <header class="hud-top">
+            <div class="forged-plate">
+                <span id="progress-display" class="progress-text">PROGRESO: 0 / 5000</span>
+            </div>
+
+            <div class="forged-plate" aria-label="Vidas de la fragua">
+                <div class="gems-container">
+                    <span id="life-0" class="ruby-gem"></span>
+                    <span id="life-1" class="ruby-gem"></span>
+                    <span id="life-2" class="ruby-gem"></span>
+                </div>
+            </div>
+
+            <button id="btn-sound" class="btn-sound" type="button">SONIDO: ON</button>
+        </header>
+
+        <!-- Lienzo Principal del Juego -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Pantalla Inicial -->
+        <section id="menu-overlay" class="overlay">
+            <div class="modal-card">
+                <div class="rune-divider">ᛟ ᛫ ᚹ ᛫ ᚱ ᛫ ᛟ</div>
+                <h1 class="modal-title">FORJA RÚNICA</h1>
+                <p class="modal-subtitle">
+                    Golpea con tu mazo cuando la mira cruce el arco incandescente.<br>
+                    <strong>Arco exterior / medio:</strong> +100 &nbsp;|&nbsp; <strong>Núcleo blanco:</strong> +250
+                </p>
+                <div class="embed-only">
+                    <p class="modal-subtitle">Sello final: <strong>×0</strong> pierdes la apuesta · <strong>×1</strong> la recuperas · <strong>×2</strong> el doble · <strong>×3</strong> el triple</p>
+                    <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
+                    <div class="saldo-row">Tus monedas: <b class="saldo">…</b></div>
+                    <div class="bet-msg"></div>
+                </div>
+                <button id="btn-start" class="btn-forge" type="button">JUGAR</button>
+            </div>
+        </section>
+
+        <!-- Pantalla de Fin de Partida (Reinicio exclusivo mediante el botón REINICIAR) -->
+        <section id="gameover-overlay" class="overlay hidden">
+            <div class="modal-card">
+                <div class="rune-divider">ᛉ ᛫ ᚦ ᛫ ᛉ</div>
+                <h2 class="modal-title">FRAGUA EXTINTA</h2>
+                <div class="final-stats">
+                    <div id="final-progress" class="final-progress-value">PROGRESO: 0 / 5000</div>
+                    <div id="final-seal" class="final-seal-value">SELLO ALCANZADO: ×0</div>
+                </div>
+                <div class="embed-only">
+                    <div id="final-pay" class="final-pay">Calculando premio…</div>
+                    <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
+                    <div class="saldo-row">Tus monedas: <b class="saldo">…</b></div>
+                    <div class="bet-msg"></div>
+                    <p class="modal-subtitle" style="margin-top:10px">Pulsa <strong>Jugar</strong> para otra ronda</p>
+                </div>
+                <button id="btn-restart" class="btn-forge" type="button">REINICIAR</button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+    (() => {
+        "use strict";
+
+        const TAU = Math.PI * 2;
+        const RUNES = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᛁ", "ᛃ", "ᛇ", "ᛈ", "ᛉ", "ᛊ", "ᛏ"];
+
+        // Normaliza un ángulo al rango [-PI, PI]
+        function normalizeAngle(angle) {
+            let a = (angle + Math.PI) % TAU;
+            if (a < 0) a += TAU;
+            return a - Math.PI;
+        }
+
+        // Distancia angular mínima entre dos ángulos en radianes
+        function angularDistance(a, b) {
+            return Math.abs(normalizeAngle(a - b));
+        }
+
+        /* ==========================================================================
+           MOTOR DE AUDIO MEDIEVAL PROCEDURAL (WEB AUDIO API EN TRY/CATCH)
+           ========================================================================== */
+        class MedievalAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            unlock() {
+                if (!this.enabled) return;
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === "suspended") {
+                        this.ctx.resume().catch(() => {});
+                    }
+                } catch (err) {
+                    // Silencioso si el navegador restringe el audio
+                }
+            }
+
+            playHit(isCritical, hitIndex) {
+                if (!this.enabled) return;
+                try {
+                    this.unlock();
+                    if (!this.ctx) return;
+
+                    const now = this.ctx.currentTime;
+                    const notes = [293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33];
+                    const baseFreq = notes[hitIndex % notes.length];
+
+                    if (isCritical) {
+                        const partials = [1, 2.41, 3.85];
+                        partials.forEach((ratio, idx) => {
+                            const osc = this.ctx.createOscillator();
+                            const gain = this.ctx.createGain();
+                            osc.type = idx === 0 ? "triangle" : "sine";
+                            osc.frequency.setValueAtTime(baseFreq * 1.5 * ratio, now);
+
+                            const peak = 0.22 / (idx + 1);
+                            gain.gain.setValueAtTime(0.0001, now);
+                            gain.gain.linearRampToValueAtTime(peak, now + 0.008);
+                            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55 - idx * 0.1);
+
+                            osc.connect(gain);
+                            gain.connect(this.ctx.destination);
+                            osc.start(now);
+                            osc.stop(now + 0.6);
+                        });
+                    } else {
+                        const osc = this.ctx.createOscillator();
+                        const oscHarm = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+
+                        osc.type = "triangle";
+                        osc.frequency.setValueAtTime(baseFreq, now);
+
+                        oscHarm.type = "sine";
+                        oscHarm.frequency.setValueAtTime(baseFreq * 2, now);
+
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(0.2, now + 0.01);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+
+                        osc.connect(gain);
+                        oscHarm.connect(gain);
+                        gain.connect(this.ctx.destination);
+
+                        osc.start(now);
+                        oscHarm.start(now);
+                        osc.stop(now + 0.3);
+                        oscHarm.stop(now + 0.3);
+                    }
+                } catch (err) {
+                    // Ignorar fallos de audio
+                }
+            }
+
+            playSealUpgrade() {
+                if (!this.enabled) return;
+                try {
+                    this.unlock();
+                    if (!this.ctx) return;
+
+                    const now = this.ctx.currentTime;
+                    const chord = [293.66, 440.00, 587.33];
+                    chord.forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = "triangle";
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+
+                        gain.gain.setValueAtTime(0.0001, now + idx * 0.045);
+                        gain.gain.linearRampToValueAtTime(0.16, now + idx * 0.045 + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.045 + 0.55);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.045);
+                        osc.stop(now + idx * 0.045 + 0.6);
+                    });
+                } catch (err) {
+                    // Ignorar fallos de audio
+                }
+            }
+
+            playMiss() {
+                if (!this.enabled) return;
+                try {
+                    this.unlock();
+                    if (!this.ctx) return;
+
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(125, now);
+                    osc.frequency.exponentialRampToValueAtTime(48, now + 0.26);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.linearRampToValueAtTime(0.24, now + 0.012);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } catch (err) {
+                    // Ignorar fallos de audio
+                }
+            }
+        }
+
+        /* ==========================================================================
+           PARTÍCULAS LIGERAS DE FRAGUA (SIN SHADOWBLUR PARA 60 FPS CONSTANTES)
+           ========================================================================== */
+        class AmbientEmber {
+            constructor(width, height, randomY) {
+                this.reset(width, height, randomY);
+            }
+
+            reset(width, height, randomY) {
+                this.x = Math.random() * width;
+                this.y = randomY ? Math.random() * height : height + 10;
+                this.vx = (Math.random() - 0.5) * 18;
+                this.vy = -(18 + Math.random() * 34);
+                this.radius = 1.2 + Math.random() * 2.1;
+                this.alpha = 0.25 + Math.random() * 0.5;
+                this.phase = Math.random() * TAU;
+                this.color = Math.random() > 0.35 ? "#ff7b1c" : "#ffc857";
+            }
+
+            update(dt, width, height) {
+                this.phase += dt * 3;
+                this.x += (this.vx + Math.sin(this.phase) * 10) * dt;
+                this.y += this.vy * dt;
+                if (this.y < -12 || this.x < -20 || this.x > width + 20) {
+                    this.reset(width, height, false);
+                }
+            }
+
+            draw(ctx) {
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, TAU);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class ForgeSpark {
+            constructor(x, y, color, speed, size) {
+                const angle = Math.random() * TAU;
+                this.x = x;
+                this.y = y;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.color = color;
+                this.size = size;
+                this.alpha = 1;
+                this.decay = 2.1 + Math.random() * 1.4;
+            }
+
+            update(dt) {
+                this.x += this.vx * dt;
+                this.y += this.vy * dt;
+                this.vx *= 0.94;
+                this.vy = this.vy * 0.94 + 190 * dt;
+                this.alpha -= this.decay * dt;
+            }
+
+            draw(ctx) {
+                if (this.alpha <= 0) return;
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, TAU);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class HeatWave {
+            constructor(x, y, maxRadius, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = 8;
+                this.maxRadius = maxRadius;
+                this.color = color;
+                this.alpha = 0.85;
+            }
+
+            update(dt) {
+                this.radius += (this.maxRadius - this.radius) * Math.min(1, dt * 11);
+                this.alpha -= dt * 2.8;
+            }
+
+            draw(ctx) {
+                if (this.alpha <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, TAU);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        class FloatingText {
+            constructor(x, y, text, color) {
+                this.x = x;
+                this.y = y;
+                this.text = text;
+                this.color = color;
+                this.alpha = 1;
+            }
+
+            update(dt) {
+                this.y -= 44 * dt;
+                this.alpha -= dt * 1.35;
+            }
+
+            draw(ctx) {
+                if (this.alpha <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.font = "900 15px 'Cinzel', Georgia, serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "#120c08";
+                ctx.fillText(this.text, this.x + 1.5, this.y + 1.5);
+                ctx.fillStyle = this.color;
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.restore();
+            }
+        }
+
+        /* ==========================================================================
+           MAZO DE HERRERO EN PRIMERA PERSONA (SIEMPRE VISIBLE EN GUARDIA Y GOLPE)
+           ========================================================================== */
+        class FirstPersonBlacksmithHammer {
+            constructor() {
+                this.state = "IDLE"; // "IDLE" | "STRIKING" | "RETURNING"
+                this.animTime = 0;
+                this.strikeDuration = 0.09;
+                this.returnDuration = 0.18;
+                this.isCritical = false;
+
+                this.targetX = 0;
+                this.targetY = 0;
+                this.startX = 0;
+                this.startY = 0;
+                this.headX = 0;
+                this.headY = 0;
+
+                this.impactFlash = 0;
+                this.impactX = 0;
+                this.impactY = 0;
+                this.impactCrit = false;
+            }
+
+            reset() {
+                this.state = "IDLE";
+                this.animTime = 0;
+                this.impactFlash = 0;
+                this.headX = 0;
+                this.headY = 0;
+            }
+
+            triggerStrike(hitX, hitY, isCritical) {
+                this.state = "STRIKING";
+                this.animTime = 0;
+                this.isCritical = isCritical;
+                this.targetX = hitX;
+                this.targetY = hitY;
+                this.startX = this.headX;
+                this.startY = this.headY;
+            }
+
+            getGuardPosition(cx, cy, orbitRadius, orbAngle, elapsedTime) {
+                const orbX = cx + Math.cos(orbAngle) * orbitRadius;
+                const orbY = cy + Math.sin(orbAngle) * orbitRadius;
+
+                const anchorX = cx + orbitRadius * 0.42;
+                const anchorY = cy + orbitRadius * 0.28;
+                const swayX = Math.sin(elapsedTime * 3.1) * 3.5;
+                const swayY = Math.cos(elapsedTime * 2.5) * 4.5;
+
+                return {
+                    x: anchorX + (orbX - cx) * 0.26 + swayX,
+                    y: anchorY + (orbY - cy) * 0.26 + swayY
+                };
+            }
+
+            update(dt, cx, cy, orbitRadius, orbAngle, elapsedTime) {
+                const guard = this.getGuardPosition(cx, cy, orbitRadius, orbAngle, elapsedTime);
+
+                if (this.impactFlash > 0) {
+                    this.impactFlash = Math.max(0, this.impactFlash - dt * 5.5);
+                }
+
+                if (this.state === "IDLE") {
+                    if (this.headX === 0 && this.headY === 0) {
+                        this.headX = guard.x;
+                        this.headY = guard.y;
+                    } else {
+                        const lerp = Math.min(1, dt * 14);
+                        this.headX += (guard.x - this.headX) * lerp;
+                        this.headY += (guard.y - this.headY) * lerp;
+                    }
+                } else if (this.state === "STRIKING") {
+                    this.animTime += dt;
+                    const t = Math.min(1, this.animTime / this.strikeDuration);
+                    const ease = t * t * t;
+                    this.headX = this.startX + (this.targetX - this.startX) * ease;
+                    this.headY = this.startY + (this.targetY - this.startY) * ease;
+
+                    if (t >= 1) {
+                        this.state = "RETURNING";
+                        this.animTime = 0;
+                        this.impactFlash = 1;
+                        this.impactX = this.targetX;
+                        this.impactY = this.targetY;
+                        this.impactCrit = this.isCritical;
+                    }
+                } else if (this.state === "RETURNING") {
+                    this.animTime += dt;
+                    const t = Math.min(1, this.animTime / this.returnDuration);
+                    const ease = 1 - Math.pow(1 - t, 2);
+                    this.headX = this.targetX + (guard.x - this.targetX) * ease;
+                    this.headY = this.targetY + (guard.y - this.targetY) * ease;
+
+                    if (t >= 1) {
+                        this.state = "IDLE";
+                    }
+                }
+            }
+
+            draw(ctx, width, height) {
+                if (this.impactFlash > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = this.impactFlash * 0.9;
+                    const r = (this.impactCrit ? 24 : 16) * (1.28 - this.impactFlash * 0.35);
+                    ctx.strokeStyle = this.impactCrit ? "#fffbe6" : "#ffd166";
+                    ctx.lineWidth = this.impactCrit ? 3 : 2;
+                    ctx.beginPath();
+                    ctx.arc(this.impactX, this.impactY, r, 0, TAU);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Mango extendido hacia la esquina inferior derecha (hacia el jugador)
+                const gripX = width * 0.85;
+                const gripY = height + 24;
+
+                const dx = gripX - this.headX;
+                const dy = gripY - this.headY;
+                const handleLength = Math.max(65, Math.hypot(dx, dy));
+                const angle = Math.atan2(dy, dx);
+
+                let scale = 1.05;
+                let tilt = -0.09;
+                if (this.state === "STRIKING") {
+                    const t = Math.min(1, this.animTime / this.strikeDuration);
+                    scale = 1.05 - 0.13 * (t * t);
+                    tilt = -0.09 + 0.09 * (t * t);
+                } else if (this.state === "RETURNING") {
+                    const t = Math.min(1, this.animTime / this.returnDuration);
+                    const ease = 1 - Math.pow(1 - t, 2);
+                    scale = 0.92 + 0.13 * ease;
+                    tilt = -0.09 * ease;
+                }
+
+                ctx.save();
+                ctx.translate(this.headX, this.headY);
+                ctx.rotate(angle + tilt);
+
+                if (this.state !== "STRIKING") {
+                    ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+                    ctx.beginPath();
+                    ctx.ellipse(10, 15, 21, 12, 0, 0, TAU);
+                    ctx.fill();
+                }
+
+                ctx.scale(scale, scale);
+
+                // 1. Mango de madera de roble
+                const nearHalf = 5;
+                const farHalf = 11.5;
+
+                ctx.beginPath();
+                ctx.moveTo(6, -nearHalf);
+                ctx.lineTo(handleLength, -farHalf);
+                ctx.lineTo(handleLength, farHalf);
+                ctx.lineTo(6, nearHalf);
+                ctx.closePath();
+                ctx.fillStyle = "#523018";
+                ctx.fill();
+                ctx.lineWidth = 1.6;
+                ctx.strokeStyle = "#160c05";
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(8, -nearHalf * 0.6);
+                ctx.lineTo(handleLength, -farHalf * 0.6);
+                ctx.lineTo(handleLength, -farHalf * 0.1);
+                ctx.lineTo(8, -nearHalf * 0.1);
+                ctx.closePath();
+                ctx.fillStyle = "#7a4a26";
+                ctx.fill();
+
+                // 2. Empuñadura de cuero trenzado
+                const gripStart = handleLength * 0.48;
+                const gripEnd = handleLength * 0.92;
+                const gStartHalf = nearHalf + (farHalf - nearHalf) * 0.48;
+                const gEndHalf = nearHalf + (farHalf - nearHalf) * 0.92;
+
+                ctx.beginPath();
+                ctx.moveTo(gripStart, -gStartHalf - 0.5);
+                ctx.lineTo(gripEnd, -gEndHalf - 0.5);
+                ctx.lineTo(gripEnd, gEndHalf + 0.5);
+                ctx.lineTo(gripStart, gStartHalf + 0.5);
+                ctx.closePath();
+                ctx.fillStyle = "#24130a";
+                ctx.fill();
+                ctx.strokeStyle = "#120804";
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                ctx.strokeStyle = "#965d2c";
+                ctx.lineWidth = 1.5;
+                for (let i = 1; i < 8; i++) {
+                    const r = i / 8;
+                    const x1 = gripStart + (gripEnd - gripStart) * r;
+                    const hw = gStartHalf + (gEndHalf - gStartHalf) * r;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, -hw);
+                    ctx.lineTo(x1 + 8, hw);
+                    ctx.stroke();
+                }
+
+                // Pomo de latón en el extremo del mango
+                ctx.beginPath();
+                ctx.ellipse(gripEnd + 3, 0, 5.5, gEndHalf + 1.5, 0, 0, TAU);
+                ctx.fillStyle = "#d4a24c";
+                ctx.fill();
+                ctx.strokeStyle = "#140b05";
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+
+                // 3. Cabeza de hierro forjado biselada
+                const span = 20;
+                ctx.beginPath();
+                ctx.moveTo(-12, -span + 4);
+                ctx.lineTo(-8, -span);
+                ctx.lineTo(12, -span);
+                ctx.lineTo(16, -span + 5);
+                ctx.lineTo(16, span - 5);
+                ctx.lineTo(12, span);
+                ctx.lineTo(-8, span);
+                ctx.lineTo(-12, span - 4);
+                ctx.closePath();
+                ctx.fillStyle = this.isCritical && this.state !== "IDLE" ? "#5c5149" : "#3f3833";
+                ctx.fill();
+                ctx.lineWidth = 1.8;
+                ctx.strokeStyle = "#120e0b";
+                ctx.stroke();
+
+                ctx.fillStyle = "#7e7268";
+                ctx.fillRect(-7, -span + 2, 18, 6);
+
+                ctx.beginPath();
+                ctx.moveTo(-12, -span + 4);
+                ctx.lineTo(-16, -span + 7);
+                ctx.lineTo(-16, span - 7);
+                ctx.lineTo(-12, span - 4);
+                ctx.closePath();
+                ctx.fillStyle = this.isCritical && this.state !== "IDLE" ? "#fff3c4" : "#d49b42";
+                ctx.fill();
+                ctx.lineWidth = 1.3;
+                ctx.strokeStyle = "#120e0b";
+                ctx.stroke();
+
+                ctx.fillStyle = "#d4a24c";
+                ctx.strokeStyle = "#140b05";
+                ctx.lineWidth = 1.4;
+                ctx.fillRect(-4, -8, 13, 16);
+                ctx.strokeRect(-4, -8, 13, 16);
+
+                ctx.restore();
+            }
+        }
+
+        /* ==========================================================================
+           CONTROLADOR PRINCIPAL DEL JUEGO: FORJA RÚNICA
+           ========================================================================== */
+        class RunicForgeGame {
+            constructor() {
+                this.canvas = document.getElementById("gameCanvas");
+                this.ctx = this.canvas.getContext("2d");
+
+                this.menuOverlay = document.getElementById("menu-overlay");
+                this.gameoverOverlay = document.getElementById("gameover-overlay");
+                this.btnStart = document.getElementById("btn-start");
+                this.btnRestart = document.getElementById("btn-restart");
+                this.btnSound = document.getElementById("btn-sound");
+
+                this.progressDisplay = document.getElementById("progress-display");
+                this.finalProgress = document.getElementById("final-progress");
+                this.finalSeal = document.getElementById("final-seal");
+                this.lifeGems = [
+                    document.getElementById("life-0"),
+                    document.getElementById("life-1"),
+                    document.getElementById("life-2")
+                ];
+
+                this.audio = new MedievalAudioEngine();
+
+                // Modo parque: el juego va dentro del mapa y el mapa lleva las monedas
+                this.emb = window.parent !== window;
+                this.bet = 1;
+                if (this.emb) document.body.classList.add("emb");
+
+                // Estados: "MENU" | "PLAYING" | "GAMEOVER"
+                this.state = "MENU";
+
+                // Progreso lineal sin récords ni multiplicadores de puntaje
+                this.progress = 0;
+                this.lives = 3;
+                this.hitCount = 0;
+
+                // Órbita y velocidad (inicia en 2.40 rad/s, nunca se ralentiza)
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.cx = this.width / 2;
+                this.cy = this.height / 2;
+                this.orbitRadius = 150;
+
+                this.orbAngle = -Math.PI / 2;
+                this.orbDirection = 1;
+                this.baseSpeed = 2.40;
+                this.bonusSpeed = 0; // +0.20 normal, +0.30 crítico
+
+                // Tres niveles concéntricos del arco objetivo
+                this.target = {
+                    angle: Math.PI / 2,
+                    outerHalf: 0.42, // Óvalo exterior (+100)
+                    arcHalf: 0.33,   // Óvalo medio (+100)
+                    critHalf: 0.085  // Núcleo central al rojo blanco (+250)
+                };
+
+                this.embers = [];
+                this.sparks = [];
+                this.heatWaves = [];
+                this.floatingTexts = [];
+                this.hammer = new FirstPersonBlacksmithHammer();
+
+                this.shakeTime = 0;
+                this.shakePower = 0;
+                this.corePulse = 0;
+                this.elapsedTime = 0;
+                this.lastTime = 0;
+                this.lastInputTime = 0;
+
+                this.resize();
+                this.initEmbers();
+                this.bindEvents();
+            }
+
+            post(msg) {
+                if (!this.emb) return;
+                try { window.parent.postMessage(Object.assign({ juego: "parque" }, msg), "*"); } catch (err) {}
+            }
+
+            syncBet() {
+                document.querySelectorAll(".bet-btn").forEach((b) => b.classList.toggle("sel", Number(b.dataset.bet) === this.bet));
+            }
+
+            setMsg(t) {
+                document.querySelectorAll(".bet-msg").forEach((el) => { el.textContent = t || ""; });
+            }
+
+            setSaldo(n) {
+                document.querySelectorAll(".saldo").forEach((el) => { el.textContent = String(n); });
+            }
+
+            onParentMessage(d) {
+                if (d.t === "saldo") {
+                    this.setSaldo(d.n);
+                } else if (d.t === "jugar") {
+                    if (this.state === "PLAYING") return;
+                    this.setMsg("");
+                    this.post({ t: "apostar", monto: this.bet });
+                } else if (d.t === "apuesta_ok") {
+                    this.setSaldo(d.saldo);
+                    this.startNewGame();
+                    this.post({ t: "estado", jugando: true });
+                } else if (d.t === "apuesta_no") {
+                    this.setSaldo(d.saldo);
+                    this.setMsg("No te alcanzan las monedas para esa apuesta");
+                } else if (d.t === "pago") {
+                    this.setSaldo(d.saldo);
+                    const el = document.getElementById("final-pay");
+                    if (!el) return;
+                    el.textContent = d.sello === 0
+                        ? `Apostaste ${d.apuesta} 🪙 · Sello ×0 → pierdes la apuesta`
+                        : `Apostaste ${d.apuesta} 🪙 · Sello ×${d.sello} → recibes ${d.ganado} 🪙`;
+                }
+            }
+
+            resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = Math.max(1, window.innerWidth);
+                const h = Math.max(1, window.innerHeight);
+                this.canvas.width = Math.floor(w * dpr);
+                this.canvas.height = Math.floor(h * dpr);
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                this.width = w;
+                this.height = h;
+                this.cx = w / 2;
+                this.cy = h / 2 + 12;
+                this.orbitRadius = Math.max(85, Math.min(w, h) * 0.28);
+            }
+
+            initEmbers() {
+                this.embers = [];
+                const count = 26;
+                for (let i = 0; i < count; i++) {
+                    this.embers.push(new AmbientEmber(this.width, this.height, true));
+                }
+            }
+
+            // Progresión del sello central:
+            // < 1000 -> ×0 | 1000..2500 -> ×1 | 2501..4999 -> ×2 | >= 5000 -> ×3
+            getSealState() {
+                if (this.progress < 1000) {
+                    return {
+                        tier: 0,
+                        label: "×0",
+                        outerMetal: "#3c322b",
+                        innerMetal: "#1d1713",
+                        ringColor: "#857360",
+                        textColor: "#c4b49f",
+                        ratio: Math.max(0, Math.min(1, this.progress / 1000)),
+                        reached5000: false
+                    };
+                }
+                if (this.progress <= 2500) {
+                    return {
+                        tier: 1,
+                        label: "×1",
+                        outerMetal: "#78551e",
+                        innerMetal: "#291c0b",
+                        ringColor: "#ebba52",
+                        textColor: "#ffe494",
+                        ratio: Math.max(0, Math.min(1, (this.progress - 1000) / 1500)),
+                        reached5000: false
+                    };
+                }
+                if (this.progress < 5000) {
+                    return {
+                        tier: 2,
+                        label: "×2",
+                        outerMetal: "#8c3318",
+                        innerMetal: "#2e1008",
+                        ringColor: "#ff8c38",
+                        textColor: "#ffc478",
+                        ratio: Math.max(0, Math.min(1, (this.progress - 2500) / 2500)),
+                        reached5000: false
+                    };
+                }
+                return {
+                    tier: 3,
+                    label: "×3",
+                    outerMetal: "#c46812",
+                    innerMetal: "#421b05",
+                    ringColor: "#fff099",
+                    textColor: "#fff9d2",
+                    ratio: 1,
+                    reached5000: true
+                };
+            }
+
+            // Incluye todo el borde exterior del tercer óvalo y sus extremos redondeados
+            getValidHitHalfAngle() {
+                const roundedCapAngle = 11 / Math.max(60, this.orbitRadius);
+                return this.target.outerHalf + roundedCapAngle;
+            }
+
+            spawnNextTarget() {
+                const offset = (1.15 + Math.random() * 1.85) * this.orbDirection;
+                this.target.angle = normalizeAngle(this.orbAngle + offset);
+
+                const difficulty = Math.min(1, this.progress / 5000);
+                this.target.arcHalf = 0.34 - difficulty * 0.07;
+                this.target.outerHalf = this.target.arcHalf + 0.085;
+                this.target.critHalf = 0.088 - difficulty * 0.014;
+            }
+
+            updateHUD() {
+                this.progressDisplay.textContent = `PROGRESO: ${this.progress} / 5000`;
+                for (let i = 0; i < 3; i++) {
+                    if (i < this.lives) {
+                        this.lifeGems[i].classList.remove("lost");
+                    } else {
+                        this.lifeGems[i].classList.add("lost");
+                    }
+                }
+            }
+
+            startNewGame() {
+                this.audio.unlock();
+                this.state = "PLAYING";
+                this.progress = 0;
+                this.lives = 3;
+                this.hitCount = 0;
+
+                this.orbAngle = -Math.PI / 2;
+                this.orbDirection = 1;
+                this.bonusSpeed = 0;
+
+                this.sparks = [];
+                this.heatWaves = [];
+                this.floatingTexts = [];
+                this.hammer.reset();
+                this.shakeTime = 0;
+                this.corePulse = 1;
+                this.lastInputTime = performance.now();
+
+                this.menuOverlay.classList.add("hidden");
+                this.gameoverOverlay.classList.add("hidden");
+
+                this.spawnNextTarget();
+                this.updateHUD();
+            }
+
+            triggerGameOver() {
+                this.state = "GAMEOVER";
+                const seal = this.getSealState();
+                if (this.emb) {
+                    const pay = document.getElementById("final-pay");
+                    if (pay) pay.textContent = "Calculando premio…";
+                    this.post({ t: "estado", jugando: false });
+                    this.post({ t: "fin", sello: seal.tier });
+                }
+                this.finalProgress.textContent = `PROGRESO: ${this.progress} / 5000`;
+                this.finalSeal.textContent = `SELLO ALCANZADO: ${seal.label}`;
+                this.finalSeal.style.color = seal.textColor;
+                this.gameoverOverlay.classList.remove("hidden");
+            }
+
+            handlePlayerAction() {
+                const now = performance.now();
+                if (now - this.lastInputTime < 75) return;
+                this.lastInputTime = now;
+
+                // REGLA CRÍTICA: En GAMEOVER ningún toque ni tecla reinicia el juego
+                if (this.state === "GAMEOVER") return;
+
+                if (this.state === "MENU") {
+                    if (!this.emb) this.startNewGame();   // en el parque se empieza con el botón Jugar del mapa
+                    return;
+                }
+
+                // Evaluar impacto en PLAYING
+                const dist = angularDistance(this.orbAngle, this.target.angle);
+                const orbX = this.cx + Math.cos(this.orbAngle) * this.orbitRadius;
+                const orbY = this.cy + Math.sin(this.orbAngle) * this.orbitRadius;
+                const maxValidDist = this.getValidHitHalfAngle();
+
+                if (dist <= maxValidDist) {
+                    const isCritical = dist <= this.target.critHalf;
+                    const pointsAdded = isCritical ? 250 : 100;
+                    const prevLabel = this.getSealState().label;
+
+                    // Velocidad siempre sube (+0.30 crítico, +0.20 normal) y nunca se ralentiza
+                    this.bonusSpeed += isCritical ? 0.30 : 0.20;
+                    this.progress += pointsAdded;
+                    this.hitCount += 1;
+
+                    const newSeal = this.getSealState();
+
+                    // Invierte sentido de giro y lanza el mazo directamente al punto de impacto
+                    this.orbDirection *= -1;
+                    this.corePulse = isCritical ? 1.4 : 1.12;
+                    this.hammer.triggerStrike(orbX, orbY, isCritical);
+
+                    const sparkCount = isCritical ? 26 : 14;
+                    const sparkColor = isCritical ? "#fff7cc" : "#ffae38";
+                    for (let i = 0; i < sparkCount; i++) {
+                        this.sparks.push(
+                            new ForgeSpark(
+                                orbX,
+                                orbY,
+                                i % 2 === 0 ? sparkColor : "#ff661a",
+                                100 + Math.random() * 210,
+                                isCritical ? 3.0 : 2.2
+                            )
+                        );
+                    }
+
+                    this.heatWaves.push(new HeatWave(orbX, orbY, isCritical ? 46 : 32, sparkColor));
+                    this.floatingTexts.push(
+                        new FloatingText(
+                            orbX,
+                            orbY - 20,
+                            isCritical ? `+${pointsAdded} ¡FORJA PERFECTA!` : `+${pointsAdded}`,
+                            isCritical ? "#fff4ba" : "#ffca63"
+                        )
+                    );
+
+                    this.shakeTime = isCritical ? 0.17 : 0.09;
+                    this.shakePower = isCritical ? 9 : 4.5;
+
+                    if (prevLabel !== newSeal.label) {
+                        this.audio.playSealUpgrade();
+                        this.heatWaves.push(new HeatWave(this.cx, this.cy, this.orbitRadius * 0.42, newSeal.ringColor));
+                        this.floatingTexts.push(
+                            new FloatingText(this.cx, this.cy - 66, `SELLO ${newSeal.label}`, newSeal.textColor)
+                        );
+                    } else {
+                        this.audio.playHit(isCritical, this.hitCount);
+                    }
+
+                    this.spawnNextTarget();
+                    this.updateHUD();
+                } else {
+                    // Fallo: pierde una gema rubí, mantiene la velocidad sin ralentizar
+                    this.lives = Math.max(0, this.lives - 1);
+                    this.shakeTime = 0.22;
+                    this.shakePower = 11;
+                    this.audio.playMiss();
+
+                    for (let i = 0; i < 14; i++) {
+                        this.sparks.push(new ForgeSpark(orbX, orbY, "#a83224", 75 + Math.random() * 130, 2.3));
+                    }
+                    this.floatingTexts.push(new FloatingText(orbX, orbY - 18, "HIERRO FRÍO", "#e0533c"));
+                    this.updateHUD();
+
+                    if (this.lives <= 0) {
+                        this.triggerGameOver();
+                    }
+                }
+            }
+
+            bindEvents() {
+                window.addEventListener("resize", () => this.resize());
+
+                // Botón JUGAR (inicio)
+                this.btnStart.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (this.state === "MENU") {
+                        this.startNewGame();
+                    }
+                });
+
+                // Tocar cualquier zona del overlay inicial también inicia la partida
+                this.menuOverlay.addEventListener("pointerdown", (e) => {
+                    if (this.state === "MENU" && !this.emb) {
+                        e.preventDefault();
+                        this.startNewGame();
+                    }
+                });
+
+                // Apuesta (1 o 2 monedas) y mensajes del mapa
+                document.querySelectorAll(".bet-btn").forEach((b) => {
+                    b.addEventListener("click", (e) => {
+                        e.stopPropagation();
+                        if (this.state === "PLAYING") return;
+                        this.bet = Number(b.dataset.bet) || 1;
+                        this.syncBet();
+                    });
+                });
+                window.addEventListener("message", (e) => {
+                    const d = e.data;
+                    if (!this.emb || e.source !== window.parent || !d || d.juego !== "parque") return;
+                    this.onParentMessage(d);
+                });
+
+                // Botón REINICIAR (única vía para reiniciar tras Game Over)
+                this.btnRestart.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (this.state === "GAMEOVER") {
+                        this.startNewGame();
+                    }
+                });
+
+                // Control de sonido
+                this.btnSound.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    this.audio.enabled = !this.audio.enabled;
+                    this.btnSound.textContent = this.audio.enabled ? "SONIDO: ON" : "SONIDO: OFF";
+                    if (this.audio.enabled) this.audio.unlock();
+                });
+
+                // Clic o toque en el lienzo (solo activo en PLAYING)
+                this.canvas.addEventListener("pointerdown", () => {
+                    if (this.state === "PLAYING") {
+                        this.handlePlayerAction();
+                    }
+                });
+
+                // Teclado: Espacio o Enter solo en MENU o PLAYING (bloqueado en GAMEOVER)
+                window.addEventListener("keydown", (e) => {
+                    if (this.state === "GAMEOVER") return;
+                    if (e.code === "Space" || e.code === "Enter") {
+                        e.preventDefault();
+                        this.handlePlayerAction();
+                    }
+                });
+            }
+
+            getCurrentSpeed() {
+                return this.baseSpeed + this.bonusSpeed;
+            }
+
+            update(dt) {
+                this.elapsedTime += dt;
+
+                for (let i = 0; i < this.embers.length; i++) {
+                    this.embers[i].update(dt, this.width, this.height);
+                }
+
+                if (this.shakeTime > 0) {
+                    this.shakeTime -= dt;
+                    if (this.shakeTime <= 0) this.shakePower = 0;
+                }
+
+                if (this.corePulse > 0) {
+                    this.corePulse = Math.max(0, this.corePulse - dt * 3.4);
+                }
+
+                for (let i = this.sparks.length - 1; i >= 0; i--) {
+                    this.sparks[i].update(dt);
+                    if (this.sparks[i].alpha <= 0) this.sparks.splice(i, 1);
+                }
+
+                for (let i = this.heatWaves.length - 1; i >= 0; i--) {
+                    this.heatWaves[i].update(dt);
+                    if (this.heatWaves[i].alpha <= 0) this.heatWaves.splice(i, 1);
+                }
+
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    this.floatingTexts[i].update(dt);
+                    if (this.floatingTexts[i].alpha <= 0) this.floatingTexts.splice(i, 1);
+                }
+
+                this.hammer.update(dt, this.cx, this.cy, this.orbitRadius, this.orbAngle, this.elapsedTime);
+
+                // Detiene el avance orbital en GAMEOVER
+                if (this.state === "GAMEOVER") return;
+
+                const speed = this.getCurrentSpeed() * this.orbDirection;
+                this.orbAngle = normalizeAngle(this.orbAngle + speed * dt);
+            }
+
+            drawAnvilRing(ctx, coreRadius) {
+                ctx.save();
+
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy + 4, this.orbitRadius, 0, TAU);
+                ctx.strokeStyle = "rgba(0, 0, 0, 0.72)";
+                ctx.lineWidth = 18;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy, this.orbitRadius, 0, TAU);
+                ctx.strokeStyle = "#2b221c";
+                ctx.lineWidth = 14;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy, this.orbitRadius + 7, 0, TAU);
+                ctx.strokeStyle = "rgba(212, 162, 76, 0.34)";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy, this.orbitRadius - 7, 0, TAU);
+                ctx.strokeStyle = "rgba(212, 162, 76, 0.25)";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                const count = 16;
+                ctx.font = "700 10px Georgia, serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                for (let i = 0; i < count; i++) {
+                    const a = (i / count) * TAU;
+                    const rx = this.cx + Math.cos(a) * this.orbitRadius;
+                    const ry = this.cy + Math.sin(a) * this.orbitRadius;
+
+                    if (i % 2 === 0) {
+                        ctx.fillStyle = "rgba(212, 162, 76, 0.6)";
+                        ctx.beginPath();
+                        ctx.arc(rx, ry, 2.2, 0, TAU);
+                        ctx.fill();
+                    } else {
+                        ctx.save();
+                        ctx.translate(rx, ry);
+                        ctx.rotate(a + Math.PI / 2);
+                        ctx.fillStyle = "rgba(212, 162, 76, 0.28)";
+                        ctx.fillText(RUNES[i % RUNES.length], 0, 0);
+                        ctx.restore();
+                    }
+                }
+
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy, coreRadius * 1.48, 0, TAU);
+                ctx.strokeStyle = "rgba(212, 162, 76, 0.14)";
+                ctx.lineWidth = 1;
+                ctx.setLineDash([6, 8]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.restore();
+            }
+
+            drawThreeLevelTargetArc(ctx) {
+                const oStart = this.target.angle - this.target.outerHalf;
+                const oEnd = this.target.angle + this.target.outerHalf;
+
+                const mStart = this.target.angle - this.target.arcHalf;
+                const mEnd = this.target.angle + this.target.arcHalf;
+
+                const cStart = this.target.angle - this.target.critHalf;
+                const cEnd = this.target.angle + this.target.critHalf;
+
+                ctx.save();
+                ctx.lineCap = "round";
+
+                // Nivel 1 (Exterior): óvalo ancho naranja-dorado (+100)
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy, this.orbitRadius, oStart, oEnd);
+                ctx.strokeStyle = "#e8531a";
+                ctx.lineWidth = 20;
+                ctx.stroke();
+
+                // Nivel 2 (Medio): óvalo dorado brillante (+100)
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy, this.orbitRadius, mStart, mEnd);
+                ctx.strokeStyle = "#ffbe44";
+                ctx.lineWidth = 13;
+                ctx.stroke();
+
+                // Nivel 3 (Central): núcleo incandescente al rojo blanco (+250)
+                ctx.beginPath();
+                ctx.arc(this.cx, this.cy, this.orbitRadius, cStart, cEnd);
+                ctx.strokeStyle = "#fffbe6";
+                ctx.lineWidth = 16;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            drawRunicShield(ctx, coreRadius) {
+                const seal = this.getSealState();
+                const scale = 1 + this.corePulse * 0.07;
+
+                ctx.save();
+                ctx.translate(this.cx, this.cy);
+                ctx.scale(scale, scale);
+
+                // Aura radiante dorada al alcanzar 5000 en ×3
+                if (seal.reached5000) {
+                    const auraR = coreRadius * 1.44 + Math.sin(this.elapsedTime * 8) * 3;
+                    const grad = ctx.createRadialGradient(0, 0, coreRadius * 0.55, 0, 0, auraR);
+                    grad.addColorStop(0, "rgba(255, 226, 102, 0.68)");
+                    grad.addColorStop(1, "rgba(255, 140, 0, 0)");
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, auraR, 0, TAU);
+                    ctx.fill();
+                }
+
+                // Escudo metálico central
+                const shieldGrad = ctx.createRadialGradient(-coreRadius * 0.25, -coreRadius * 0.25, 4, 0, 0, coreRadius);
+                shieldGrad.addColorStop(0, seal.outerMetal);
+                shieldGrad.addColorStop(0.75, seal.innerMetal);
+                shieldGrad.addColorStop(1, "#0d0907");
+
+                ctx.beginPath();
+                ctx.arc(0, 0, coreRadius, 0, TAU);
+                ctx.fillStyle = shieldGrad;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(0, 0, coreRadius, 0, TAU);
+                ctx.strokeStyle = "#4d3e32";
+                ctx.lineWidth = 7;
+                ctx.stroke();
+
+                // Barra circular de progreso hacia el siguiente umbral
+                if (seal.ratio > 0) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, coreRadius, -Math.PI / 2, -Math.PI / 2 + TAU * seal.ratio);
+                    ctx.strokeStyle = seal.ringColor;
+                    ctx.lineWidth = 7;
+                    ctx.lineCap = "round";
+                    ctx.stroke();
+                }
+
+                // Texto exacto del sello: ×0, ×1, ×2 o ×3
+                ctx.font = `900 ${Math.round(coreRadius * 0.66)}px 'Cinzel', Georgia, serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = seal.textColor;
+                ctx.fillText(seal.label, 0, 2);
+
+                ctx.restore();
+            }
+
+            drawMedievalReticle(ctx) {
+                const orbX = this.cx + Math.cos(this.orbAngle) * this.orbitRadius;
+                const orbY = this.cy + Math.sin(this.orbAngle) * this.orbitRadius;
+                const moveAngle = this.orbAngle + (Math.PI / 2) * this.orbDirection;
+
+                ctx.save();
+                ctx.translate(orbX, orbY);
+                ctx.rotate(moveAngle);
+
+                // Doble anillo fino de alto contraste (sin estelas ni shadowBlur)
+                ctx.beginPath();
+                ctx.arc(0, 0, 12.5, 0, TAU);
+                ctx.lineWidth = 1.8;
+                ctx.strokeStyle = "#ffd97d";
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 10.6, 0, TAU);
+                ctx.lineWidth = 1.2;
+                ctx.strokeStyle = "#17100b";
+                ctx.stroke();
+
+                // Marcas radiales alineadas al centro y dirección de avance
+                ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.moveTo(0, -17);
+                ctx.lineTo(0, -7.5);
+                ctx.moveTo(0, 7.5);
+                ctx.lineTo(0, 17);
+                ctx.lineWidth = 2.2;
+                ctx.strokeStyle = "#fff5d6";
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(-16, 0);
+                ctx.lineTo(-7.5, 0);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = "#ffd97d";
+                ctx.stroke();
+
+                // Punta direccional frontal
+                ctx.beginPath();
+                ctx.moveTo(19, 0);
+                ctx.lineTo(11, -4.5);
+                ctx.lineTo(13, 0);
+                ctx.lineTo(11, 4.5);
+                ctx.closePath();
+                ctx.fillStyle = "#fff5d6";
+                ctx.fill();
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = "#17100b";
+                ctx.stroke();
+
+                // Punto central de precisión
+                ctx.beginPath();
+                ctx.arc(0, 0, 2.8, 0, TAU);
+                ctx.fillStyle = "#ff5500";
+                ctx.fill();
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = "#fffbe6";
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            draw() {
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.width, this.height);
+
+                for (let i = 0; i < this.embers.length; i++) {
+                    this.embers[i].draw(ctx);
+                }
+
+                ctx.save();
+
+                if (this.shakeTime > 0 && this.shakePower > 0) {
+                    const dx = (Math.random() - 0.5) * 2 * this.shakePower;
+                    const dy = (Math.random() - 0.5) * 2 * this.shakePower;
+                    ctx.translate(dx, dy);
+                }
+
+                const coreRadius = this.orbitRadius * 0.37;
+
+                this.drawAnvilRing(ctx, coreRadius);
+                this.drawThreeLevelTargetArc(ctx);
+                this.drawRunicShield(ctx, coreRadius);
+                this.drawMedievalReticle(ctx);
+
+                for (let i = 0; i < this.heatWaves.length; i++) this.heatWaves[i].draw(ctx);
+                for (let i = 0; i < this.sparks.length; i++) this.sparks[i].draw(ctx);
+                for (let i = 0; i < this.floatingTexts.length; i++) this.floatingTexts[i].draw(ctx);
+                this.hammer.draw(ctx, this.width, this.height);
+
+                ctx.restore();
+            }
+
+            start() {
+                this.lastTime = performance.now();
+                const loop = (now) => {
+                    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+                    this.lastTime = now;
+                    this.update(dt);
+                    this.draw();
+                    requestAnimationFrame(loop);
+                };
+                requestAnimationFrame(loop);
+            }
+        }
+
+        // Inicio inmediato tras cargar el DOM
+        window.addEventListener("DOMContentLoaded", () => {
+            const game = new RunicForgeGame();
+            game.start();
+            game.post({ t: "listo" });
+        });
+    })();
+    </script>
+</body>
+</html>

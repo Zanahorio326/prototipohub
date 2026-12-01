@@ -225,6 +225,16 @@
       display: flex;
       gap: 10px;
     }
+    .park-btns { display: none; }
+    body.park-open .footer-btns { display: none; }
+    body.park-open .footer-btns.park-btns { display: flex; }
+    #btn-park-exit { background: #475569; }
+    #btn-park-exit:active { background: #334155; }
+    #btn-park-play { background: #ec4899; }
+    #btn-park-play:active { background: #db2777; }
+    #park-game { position: fixed; z-index: 30; display: none; overflow: hidden; border-radius: 12px; border: 2px solid #c9963e; background: #070504; }
+    #park-game.open { display: block; }
+    #park-game iframe { width: 100%; height: 100%; border: 0; display: block; }
 
     button:disabled {
       opacity: 0.4;
@@ -740,7 +750,13 @@
       <button id="btn-attack" disabled>👊 Golpear topo</button>
       <button id="btn-inv">🎒 Inventario</button>
     </div>
+    <div class="footer-btns park-btns">
+      <button id="btn-park-exit">⬅ Salir</button>
+      <button id="btn-park-play" disabled>🎡 Jugar</button>
+    </div>
   </footer>
+  <!-- Minijuego del parque: ocupa el lugar del mapa -->
+  <div id="park-game"><iframe id="park-frame" title="Juego del parque"></iframe></div>
 
   <!-- Inventario: hasta 3 picos, toca uno para ponerlo en la mano -->
   <div id="inv-panel">
@@ -2478,8 +2494,69 @@
       else if (actionMode === 'heal') useHeal();
       else if (actionMode === 'social') openSocial();
       else if (actionMode === 'explore') explore();
-      else if (actionMode === 'play') flashHint('Los juegos del parque llegan pronto 🎡');
+      else if (actionMode === 'play') openPark();
     }
+    // ===== MINIJUEGO DEL PARQUE (juego_uno.html dentro del mapa) =====
+    // Entrar cuesta 1 moneda; dentro se apuestan 1 o 2. El sello final (×0 a ×3) multiplica la apuesta.
+    const PARK_ENTRY = 1, PARK_BET_MAX = 2;
+    let parkOpen = false, parkBet = 0;
+    const parkBox = document.getElementById('park-game'), parkFrame = document.getElementById('park-frame');
+    function parkPlace() {
+      const r = canvas.getBoundingClientRect();
+      parkBox.style.left = r.left + 'px'; parkBox.style.top = r.top + 'px';
+      parkBox.style.width = r.width + 'px'; parkBox.style.height = r.height + 'px';
+    }
+    function parkSend(m) { try { parkFrame.contentWindow.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} }
+    function openPark() {
+      if (parkOpen || gameOver) return;
+      if (oreCount('coin') < PARK_ENTRY) { flashHint('Necesitas ' + PARK_ENTRY + ' moneda 🪙 para entrar'); return; }
+      removeOre('coin', PARK_ENTRY);
+      updateUI();
+      parkOpen = true; parkBet = 0;
+      document.body.classList.add('park-open');
+      parkPlace();
+      parkBox.classList.add('open');
+      document.getElementById('btn-park-play').disabled = false;
+      parkFrame.src = 'juego_uno.html';
+      floaters.push({ x: miner.x, y: miner.y - TILE, life: 1.2, text: '-' + PARK_ENTRY + ' 🪙', color: '#fde047' });
+    }
+    function closePark() {
+      if (!parkOpen) return;
+      parkOpen = false;
+      parkBox.classList.remove('open');
+      document.body.classList.remove('park-open');
+      parkFrame.src = 'about:blank';
+      updateUI();
+    }
+    document.getElementById('btn-park-exit').addEventListener('click', closePark);
+    document.getElementById('btn-park-play').addEventListener('click', function() { parkSend({ t: 'jugar' }); });
+    window.addEventListener('resize', function() { if (parkOpen) parkPlace(); });
+    window.addEventListener('message', function(e) {
+      const d = e.data;
+      if (!parkOpen || !d || d.juego !== 'parque' || e.source !== parkFrame.contentWindow) return;
+      if (d.t === 'listo') {
+        parkSend({ t: 'saldo', n: oreCount('coin') });
+      } else if (d.t === 'estado') {
+        document.getElementById('btn-park-play').disabled = !!d.jugando;
+      } else if (d.t === 'apostar') {
+        const monto = Math.max(1, Math.min(PARK_BET_MAX, Number(d.monto) | 0));
+        if (oreCount('coin') < monto) { parkSend({ t: 'apuesta_no', saldo: oreCount('coin') }); return; }
+        removeOre('coin', monto);
+        parkBet = monto;
+        updateUI();
+        parkSend({ t: 'apuesta_ok', monto: monto, saldo: oreCount('coin') });
+      } else if (d.t === 'fin') {
+        const bet = parkBet; parkBet = 0;
+        if (bet < 1) return;
+        const tier = Math.max(0, Math.min(3, Number(d.sello) | 0));
+        const premio = bet * tier;
+        const guardado = premio > 0 ? addOre('coin', premio) : 0;
+        if (guardado < premio) flashHint('Ranuras de minerales llenas: se perdieron ' + (premio - guardado) + ' 🪙');
+        if (guardado > 0) playGold();
+        updateUI();
+        parkSend({ t: 'pago', apuesta: bet, sello: tier, ganado: guardado, saldo: oreCount('coin') });
+      }
+    });
     // Parque: los dos bloques del paseo (capa 2) frente a cada puesto
     function nearStand() {
       if (!MAP.plano || gameOver) return false;
