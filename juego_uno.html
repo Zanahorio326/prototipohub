@@ -268,6 +268,30 @@
                 height: 16px;
             }
         }
+
+        /* ===== Estilo pixel: mismo aire que el juego principal (paneles pizarra, bordes cuadrados, sombras duras) ===== */
+        html, body { background: #0b0807; background-image: none; font-family: ui-monospace, 'Courier New', monospace; font-weight: 700; }
+        .forged-plate, .btn-sound, .modal-card, .final-stats, .btn-forge, .bet-btn { border-radius: 0 !important; }
+        .forged-plate, .btn-sound { background: #1e293b; border: 3px solid #475569; box-shadow: 0 4px 0 #0b1220; }
+        .progress-text { color: #fbbf24; text-shadow: 2px 2px 0 #000; font-size: clamp(0.78rem, 2.4vw, 1rem); letter-spacing: 0.04em; }
+        .ruby-gem { width: auto; height: auto; transform: none !important; border: 0; background: none; box-shadow: none; border-radius: 0; font-size: 20px; line-height: 1; opacity: 1; }
+        .ruby-gem::before { content: '❤️'; }
+        .ruby-gem.lost { filter: grayscale(1); opacity: 0.35; background: none; }
+        .gems-container { gap: 4px; }
+        .btn-sound { color: #e2e8f0; border-color: #475569; font-family: inherit; }
+        .overlay { background: rgba(8, 6, 5, 0.82); }
+        .modal-card { background: #1e293b; border: 4px solid #475569; box-shadow: 0 8px 0 #0b1220; }
+        .rune-divider { color: #fbbf24; letter-spacing: 0.3em; }
+        .modal-title { color: #fbbf24; text-shadow: 3px 3px 0 #000; letter-spacing: 0.04em; font-family: inherit; font-weight: 900; }
+        .modal-subtitle { color: #cbd5e1; }
+        .final-stats { background: #0f172a; border: 3px solid #475569; }
+        .final-progress-value, .final-pay { color: #fbbf24; }
+        .btn-forge { background: #ef4444; border: 3px solid #fecaca; box-shadow: 0 5px 0 #7f1d1d; color: #fff; font-family: inherit; }
+        .btn-forge:active { transform: translateY(3px); box-shadow: 0 2px 0 #7f1d1d; }
+        .bet-btn { background: #0f172a; border: 3px solid #475569; color: #cbd5e1; font-family: inherit; box-shadow: 0 3px 0 #0b1220; }
+        .bet-btn.sel { background: #6366f1; border-color: #c7d2fe; color: #fff; box-shadow: 0 3px 0 #312e81; }
+        .bet-row, .saldo-row b { color: #fbbf24; }
+        canvas { image-rendering: pixelated; }
     </style>
 </head>
 <body>
@@ -337,6 +361,20 @@
         "use strict";
 
         const TAU = Math.PI * 2;
+
+        // Colores del escudo según el nivel (el borde candente es naranja/blanco, así que la cara va en tonos fríos)
+        const SHIELD_PAL = [
+            { face: "#5a606c", dark: "#3a3f49", light: "#8a92a0", strap: "#444a55", boss: "#707887", trim: "#7b8494", label: "#0a0c10", quarter: null },
+            { face: "#7b8aa0", dark: "#4b5870", light: "#b9c6da", strap: "#3c4658", boss: "#a3b1c6", trim: "#b4c2d6", label: "#0f172a", quarter: null },
+            { face: "#2f5fb3", dark: "#1f3f80", light: "#6d9bea", strap: "#c9d4e6", boss: "#c9d4e6", trim: "#d3dcec", label: "#13244a", quarter: "#e8eef7" },
+            { face: "#2f5fb3", dark: "#1f3f80", light: "#6d9bea", strap: "#f2c14e", boss: "#f2c14e", trim: "#f2c14e", label: "#5b3a07", quarter: "#e8eef7" }
+        ];
+        // Letras de 3x5 pixeles para el multiplicador
+        const PIX_GLYPHS = {
+            "×": ["...", "#.#", ".#.", "#.#", "..."],
+            "0": ["###", "#.#", "#.#", "#.#", "###"], "1": [".#.", "##.", ".#.", ".#.", "###"],
+            "2": ["###", "..#", "###", "#..", "###"], "3": ["###", "..#", "###", "..#", "###"]
+        };
 
         // Normaliza un ángulo al rango [-PI, PI]
         function normalizeAngle(angle) {
@@ -520,9 +558,8 @@
             draw(ctx) {
                 ctx.globalAlpha = this.alpha;
                 ctx.fillStyle = this.color;
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, this.radius, 0, TAU);
-                ctx.fill();
+                const sz = this.radius > 2.4 ? 8 : 4;
+                ctx.fillRect(Math.round(this.x / 4) * 4, Math.round(this.y / 4) * 4, sz, sz);
                 ctx.globalAlpha = 1;
             }
         }
@@ -552,9 +589,8 @@
                 if (this.alpha <= 0) return;
                 ctx.globalAlpha = Math.max(0, this.alpha);
                 ctx.fillStyle = this.color;
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, this.size, 0, TAU);
-                ctx.fill();
+                const sz = this.size > 2.6 ? 8 : 4;
+                ctx.fillRect(Math.round(this.x / 4) * 4, Math.round(this.y / 4) * 4, sz, sz);
                 ctx.globalAlpha = 1;
             }
         }
@@ -579,7 +615,7 @@
                 ctx.save();
                 ctx.globalAlpha = Math.max(0, this.alpha);
                 ctx.strokeStyle = this.color;
-                ctx.lineWidth = 2.5;
+                ctx.lineWidth = 4;
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, this.radius, 0, TAU);
                 ctx.stroke();
@@ -605,11 +641,11 @@
                 if (this.alpha <= 0) return;
                 ctx.save();
                 ctx.globalAlpha = Math.max(0, this.alpha);
-                ctx.font = "900 15px 'Cinzel', Georgia, serif";
+                ctx.font = "900 15px ui-monospace, 'Courier New', monospace";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.fillStyle = "#120c08";
-                ctx.fillText(this.text, this.x + 1.5, this.y + 1.5);
+                ctx.fillStyle = "#000";
+                ctx.fillText(this.text, this.x + 2, this.y + 2);
                 ctx.fillStyle = this.color;
                 ctx.fillText(this.text, this.x, this.y);
                 ctx.restore();
@@ -877,8 +913,14 @@
            ========================================================================== */
         class RunicForgeGame {
             constructor() {
+                // Todo se dibuja en un lienzo pequeño (1 pixel = 4 px de pantalla) que luego se amplía sin suavizar
+                this.PIX = 4;
                 this.canvas = document.getElementById("gameCanvas");
-                this.ctx = this.canvas.getContext("2d");
+                this.mainCtx = this.canvas.getContext("2d");
+                this.lo = document.createElement("canvas");
+                this.ctx = this.lo.getContext("2d");
+                this.bg = document.createElement("canvas");
+                this.dpr = 1;
 
                 this.menuOverlay = document.getElementById("menu-overlay");
                 this.gameoverOverlay = document.getElementById("gameover-overlay");
@@ -990,19 +1032,52 @@
                 }
             }
 
+            // Pared de ladrillos oscuros de fragua con un brillo cálido (se dibuja una sola vez)
+            buildBackground() {
+                const W = this.lo.width, H = this.lo.height;
+                this.bg.width = W; this.bg.height = H;
+                const b = this.bg.getContext("2d");
+                b.fillStyle = "#0d0907";
+                b.fillRect(0, 0, W, H);
+                const bw = 10, bh = 5;
+                for (let y = 0, row = 0; y < H; y += bh, row++) {
+                    for (let x = -(row % 2) * (bw / 2); x < W; x += bw) {
+                        const h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+                        b.fillStyle = ["#16100c", "#19110d", "#140e0b"][h % 3];
+                        b.fillRect(x + 1, y + 1, bw - 1, bh - 1);
+                    }
+                }
+                // brillo de la fragua: puntitos naranjas en tramado, más densos hacia el centro
+                const cx = W / 2, cy = H / 2 + 3, rmax = Math.max(W, H) * 0.62;
+                for (let y = 0; y < H; y++) {
+                    for (let x = 0; x < W; x++) {
+                        const d = Math.hypot(x - cx, y - cy) / rmax;
+                        const lvl = d < 0.35 ? 3 : d < 0.55 ? 2 : d < 0.8 ? 1 : 0;
+                        if (lvl && ((lvl === 3) || (lvl === 2 && (x + y) % 2 === 0) || (lvl === 1 && x % 2 === 0 && y % 2 === 0))) {
+                            b.fillStyle = lvl === 3 ? "rgba(214, 92, 22, 0.20)" : "rgba(214, 92, 22, 0.16)";
+                            b.fillRect(x, y, 1, 1);
+                        }
+                    }
+                }
+            }
+
             resize() {
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
                 const w = Math.max(1, window.innerWidth);
                 const h = Math.max(1, window.innerHeight);
                 this.canvas.width = Math.floor(w * dpr);
                 this.canvas.height = Math.floor(h * dpr);
-                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                this.dpr = dpr;
+                this.lo.width = Math.ceil(w / this.PIX);
+                this.lo.height = Math.ceil(h / this.PIX);
+                this.ctx.setTransform(1 / this.PIX, 0, 0, 1 / this.PIX, 0, 0);
 
                 this.width = w;
                 this.height = h;
                 this.cx = w / 2;
                 this.cy = h / 2 + 12;
-                this.orbitRadius = Math.max(85, Math.min(w, h) * 0.28);
+                this.orbitRadius = Math.max(95, Math.min(w, h) * 0.37);
+                this.buildBackground();
             }
 
             initEmbers() {
@@ -1065,8 +1140,10 @@
             }
 
             // Incluye todo el borde exterior del tercer óvalo y sus extremos redondeados
+            get trackR() { return this.orbitRadius - 8; }   // el centro del borde del escudo
+
             getValidHitHalfAngle() {
-                const roundedCapAngle = 11 / Math.max(60, this.orbitRadius);
+                const roundedCapAngle = 3 / Math.max(60, this.trackR);
                 return this.target.outerHalf + roundedCapAngle;
             }
 
@@ -1148,8 +1225,8 @@
 
                 // Evaluar impacto en PLAYING
                 const dist = angularDistance(this.orbAngle, this.target.angle);
-                const orbX = this.cx + Math.cos(this.orbAngle) * this.orbitRadius;
-                const orbY = this.cy + Math.sin(this.orbAngle) * this.orbitRadius;
+                const orbX = this.cx + Math.cos(this.orbAngle) * this.trackR;
+                const orbY = this.cy + Math.sin(this.orbAngle) * this.trackR;
                 const maxValidDist = this.getValidHitHalfAngle();
 
                 if (dist <= maxValidDist) {
@@ -1199,7 +1276,7 @@
 
                     if (prevLabel !== newSeal.label) {
                         this.audio.playSealUpgrade();
-                        this.heatWaves.push(new HeatWave(this.cx, this.cy, this.orbitRadius * 0.42, newSeal.ringColor));
+                        this.heatWaves.push(new HeatWave(this.cx, this.cy, this.orbitRadius * 0.6, newSeal.ringColor));
                         this.floatingTexts.push(
                             new FloatingText(this.cx, this.cy - 66, `ESCUDO ${newSeal.label}`, newSeal.textColor)
                         );
@@ -1339,223 +1416,144 @@
                 this.orbAngle = normalizeAngle(this.orbAngle + speed * dt);
             }
 
-            drawAnvilRing(ctx, coreRadius) {
-                ctx.save();
-
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy + 4, this.orbitRadius, 0, TAU);
-                ctx.strokeStyle = "rgba(0, 0, 0, 0.72)";
-                ctx.lineWidth = 18;
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy, this.orbitRadius, 0, TAU);
-                ctx.strokeStyle = "#2b221c";
-                ctx.lineWidth = 14;
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy, this.orbitRadius + 7, 0, TAU);
-                ctx.strokeStyle = "rgba(212, 162, 76, 0.34)";
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy, this.orbitRadius - 7, 0, TAU);
-                ctx.strokeStyle = "rgba(212, 162, 76, 0.25)";
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-
-                // Remaches de hierro alrededor del aro
-                const count = 24;
-                for (let i = 0; i < count; i++) {
-                    const a = (i / count) * TAU;
-                    const rx = this.cx + Math.cos(a) * this.orbitRadius;
-                    const ry = this.cy + Math.sin(a) * this.orbitRadius;
-                    ctx.fillStyle = i % 2 === 0 ? "rgba(212, 162, 76, 0.6)" : "rgba(212, 162, 76, 0.28)";
-                    ctx.beginPath();
-                    ctx.arc(rx, ry, i % 2 === 0 ? 2.2 : 1.4, 0, TAU);
-                    ctx.fill();
-                }
-
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy, coreRadius * 1.48, 0, TAU);
-                ctx.strokeStyle = "rgba(212, 162, 76, 0.14)";
-                ctx.lineWidth = 1;
-                ctx.setLineDash([6, 8]);
-                ctx.stroke();
-                ctx.setLineDash([]);
-
-                ctx.restore();
-            }
-
-            drawThreeLevelTargetArc(ctx) {
-                const oStart = this.target.angle - this.target.outerHalf;
-                const oEnd = this.target.angle + this.target.outerHalf;
-
-                const mStart = this.target.angle - this.target.arcHalf;
-                const mEnd = this.target.angle + this.target.arcHalf;
-
-                const cStart = this.target.angle - this.target.critHalf;
-                const cEnd = this.target.angle + this.target.critHalf;
-
-                ctx.save();
-                ctx.lineCap = "round";
-
-                // Nivel 1 (Exterior): óvalo ancho naranja-dorado (+100)
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy, this.orbitRadius, oStart, oEnd);
-                ctx.strokeStyle = "#e8531a";
-                ctx.lineWidth = 20;
-                ctx.stroke();
-
-                // Nivel 2 (Medio): óvalo dorado brillante (+100)
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy, this.orbitRadius, mStart, mEnd);
-                ctx.strokeStyle = "#ffbe44";
-                ctx.lineWidth = 13;
-                ctx.stroke();
-
-                // Nivel 3 (Central): núcleo incandescente al rojo blanco (+250)
-                ctx.beginPath();
-                ctx.arc(this.cx, this.cy, this.orbitRadius, cStart, cEnd);
-                ctx.strokeStyle = "#fffbe6";
-                ctx.lineWidth = 16;
-                ctx.stroke();
-
-                ctx.restore();
-            }
-
-            drawRunicShield(ctx, coreRadius) {
+            // Escudo: el borde es el aro por donde corre la mira. Se va forjando (brilla) con el progreso,
+            // y la cara cambia de hierro crudo a acero, esmaltada en azul y por fin con oro (×0 a ×3).
+            drawShield(ctx) {
                 const seal = this.getSealState();
-                const scale = 1 + this.corePulse * 0.07;
-                const R = coreRadius;
+                const pal = SHIELD_PAL[seal.tier];
+                const R = this.orbitRadius, RW = 16, F = R - RW;
+                const pulse = 1 + this.corePulse * 0.04;
 
                 ctx.save();
                 ctx.translate(this.cx, this.cy);
-                ctx.scale(scale, scale);
+                ctx.scale(pulse, pulse);
 
-                // Aura radiante dorada al alcanzar 5000 en ×3
+                // sombra sobre la pared
+                ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+                ctx.beginPath(); ctx.arc(0, 8, R + 4, 0, TAU); ctx.fill();
+
+                // aura al llegar a ×3
                 if (seal.reached5000) {
-                    const auraR = R * 1.44 + Math.sin(this.elapsedTime * 8) * 3;
-                    const grad = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, auraR);
-                    grad.addColorStop(0, "rgba(255, 226, 102, 0.68)");
-                    grad.addColorStop(1, "rgba(255, 140, 0, 0)");
-                    ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.arc(0, 0, auraR, 0, TAU);
-                    ctx.fill();
+                    ctx.fillStyle = "rgba(255, 214, 90, " + (0.18 + Math.sin(this.elapsedTime * 8) * 0.06) + ")";
+                    ctx.beginPath(); ctx.arc(0, 0, R + 16, 0, TAU); ctx.fill();
                 }
 
-                // Cuerpo del escudo (disco de metal que se va forjando)
-                const shieldGrad = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 4, 0, 0, R);
-                shieldGrad.addColorStop(0, seal.outerMetal);
-                shieldGrad.addColorStop(0.8, seal.innerMetal);
-                shieldGrad.addColorStop(1, "#0d0907");
-                ctx.beginPath();
-                ctx.arc(0, 0, R, 0, TAU);
-                ctx.fillStyle = shieldGrad;
-                ctx.fill();
+                // contorno oscuro y borde sin forjar (hierro frío)
+                ctx.fillStyle = "#0a0c10";
+                ctx.beginPath(); ctx.arc(0, 0, R + 4, 0, TAU); ctx.fill();
+                ctx.fillStyle = "#2a2f3a";
+                ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
 
-                // Tiras de hierro en cruz (de la joroba al borde)
+                // borde forjado: crece desde arriba, en sentido horario, hasta dar la vuelta con 5000
+                const ratio = Math.max(0, Math.min(1, this.progress / 5000));
+                if (ratio > 0) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.trackR, -Math.PI / 2, -Math.PI / 2 + TAU * ratio);
+                    ctx.strokeStyle = pal.trim;
+                    ctx.lineWidth = RW;
+                    ctx.lineCap = "butt";
+                    ctx.stroke();
+                }
+                ctx.beginPath(); ctx.arc(0, 0, F, 0, TAU);
+                ctx.fillStyle = "#0a0c10"; ctx.fill();
+
+                // cara del escudo
                 ctx.save();
-                ctx.beginPath();
-                ctx.arc(0, 0, R - 3, 0, TAU);
-                ctx.clip();
-                ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
-                const bw = R * 0.17;
-                ctx.fillRect(-bw / 2, -R, bw, R * 2);
-                ctx.fillRect(-R, -bw / 2, R * 2, bw);
-                ctx.fillStyle = seal.ringColor;
-                ctx.globalAlpha = 0.22;
-                ctx.fillRect(-bw / 2, -R, bw * 0.35, R * 2);
-                ctx.fillRect(-R, -bw / 2, R * 2, bw * 0.35);
-                ctx.globalAlpha = 1;
+                ctx.beginPath(); ctx.arc(0, 0, F - 3, 0, TAU); ctx.clip();
+                ctx.fillStyle = pal.dark;
+                ctx.fillRect(-F, -F, F * 2, F * 2);
+                ctx.fillStyle = pal.face;                       // luz desde arriba a la izquierda
+                ctx.beginPath(); ctx.arc(-F * 0.09, -F * 0.09, F - 3, 0, TAU); ctx.fill();
 
-                // Abolladuras: una marca por cada golpe acertado
-                for (let i = 0; i < this.dents.length; i++) {
-                    const d = this.dents[i];
-                    const dx = Math.cos(d.a) * d.r * R, dy = Math.sin(d.a) * d.r * R;
-                    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
-                    ctx.beginPath();
-                    ctx.ellipse(dx, dy, d.s, d.s * 0.7, d.a, 0, TAU);
-                    ctx.fill();
-                    ctx.fillStyle = "rgba(255, 240, 200, 0.22)";
-                    ctx.beginPath();
-                    ctx.ellipse(dx - 1, dy - 1, d.s * 0.55, d.s * 0.35, d.a, 0, TAU);
-                    ctx.fill();
+                if (pal.quarter) {                              // esmalte en cuartos
+                    ctx.fillStyle = pal.quarter;
+                    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, F, -Math.PI / 2, 0); ctx.closePath(); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, F, Math.PI / 2, Math.PI); ctx.closePath(); ctx.fill();
                 }
+                if (seal.tier >= 1) {                           // tiras en cruz
+                    const bw = F * 0.2;
+                    ctx.fillStyle = "#0a0c10";
+                    ctx.fillRect(-bw / 2 - 2, -F, bw + 4, F * 2); ctx.fillRect(-F, -bw / 2 - 2, F * 2, bw + 4);
+                    ctx.fillStyle = pal.strap;
+                    ctx.fillRect(-bw / 2, -F, bw, F * 2); ctx.fillRect(-F, -bw / 2, F * 2, bw);
+                }
+                ctx.fillStyle = pal.light;                      // destellos
+                ctx.fillRect(-F * 0.62, -F * 0.5, 8, 4); ctx.fillRect(-F * 0.62, -F * 0.5 + 8, 4, 8);
+                ctx.fillRect(F * 0.3, -F * 0.62, 12, 4);
 
-                // Resplandor de metal candente tras cada golpe
-                if (this.corePulse > 0) {
-                    ctx.fillStyle = "rgba(255, 140, 40, " + Math.min(0.5, this.corePulse * 0.4) + ")";
-                    ctx.fillRect(-R, -R, R * 2, R * 2);
+                for (let i = 0; i < this.dents.length; i++) {   // abolladuras: una por golpe acertado
+                    const d = this.dents[i];
+                    const dx = Math.cos(d.a) * d.r * F, dy = Math.sin(d.a) * d.r * F;
+                    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+                    ctx.fillRect(Math.round(dx / 4) * 4, Math.round(dy / 4) * 4, d.s > 5 ? 12 : 8, 4);
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+                    ctx.fillRect(Math.round(dx / 4) * 4, Math.round(dy / 4) * 4 - 4, d.s > 5 ? 8 : 4, 4);
+                }
+                if (this.corePulse > 0) {                       // calor del golpe
+                    ctx.fillStyle = "rgba(255, 150, 50, " + Math.min(0.45, this.corePulse * 0.35) + ")";
+                    ctx.fillRect(-F, -F, F * 2, F * 2);
                 }
                 ctx.restore();
 
-                // Borde (aro) del escudo con remaches
-                ctx.beginPath();
-                ctx.arc(0, 0, R - 3, 0, TAU);
-                ctx.strokeStyle = seal.ringColor;
-                ctx.globalAlpha = 0.55;
-                ctx.lineWidth = 6;
-                ctx.stroke();
-                ctx.globalAlpha = 1;
-                ctx.beginPath();
-                ctx.arc(0, 0, R, 0, TAU);
-                ctx.strokeStyle = "#4d3e32";
-                ctx.lineWidth = 4;
-                ctx.stroke();
-                for (let i = 0; i < 12; i++) {
-                    const a = (i / 12) * TAU;
-                    ctx.fillStyle = "#1a120d";
-                    ctx.beginPath();
-                    ctx.arc(Math.cos(a) * (R - 3) + 0.8, Math.sin(a) * (R - 3) + 0.8, 2.3, 0, TAU);
-                    ctx.fill();
-                    ctx.fillStyle = seal.textColor;
-                    ctx.beginPath();
-                    ctx.arc(Math.cos(a) * (R - 3), Math.sin(a) * (R - 3), 1.9, 0, TAU);
-                    ctx.fill();
-                }
+                // joroba central con el multiplicador en letras de pixeles
+                const bR = F * 0.34;
+                ctx.fillStyle = "#0a0c10";
+                ctx.beginPath(); ctx.arc(0, 0, bR + 4, 0, TAU); ctx.fill();
+                ctx.fillStyle = pal.boss;
+                ctx.beginPath(); ctx.arc(0, 0, bR, 0, TAU); ctx.fill();
+                ctx.fillStyle = pal.light;
+                ctx.fillRect(-bR * 0.7, -bR * 0.5, 8, 4); ctx.fillRect(-bR * 0.7, -bR * 0.5 + 4, 4, 8);
+                this.drawPixelLabel(ctx, seal.label, pal.label);
 
-                // Barra circular de progreso hacia el siguiente umbral
-                if (seal.ratio > 0) {
+                // remaches del borde
+                ctx.fillStyle = "#0a0c10";
+                for (let i = 0; i < 16; i++) {
+                    const a = (i / 16) * TAU;
+                    ctx.fillRect(Math.round(Math.cos(a) * this.trackR / 4) * 4 - 2, Math.round(Math.sin(a) * this.trackR / 4) * 4 - 2, 4, 4);
+                }
+                ctx.restore();
+            }
+
+            drawPixelLabel(ctx, label, color) {
+                const cell = 8;
+                const chars = Array.from(label);
+                const glyphs = chars.map((c) => PIX_GLYPHS[c] || PIX_GLYPHS["0"]);
+                const total = glyphs.length * 3 + (glyphs.length - 1);
+                const x0 = -total * cell / 2, y0 = -2.5 * cell;
+                [[0, 0, color]].forEach((pass) => {
+                    ctx.fillStyle = pass[2];
+                    glyphs.forEach((g, gi) => {
+                        for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
+                            if (g[r][c] === "#") ctx.fillRect(Math.round((x0 + (gi * 4 + c) * cell + pass[0]) / 4) * 4, Math.round((y0 + r * cell + pass[1]) / 4) * 4, cell, cell);
+                        }
+                    });
+                });
+            }
+
+            // La zona candente del borde: naranja (+100), dorado (+100) y blanco (+250, el punto más caliente)
+            drawHotArc(ctx) {
+                const T = this.target, R = this.trackR;
+                const arc = (half, color, w) => {
                     ctx.beginPath();
-                    ctx.arc(0, 0, R + 4, -Math.PI / 2, -Math.PI / 2 + TAU * seal.ratio);
-                    ctx.strokeStyle = seal.ringColor;
-                    ctx.lineWidth = 5;
-                    ctx.lineCap = "round";
+                    ctx.arc(this.cx, this.cy, R, T.angle - half, T.angle + half);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = w;
+                    ctx.lineCap = "butt";
                     ctx.stroke();
-                }
-
-                // Joroba central (domo de metal) con el multiplicador
-                const boss = R * 0.5;
-                const bossGrad = ctx.createRadialGradient(-boss * 0.35, -boss * 0.35, 2, 0, 0, boss);
-                bossGrad.addColorStop(0, seal.ringColor);
-                bossGrad.addColorStop(0.55, seal.outerMetal);
-                bossGrad.addColorStop(1, "#0d0907");
-                ctx.beginPath();
-                ctx.arc(0, 0, boss, 0, TAU);
-                ctx.fillStyle = bossGrad;
-                ctx.fill();
-                ctx.lineWidth = 3;
-                ctx.strokeStyle = "#1a120d";
-                ctx.stroke();
-
-                ctx.font = `900 ${Math.round(R * 0.5)}px 'Cinzel', Georgia, serif`;
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.fillStyle = "#120c08";
-                ctx.fillText(seal.label, 1.5, 3.5);
-                ctx.fillStyle = seal.textColor;
-                ctx.fillText(seal.label, 0, 2);
-
+                };
+                ctx.save();
+                ctx.globalAlpha = 0.28;
+                arc(T.outerHalf + 0.05, "#ff7b1c", 28);          // resplandor
+                ctx.globalAlpha = 1;
+                arc(T.outerHalf, "#e8531a", 20);
+                arc(T.arcHalf, "#ffbe44", 14);
+                arc(T.critHalf, "#fffbe6", 8);
                 ctx.restore();
             }
 
             drawMedievalReticle(ctx) {
-                const orbX = this.cx + Math.cos(this.orbAngle) * this.orbitRadius;
-                const orbY = this.cy + Math.sin(this.orbAngle) * this.orbitRadius;
+                const orbX = this.cx + Math.cos(this.orbAngle) * this.trackR;
+                const orbY = this.cy + Math.sin(this.orbAngle) * this.trackR;
                 const moveAngle = this.orbAngle + (Math.PI / 2) * this.orbDirection;
 
                 ctx.save();
@@ -1620,7 +1618,10 @@
 
             draw() {
                 const ctx = this.ctx;
-                ctx.clearRect(0, 0, this.width, this.height);
+                ctx.save();
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.drawImage(this.bg, 0, 0);
+                ctx.restore();
 
                 for (let i = 0; i < this.embers.length; i++) {
                     this.embers[i].draw(ctx);
@@ -1634,19 +1635,25 @@
                     ctx.translate(dx, dy);
                 }
 
-                const coreRadius = this.orbitRadius * 0.58;
-
-                this.drawAnvilRing(ctx, coreRadius);
-                this.drawThreeLevelTargetArc(ctx);
-                this.drawRunicShield(ctx, coreRadius);
+                this.drawShield(ctx);
+                this.drawHotArc(ctx);
                 this.drawMedievalReticle(ctx);
 
                 for (let i = 0; i < this.heatWaves.length; i++) this.heatWaves[i].draw(ctx);
                 for (let i = 0; i < this.sparks.length; i++) this.sparks[i].draw(ctx);
-                for (let i = 0; i < this.floatingTexts.length; i++) this.floatingTexts[i].draw(ctx);
                 this.hammer.draw(ctx, this.width, this.height);
 
                 ctx.restore();
+
+                // Se amplía el lienzo pequeño sin suavizar (pixeles grandes) y encima van los textos flotantes nítidos
+                const mc = this.mainCtx;
+                mc.setTransform(1, 0, 0, 1, 0, 0);
+                mc.imageSmoothingEnabled = false;
+                mc.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                const k = this.PIX * this.dpr;
+                mc.drawImage(this.lo, 0, 0, this.lo.width, this.lo.height, 0, 0, this.lo.width * k, this.lo.height * k);
+                mc.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+                for (let i = 0; i < this.floatingTexts.length; i++) this.floatingTexts[i].draw(mc);
             }
 
             start() {
