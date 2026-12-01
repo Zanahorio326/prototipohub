@@ -357,6 +357,12 @@
     .inv-btns { display: flex; gap: 8px; }
     .inv-btns button { flex: 1; }
     #inv-bag { display: none; background: #8b5cf6; }
+    /* Mochila: tocar un objeto lo elige; "Organizar" lo cambia por uno de tu inventario */
+    #bag-view .inv-slot, #bag-view .ore-slot { cursor: pointer; }
+    #bag-view .inv-slot.sel, #bag-view .ore-slot.sel { outline: 3px solid #fbbf24; outline-offset: 1px; }
+    #org-note { display: none; font-size: 0.8rem; color: #fde68a; background: #3b2f08; border: 1px solid #a16207; border-radius: 8px; padding: 6px 8px; }
+    #inv-panel.org #org-note { display: block; }
+    #inv-panel.org #inv-body .inv-slot:not(.is-bag), #inv-panel.org #inv-body .ore-slot:not(.empty) { outline: 2px dashed #a78bfa; outline-offset: 1px; cursor: pointer; }
     body.map-dos .shop-title { color: #fdba74; }
     #forge-info { font-size: 0.75rem; color: #94a3b8; }
     .sq-stone { background: #94a3b8; }
@@ -766,6 +772,7 @@
   <!-- Inventario: hasta 3 picos, toca uno para ponerlo en la mano -->
   <div id="inv-panel">
     <h2>🎒 Inventario</h2>
+    <div id="org-note"></div>
     <div id="inv-body">
     <div class="inv-title">🎒 Tu inventario</div>
     <div class="inv-help">Toca una herramienta para ponerla en la mano · tócala de nuevo para guardarla (dos puños). Si se rompe, desaparece. Con dinamita en la mano, toca tu casilla o un bloque pegado para encenderla.</div>
@@ -803,7 +810,7 @@
       </div>
     </div>
     <div class="inv-btns">
-      <button id="inv-bag">🎒 Mochila</button>
+      <button id="inv-bag">← Inventario</button>
       <button id="inv-close">Cerrar</button>
     </div>
   </div>
@@ -1916,9 +1923,74 @@
       panel.insertBefore(body, document.getElementById(beforeId));
     }
 
+    // ----- Mochila: se abre tocando la mochila del inventario; "Organizar" cambia un objeto de ella por uno del inventario -----
+    let bagSel = null;      // objeto elegido en la mochila: { k: 'tool' | 'ore', j: 0..3 }
+    let organizing = false; // mostrando el inventario para elegir con qué cambiarlo
+    function bagSelValid() {
+      if (!bagSel || !hasBag()) return false;
+      return bagSel.k === 'tool' ? !!tools[TOOL_SLOTS + bagSel.j] : !!oreSlots[ORE_SLOTS + bagSel.j];
+    }
+    function bagReset() {
+      bagSel = null; organizing = false;
+      const panel = document.getElementById('inv-panel');
+      panel.classList.remove('org');
+    }
+    function openBagView() {
+      const panel = document.getElementById('inv-panel');
+      if (!panel.classList.contains('open')) { flashHint('Abre el inventario para usar la mochila'); return; }
+      bagReset();
+      panel.classList.add('bag-mode');
+      updateInventory();
+    }
+    function pickBagItem(k, j) {
+      if (organizing) return;
+      const has = k === 'tool' ? tools[TOOL_SLOTS + j] : oreSlots[ORE_SLOTS + j];
+      if (!has) return;
+      bagSel = (bagSel && bagSel.k === k && bagSel.j === j) ? null : { k: k, j: j };
+      playHit();
+      updateInventory();
+    }
+    function startOrganize() {
+      if (!bagSelValid()) return;
+      organizing = true;
+      const panel = document.getElementById('inv-panel');
+      panel.classList.remove('bag-mode');
+      panel.classList.add('org');
+      const nm = bagSel.k === 'tool' ? (function(t) { return TOOL_DEFS[t.type].icon + ' ' + TOOL_DEFS[t.type].label; })(tools[TOOL_SLOTS + bagSel.j])
+                                      : ORE_TYPES[oreSlots[ORE_SLOTS + bagSel.j].type].label;
+      document.getElementById('org-note').textContent = 'Toca el objeto de tu inventario que será reemplazado por ' + nm + '. Ese objeto pasará a la mochila.';
+      updateInventory();
+    }
+    function cancelOrganize() {
+      const keep = bagSel;
+      bagReset();
+      bagSel = keep;
+      document.getElementById('inv-panel').classList.add('bag-mode');
+      updateInventory();
+    }
+    // El objeto elegido de la mochila toma el lugar del que tocaste en el inventario, y ese pasa a la mochila
+    function organizeWith(k, i) {
+      if (!organizing || !bagSelValid() || bagSel.k !== k) {
+        if (organizing && bagSel && bagSel.k !== k) flashHint(bagSel.k === 'tool' ? 'Elige una herramienta de tu inventario' : 'Elige un mineral de tu inventario');
+        return;
+      }
+      const arr = k === 'tool' ? tools : oreSlots;
+      const bi = (k === 'tool' ? TOOL_SLOTS : ORE_SLOTS) + bagSel.j;
+      if (!arr[i]) return;
+      if (k === 'tool' && arr[i].type === 'bag') { flashHint('La mochila no se cambia'); return; }
+      const tmp = arr[i]; arr[i] = arr[bi]; arr[bi] = tmp;
+      if (k === 'ore') compactOre();
+      bagReset();
+      document.getElementById('inv-panel').classList.add('bag-mode');
+      playGold();
+      flashHint('¡Cambiado!');
+      updateUI();
+    }
+
     function openInventory() {
       closeTrade();
       closeSocial(true);
+      bagReset();
       document.getElementById('inv-panel').classList.remove('bag-mode');
       showInventoryIn('inv-panel', 'bag-view');
       document.getElementById('inv-panel').classList.add('open');
@@ -1932,7 +2004,8 @@
     // Tocar una herramienta la pone en la mano; tocar la que ya tienes en la mano la guarda (puños)
     function equipTool(i) {
       if (gameOver || !tools[i]) return;
-      if (tools[i].type === 'bag') { flashHint('La mochila no se sostiene: usa el botón Mochila'); return; }
+      if (tools[i].type === 'bag') { if (organizing) flashHint('La mochila no se cambia'); else openBagView(); return; }
+      if (organizing) { organizeWith('tool', i); return; }
       heldIdx = (i === heldIdx) ? -1 : i;
       playHit();
       updateUI();
@@ -1943,6 +2016,7 @@
       const title = b.querySelector('.slot-title');
       const sub = b.querySelector('.slot-sub');
       b.classList.toggle('held', !!t && held);
+      b.classList.toggle('is-bag', !!t && t.type === 'bag');
       if (!t) {
         title.textContent = 'Vacío';
         sub.textContent = MAP.npc === 'comerciante' ? 'Cómpralo al comerciante' : 'Ranura libre';
@@ -1953,7 +2027,7 @@
       const def = TOOL_DEFS[t.type];
       if (t.type === 'bag') {
         title.textContent = def.icon + ' ' + def.label;
-        sub.textContent = '+4 ranuras · botón Mochila';
+        sub.textContent = '+4 ranuras · toca para abrir';
         bar.style.width = '0%';
         if (b.tagName === 'BUTTON') b.disabled = false;
         return;
@@ -1989,13 +2063,18 @@
       // Mochila: solo se ve el botón si la tienes; sus ranuras son de solo lectura
       const bagBtn = document.getElementById('inv-bag');
       const panel = document.getElementById('inv-panel');
-      bagBtn.style.display = hasBag() ? 'block' : 'none';
-      if (!hasBag()) panel.classList.remove('bag-mode');
-      bagBtn.textContent = panel.classList.contains('bag-mode') ? '← Inventario' : '🎒 Mochila';
+      if (!hasBag()) { panel.classList.remove('bag-mode'); bagReset(); }
+      if (bagSel && !bagSelValid()) { bagSel = null; if (organizing) { organizing = false; panel.classList.remove('org'); panel.classList.add('bag-mode'); } }
       for (let i = 0; i < BAG_EXTRA; i++) {
         paintToolSlot(document.getElementById('bag-slot-' + i), hasBag() ? tools[TOOL_SLOTS + i] : null, false);
         paintOreSlot(document.getElementById('bag-ore-' + i), hasBag() ? oreSlots[ORE_SLOTS + i] : null);
+        document.getElementById('bag-slot-' + i).classList.toggle('sel', !!bagSel && bagSel.k === 'tool' && bagSel.j === i);
+        document.getElementById('bag-ore-' + i).classList.toggle('sel', !!bagSel && bagSel.k === 'ore' && bagSel.j === i);
       }
+      // El botón de arriba cambia según el momento: sin mochila abierta no se ve
+      if (organizing) { bagBtn.style.display = 'block'; bagBtn.textContent = '← Cancelar'; }
+      else if (panel.classList.contains('bag-mode')) { bagBtn.style.display = 'block'; bagBtn.textContent = bagSel ? '🔄 Organizar' : '← Inventario'; }
+      else bagBtn.style.display = 'none';
       if (document.getElementById('trade-panel').classList.contains('open')) updateTradePanel();
     }
 
@@ -3687,9 +3766,22 @@
     });
     document.getElementById('inv-close').addEventListener('click', closeInventory);
     document.getElementById('inv-bag').addEventListener('click', function() {
-      document.getElementById('inv-panel').classList.toggle('bag-mode');
-      updateInventory();
+      const panel = document.getElementById('inv-panel');
+      if (organizing) cancelOrganize();
+      else if (panel.classList.contains('bag-mode') && bagSel) startOrganize();
+      else { bagReset(); panel.classList.remove('bag-mode'); updateInventory(); }
     });
+    for (let i = 0; i < BAG_EXTRA; i++) {
+      (function(j) {
+        document.getElementById('bag-slot-' + j).addEventListener('click', function() { pickBagItem('tool', j); });
+        document.getElementById('bag-ore-' + j).addEventListener('click', function() { pickBagItem('ore', j); });
+      })(i);
+    }
+    for (let i = 0; i < ORE_SLOTS; i++) {
+      (function(idx) {
+        document.getElementById('ore-slot-' + idx).addEventListener('click', function() { organizeWith('ore', idx); });
+      })(i);
+    }
     for (let i = 0; i < TOOL_SLOTS; i++) {
       (function(idx) {
         document.getElementById('inv-slot-' + idx).addEventListener('click', function() { equipTool(idx); });
@@ -3965,7 +4057,7 @@
     // ===== CIELO (solo estético): día soleado, todo en píxeles =====
     const SKY_ROWS = 4;
     let skyOff = 0;
-    const SKY_COLORS = ['#2f8fe8', '#3d9bee', '#4ea8f3', '#62b5f6', '#78c1f8', '#8fcdfa', '#a6d8fb', '#bce3fc', '#d0ecfd', '#e1f4fe'];
+    const SKY_COLORS = ['#2f8fe8', '#3a98ec', '#47a3f0', '#56aef3', '#66b9f5', '#78c3f7', '#8bcdf8', '#9fd6f9', '#b2dffa', '#c4e7fb'];
     // Nubes: filas de [desplazamiento, ancho] en "píxeles grandes"
     const CLOUD_SHAPE = [[3, 6], [1, 10], [0, 12], [1, 10]];
     const CLOUDS = [
