@@ -933,7 +933,7 @@
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
 
-    const COLS = 10;                       // ancho del mapa (1 más a cada lado)
+    const VIEW_COLS = 10;                  // columnas que caben en pantalla
 
     // ===== MAPA =====
     // mapa_uno.html y mapa_dos.html son este mismo juego; solo cambia MAP_ID (@@MAPA@@).
@@ -942,7 +942,7 @@
     const MAP_ID = 'tres';   // @@MAPA@@
     window.MAP_ID = MAP_ID;
     const MAPS = {
-      uno: { nombre: 'Mapa uno', npc: 'comerciante', npcCol: 2, inicio: Math.floor(COLS / 2),
+      uno: { nombre: 'Mapa uno', npc: 'comerciante', npcCol: 2, inicio: Math.floor(VIEW_COLS / 2),
              salidas: [{ lado: 'derecha', a: 'mapa_dos.html', llegaPor: 'izquierda', nombre: 'Mapa dos' }] },
       dos: { nombre: 'Mapa dos', npc: 'herrero', npcCol: 4, inicio: 0,
              salidas: [{ lado: 'izquierda', a: 'mapa_uno.html', llegaPor: 'derecha', nombre: 'Mapa uno' },
@@ -951,9 +951,14 @@
               salidas: [{ lado: 'izquierda', a: 'mapa_dos.html', llegaPor: 'derecha', nombre: 'Mapa dos' },
                         { lado: 'derecha', a: 'mapa_cuatro.html', llegaPor: 'izquierda', nombre: 'Mapa cuatro' }] },
       cuatro: { nombre: 'Mapa cuatro', npc: 'curandero', npcCol: 4, inicio: 0,
-                salidas: [{ lado: 'izquierda', a: 'mapa_tres.html', llegaPor: 'derecha', nombre: 'Mapa tres' }] }
+                salidas: [{ lado: 'izquierda', a: 'mapa_tres.html', llegaPor: 'derecha', nombre: 'Mapa tres' },
+                          { lado: 'derecha', a: 'mapa_cinco.html', llegaPor: 'izquierda', nombre: 'Mapa cinco' }] },
+      // Mapa plano (feria / casino a futuro): 50 columnas de largo, sin generación de terreno ni excavación, con mucho cielo
+      cinco: { nombre: 'Mapa cinco', npc: null, plano: true, cols: 50, cielo: 6, inicio: 0,
+               salidas: [{ lado: 'izquierda', a: 'mapa_cuatro.html', llegaPor: 'derecha', nombre: 'Mapa cuatro' }] }
     };
     const MAP = MAPS[MAP_ID];
+    const COLS = MAP.cols || VIEW_COLS;    // ancho del mapa en columnas
     document.title = 'Minero de Bloques';
     document.body.classList.add('map-' + MAP_ID);
     // Por qué lado llegaste (lo manda el mapa anterior en la dirección): define dónde apareces
@@ -965,6 +970,7 @@
     const MEAT_DROP = 0.5;                 // probabilidad de que un topo derrotado suelte carne
     const MEAT_PER_NAT = 3;                // carne de topo que paga 1 Natalalita
     const NATALALITA_SELL = 5;             // oro que paga el comerciante por 1 Natalalita
+    let camX = 0;                          // cámara horizontal (solo mapas anchos)
     let camY = 0;                          // cámara: desplazamiento vertical en píxeles
     let shownDepth = -1;
     let TILE = 48;
@@ -1474,6 +1480,10 @@
     function generateRow(r) {
       const rand = rowRng(worldSeed, r);
       const row = [];
+      if (MAP.plano) {   // mapa plano: fila 0 = aire, el resto tierra fija
+        for (let c = 0; c < COLS; c++) row.push(r === 0 ? { type: 'empty', hitsLeft: 0, maxHits: 0 } : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
+        return row;
+      }
       for (let c = 0; c < COLS; c++) {
         let type = 'dirt';
 
@@ -1563,6 +1573,7 @@
       miner.y = miner.row * TILE + TILE / 2;
       miner.swinging = false;
       camY = 0;
+      camX = Math.max(0, Math.min(COLS * TILE - VIEW_COLS * TILE, miner.x - VIEW_COLS * TILE / 2));
     }
 
     // Mapa nuevo. Con semilla: el mapa compartido de la partida; sin semilla: uno al azar.
@@ -1576,10 +1587,11 @@
     function resize() {
       const maxW = window.innerWidth - 24;
       const maxH = window.innerHeight - 235;
-      TILE = Math.max(32, Math.min(56, Math.floor(maxW / COLS)));
+      TILE = Math.max(32, Math.min(56, Math.floor(maxW / VIEW_COLS)));
       VIEW_ROWS = Math.max(6, Math.floor(maxH / TILE));
-      canvas.width = COLS * TILE;
+      canvas.width = VIEW_COLS * TILE;
       canvas.height = VIEW_ROWS * TILE;
+      SKY_ROWS = MAP.cielo ? Math.min(MAP.cielo, VIEW_ROWS - 3) : 4;
       miner.x = miner.col * TILE + TILE / 2;
       miner.y = miner.row * TILE + TILE / 2;
       for (let i = 0; i < moles.length; i++) {
@@ -1660,6 +1672,7 @@
     }
 
     function spawnMole() {
+      if (MAP.plano) return;
       const mc = minerCell();
       const free = [];
       // El topo aparece en la zona visible
@@ -1744,6 +1757,7 @@
     // ===== COMERCIANTE (superficie) =====
     // Cerca = en su casilla o en una adyacente (1 bloque o menos)
     function nearMerchant() {
+      if (!MAP.npc) return false;
       const mc = minerCell();
       return Math.abs(mc[0] - MERCHANT_COL) + Math.abs(mc[1] - 0) <= 1;
     }
@@ -3354,6 +3368,7 @@
 
     function placeDynamite(col, row) {
       if (gameOver || heldType() !== 'dynamite') return;
+      if (MAP.plano) { flashHint('Aquí no se puede usar dinamita'); return; }
       if (blasts.some(function(b) { return b.col === col && b.row === row; })) {
         flashHint('Ya hay una dinamita encendida ahí');
         return;
@@ -3502,6 +3517,7 @@
       // No se puede minar vacío
       if (cell.type === 'empty') return;
 
+      if (MAP.plano) { shake = 2; flashHint('Aquí no se puede excavar'); return; }
       // Bloque irrompible: ni pico, ni puños, ni dinamita
       if (cell.type === 'metal') {
         shake = 2;
@@ -3560,7 +3576,7 @@
 
     function applyBlockHitInner(col, row, quiet) {
       const cell = grid[row][col];
-      if (cell.type === 'empty' || cell.type === 'metal' || cell.hitsLeft <= 0) return;   // el metal no se rompe nunca
+      if (MAP.plano || cell.type === 'empty' || cell.type === 'metal' || cell.hitsLeft <= 0) return;   // el metal no se rompe nunca
 
       // Restar UN golpe
       cell.hitsLeft = cell.hitsLeft - 1;
@@ -3722,8 +3738,8 @@
       // + camY: pasa de coordenadas de pantalla a coordenadas del mapa
       const y = screenY + Math.round(camY);
 
-      const col = Math.floor(x / TILE);
-      const row = Math.floor(y / TILE);
+      const col = Math.floor((x + Math.round(camX)) / TILE);
+      const row = MAP.plano ? 0 : Math.floor(y / TILE);   // en el mapa plano, tocar el cielo o el suelo = caminar hacia ahí
 
       if (col < 0 || col >= COLS || row < 0 || row >= grid.length) return;
 
@@ -4100,7 +4116,7 @@
 
     // ===== RENDER =====
     // ===== CIELO (solo estético): día soleado, todo en píxeles =====
-    const SKY_ROWS = 4;
+    let SKY_ROWS = 4;
     let skyOff = 0;
     const SKY_COLORS = ['#2f8fe8', '#3a98ec', '#47a3f0', '#56aef3', '#66b9f5', '#78c3f7', '#8bcdf8', '#9fd6f9', '#b2dffa', '#c4e7fb'];
     // Nubes: filas de [desplazamiento, ancho] en "píxeles grandes"
@@ -4118,22 +4134,23 @@
       const W = canvas.width;
       const top = -SKY_ROWS * TILE;
       const y0 = Math.min(top, camY) - P;
+      const X0 = Math.floor(camX / (P * 2)) * P * 2, XE = X0 + W + P * 2;
       const bandH = Math.ceil((bot - top) / SKY_COLORS.length);
       ctx.fillStyle = SKY_COLORS[0];
-      ctx.fillRect(0, y0, W, top - y0);
+      ctx.fillRect(X0, y0, XE - X0, top - y0);
       for (let i = 0; i < SKY_COLORS.length; i++) {
         const y = top + i * bandH;
         ctx.fillStyle = SKY_COLORS[i];
-        ctx.fillRect(0, y, W, bandH + 1);
+        ctx.fillRect(X0, y, XE - X0, bandH + 1);
         if (i < SKY_COLORS.length - 1) {          // borde tramado (dither) entre una franja y la siguiente
           ctx.fillStyle = SKY_COLORS[i + 1];
-          for (let x = (i % 2) * P; x < W; x += P * 2) ctx.fillRect(x, y + bandH - P, P, P);
+          for (let x = X0 + (i % 2) * P; x < XE; x += P * 2) ctx.fillRect(x, y + bandH - P, P, P);
         }
       }
       // Colinas lejanas, en escalones
       const hill = function(col, amp, ph, w) {
         ctx.fillStyle = col;
-        for (let x = 0, i = 0; x < W; x += w, i++) {
+        for (let x = Math.floor(X0 / w) * w, i = Math.floor(X0 / w); x < XE; x += w, i++) {
           const h = Math.max(1, Math.round(amp * (1.6 + Math.sin(i * 0.37 + ph) + 0.6 * Math.sin(i * 0.13 + ph * 2)))) * P;
           ctx.fillRect(x, bot - h, w, h);
         }
@@ -4145,8 +4162,8 @@
       CLOUDS.forEach(function(c) {
         const u = Math.max(3, Math.round(P * c.s));
         const cw = 12 * u;
-        const x0 = Math.floor(((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw);
-        const y1 = Math.round(c.y * TILE);
+        const x0 = Math.floor(camX) + Math.floor(((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw);
+        const y1 = Math.round(c.y * TILE * SKY_ROWS / 4);
         CLOUD_SHAPE.forEach(function(r, j) {
           ctx.fillStyle = j === CLOUD_SHAPE.length - 1 ? '#d6e9fb' : '#ffffff';
           ctx.fillRect(x0 + r[0] * u, y1 + j * u, r[1] * u, u);
@@ -4204,7 +4221,7 @@
       if (!grid[1]) return;
       const P = Math.max(4, Math.round(TILE / 8));
       const y1 = TILE;                                   // arriba de la fila 1
-      for (let c = 0; c < COLS; c++) {
+      for (let c = Math.max(0, Math.floor(camX / TILE)); c <= Math.min(COLS - 1, Math.floor((camX + canvas.width) / TILE)); c++) {
         const cell = grid[1][c];
         if (!cell || cell.type === 'empty' || cell.type === 'metal') continue;
         const x = c * TILE;
@@ -4233,8 +4250,10 @@
       // Cámara: sigue al minero suavemente hacia abajo
       // En la superficie (capa 0) la cámara sube despacio y deja ver 4 bloques de cielo; al bajar, vuelve
       skyOff += ((miner.row === 0 ? SKY_ROWS * TILE : 0) - skyOff) * 0.04;
-      const camTarget = Math.max(-skyOff, miner.y - canvas.height * 0.45);
+      const camTarget = MAP.plano ? -skyOff : Math.max(-skyOff, miner.y - canvas.height * 0.45);
       camY += (camTarget - camY) * 0.12;
+      const camTargetX = Math.max(0, Math.min(COLS * TILE - canvas.width, miner.x - canvas.width / 2));
+      camX += (camTargetX - camX) * 0.15;
 
       ctx.save();                       // (1) sacudida
       if (shake > 0) {
@@ -4244,15 +4263,16 @@
       }
 
       ctx.save();                       // (2) mundo (se desplaza con la cámara)
-      ctx.translate(0, -Math.round(camY));
+      ctx.translate(-Math.round(camX), -Math.round(camY));
 
       drawSky();
 
       // Bloques (solo las filas visibles)
       const firstRow = Math.max(0, Math.floor(camY / TILE));
       const lastRow = Math.min(grid.length - 1, Math.floor((camY + canvas.height) / TILE) + 1);
+      const firstCol = Math.max(0, Math.floor(camX / TILE)), lastCol = Math.min(COLS - 1, Math.floor((camX + canvas.width) / TILE));
       for (let r = firstRow; r <= lastRow; r++) {
-        for (let c = 0; c < COLS; c++) {
+        for (let c = firstCol; c <= lastCol; c++) {
           const cell = grid[r][c];
           const x = c * TILE;
           const y = r * TILE;
@@ -4358,7 +4378,7 @@
         const nc = miner.col + dirs[i][0];
         const nr = miner.row + dirs[i][1];
         if (nc >= 0 && nc < COLS && nr >= 0 && nr < grid.length) {
-          if (grid[nr][nc].type !== 'empty' && !isMoving()) {
+          if (grid[nr][nc].type !== 'empty' && !isMoving() && !MAP.plano) {
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
             ctx.lineWidth = 2.5;
             ctx.strokeRect(nc * TILE + 2, nr * TILE + 2, TILE - 4, TILE - 4);
@@ -4371,7 +4391,7 @@
       if (MAP.npc === 'herrero') drawBlacksmith();
       else if (MAP.npc === 'sastre') drawTailor();
       else if (MAP.npc === 'curandero') drawHealer();
-      else drawMerchant();
+      else if (MAP.npc) drawMerchant();
 
       updateBlasts();
       drawBlasts();
@@ -4386,7 +4406,7 @@
 
       // Niebla: en la superficie (altura 0) no se ve lo que hay desde la capa 1 hacia abajo.
       // Se disipa suavemente al entrar a la capa 1.
-      fogAmt += ((miner.row === 0 ? 1 : 0) - fogAmt) * 0.1;
+      fogAmt += ((miner.row === 0 && !MAP.plano ? 1 : 0) - fogAmt) * 0.1;
       if (fogAmt > 0.01) {
         // En píxeles: casi un bloque entero de franjas con borde tramado; después se oscurece poco a poco hasta negro
         const P = Math.max(4, Math.round(TILE / 8));
@@ -4914,7 +4934,7 @@
           const fs = Math.round(TILE * 0.26);
           ctx.font = 'bold ' + fs + 'px system-ui, sans-serif';
           const w = ctx.measureText(label).width + 14;
-          const bx = Math.max(4, Math.min(canvas.width - w - 4, p.x - w / 2));
+          const bx = Math.max(camX + 4, Math.min(camX + canvas.width - w - 4, p.x - w / 2));
           const by = above ? top + 6 : bottom - fs - 14;
           ctx.fillStyle = 'rgba(2,6,23,0.8)';
           ctx.fillRect(bx, by, w, fs + 8);
