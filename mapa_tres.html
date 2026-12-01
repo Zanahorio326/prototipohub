@@ -643,6 +643,8 @@
     }
     #btn-attack.explore { background: #0ea5e9; }
     #btn-attack.explore:active { background: #0284c7; }
+    #btn-attack.play { background: #ec4899; }
+    #btn-attack.play:active { background: #db2777; }
     /* En espera: una barra se va llenando hasta que se pueda volver a explorar */
     #btn-attack.explore.cooling { background: linear-gradient(to right, #0369a1 var(--p, 0%), #334155 var(--p, 0%)); color: #cbd5e1; }
     #btn-attack.social { background: #8b5cf6; }
@@ -966,6 +968,7 @@
     const edgeCol = function(lado) { return lado === 'derecha' ? COLS - 1 : 0; };
     let VIEW_ROWS = 10;                    // filas visibles (se ajusta a la pantalla)
     const START_COL = ARRIVE_SIDE === 'derecha' || ARRIVE_SIDE === 'izquierda' ? edgeCol(ARRIVE_SIDE) : MAP.inicio;
+    const ROW0_LIBRE = 6;                  // mapa plano: en la capa 4 (fila 0) solo se camina hasta el primer poste (columna 6)
     let MERCHANT_COL = NPCS.length ? NPCS[0].col : -99;       // columna del NPC (comerciante o herrero), en la superficie, fila 0
     const MEAT_DROP = 0.5;                 // probabilidad de que un topo derrotado suelte carne
     const MEAT_PER_NAT = 3;                // carne de topo que paga 1 Natalalita
@@ -1481,7 +1484,7 @@
       const rand = rowRng(worldSeed, r);
       const row = [];
       if (MAP.plano) {   // mapa plano: filas 0 a 3 = aire y césped por donde se camina, el resto tierra fija
-        for (let c = 0; c < COLS; c++) row.push(r <= 3 ? { type: 'empty', hitsLeft: 0, maxHits: 0 } : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
+        for (let c = 0; c < COLS; c++) row.push(r <= 3 ? (r === 0 && c > ROW0_LIBRE ? { type: 'empty', hitsLeft: 0, maxHits: 0, vedado: true } : { type: 'empty', hitsLeft: 0, maxHits: 0 }) : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
         return row;
       }
       for (let c = 0; c < COLS; c++) {
@@ -1649,7 +1652,7 @@
           if (nc < 0 || nc >= COLS || nr < 0 || nr >= grid.length) continue;
           const k = key(nc, nr);
           if (visited.has(k)) continue;
-          if (grid[nr][nc].type !== 'empty') continue;
+          if (grid[nr][nc].type !== 'empty' || grid[nr][nc].vedado) continue;
           visited.add(k);
           prev[k] = cur;
 
@@ -2428,6 +2431,7 @@
       if (!gameOver) {
         if (nearestMoleInReach() !== null) mode = 'attack';
         else if (nearMerchant()) mode = 'trade';
+        else if (nearStand()) mode = 'play';
         else if (heldType() === 'cooked') mode = 'eat';   // solo si no se puede golpear ni comerciar
         else if (HEAL[heldType()]) mode = 'heal';          // ídem para curarse
         else if (!soc.open && socNear(SOC_NEAR)) mode = 'social';   // ... ni comer
@@ -2441,7 +2445,8 @@
         b.classList.toggle('heal', mode === 'heal');
         b.classList.toggle('social', mode === 'social');
         b.classList.toggle('explore', mode === 'explore');
-        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : '👊 Golpear topo')));
+        b.classList.toggle('play', mode === 'play');
+        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : '👊 Golpear topo'))));
         b.disabled = (mode === null);
         if (mode === 'explore' && exploreLeft() <= 0) {
           flashHint('¿Qué habrá más allá? Toca Explorar');
@@ -2473,6 +2478,13 @@
       else if (actionMode === 'heal') useHeal();
       else if (actionMode === 'social') openSocial();
       else if (actionMode === 'explore') explore();
+      else if (actionMode === 'play') flashHint('Los juegos del parque llegan pronto 🎡');
+    }
+    // Parque: los dos bloques del paseo (capa 2) frente a cada puesto
+    function nearStand() {
+      if (!MAP.plano || gameOver) return false;
+      const mc = minerCell();
+      return mc[1] === 2 && PARK.puestos.some(function(st) { return mc[0] === st.col - 1 || mc[0] === st.col; });
     }
 
     // ===== EXPLORAR: llegar al borde de la superficie y tocar el botón (una vez cada 3 minutos) =====
@@ -2506,7 +2518,7 @@
     function drawExits() {
       const t = performance.now() / 1000;
       MAP.salidas.forEach(function(e) {
-        const x0 = edgeCol(e.lado) * TILE, cx = x0 + TILE / 2, fy = TILE;   // fy = el suelo
+        const x0 = edgeCol(e.lado) * TILE, cx = x0 + TILE / 2, fy = MAP.plano ? TILE * 3 : TILE;   // fy = el suelo (en el parque, el inicio del paseo)
         // Solo se ve a 3 bloques o menos (en el mapa uno, siempre que estés en la superficie)
         const vis = (MAP_ID === 'uno' && miner.row === 0) ? 1 : Math.max(0, Math.min(1, (3.6 * TILE - Math.abs(miner.x - cx)) / (0.6 * TILE)));
         if (vis <= 0.01) return;
@@ -3762,11 +3774,12 @@
       const y = screenY + Math.round(camY);
 
       const col = Math.floor((x + Math.round(camX)) / TILE);
-      const row = MAP.plano ? Math.max(0, Math.min(3, Math.floor(y / TILE))) : Math.floor(y / TILE);   // en el mapa plano, tocar el cielo o el césped = caminar hacia ahí
+      let row = MAP.plano ? Math.max(0, Math.min(3, Math.floor(y / TILE))) : Math.floor(y / TILE);   // en el mapa plano, tocar el cielo o el césped = caminar hacia ahí
 
       if (col < 0 || col >= COLS || row < 0 || row >= grid.length) return;
 
-      const cell = grid[row][col];
+      let cell = grid[row][col];
+      if (cell.vedado) { row = 1; cell = grid[row][col]; }   // la capa 4 no se camina más allá del primer poste: se va a la capa 3
 
       // Con dinamita en la mano, tocar tu propia casilla (estando quieto) la coloca a tus pies
       if (heldType() === 'dynamite' && !isMoving() && col === miner.col && row === miner.row) {
@@ -4238,17 +4251,299 @@
     }
 
     // Césped pequeño sobre los bloques de la capa 1: solo estético, como una alfombra que se funde con la tierra
+    // ===== DECORACIÓN DEL PARQUE (mapa plano) =====
+    // Todo con cuadritos (pixel art). Las posiciones son columnas (bloques) desde el borde izquierdo; cámbialas aquí.
+    const PARK = {
+      arco: 3.5,
+      rueda: 14.5, carrusel: 23.5, carpa: 31.5, montana: [37.5, 49.6],
+      farolas: [6.5, 12.5, 18.5, 24.5, 30.5, 36.5, 42.5, 48.5],
+      arboles: [16, 28, 40],
+      arbustos: [1.0, 10.5, 17.0, 23.0, 29.0, 40.5, 49.3],
+      puestos: [{ col: 10, color: '#ef4444' }, { col: 22, color: '#3b82f6' }, { col: 34, color: '#22c55e' }, { col: 46, color: '#a855f7' }]   // entre farolas 1-2, 3-4, 5-6 y 7-8
+    };
+    const PK_COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#eab308'];
+    const PK_FONT = {
+      P: ['####.', '#...#', '####.', '#....', '#....'], A: ['.###.', '#...#', '#####', '#...#', '#...#'],
+      R: ['####.', '#...#', '####.', '#..#.', '#...#'], Q: ['.###.', '#...#', '#.#.#', '#..#.', '.##.#'],
+      U: ['#...#', '#...#', '#...#', '#...#', '.###.'], E: ['#####', '#....', '####.', '#....', '#####']
+    };
+    function pkU() { return Math.max(3, Math.round(TILE / 10)); }
+    function pkR(x, y, w, h, col) {   // rectángulo alineado a la cuadrícula de píxeles
+      const u = pkU();
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.round(x / u) * u, Math.round(y / u) * u, Math.max(u, Math.round(w / u) * u), Math.max(u, Math.round(h / u) * u));
+    }
+    function pkLine(x0, y0, x1, y1, col) {
+      const u = pkU();
+      const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / u));
+      ctx.fillStyle = col;
+      for (let i = 0; i <= n; i++) {
+        ctx.fillRect(Math.round((x0 + (x1 - x0) * i / n) / u) * u, Math.round((y0 + (y1 - y0) * i / n) / u) * u, u, u);
+      }
+    }
+    function pkSeen(x0, x1) { return x1 > camX - 8 && x0 < camX + canvas.width + 8; }
+    function pkStripes(l, r, y, h, a, b) {   // franjas verticales alternadas
+      const u = pkU();
+      for (let x = Math.round(l / u) * u, i = 0; x < r; x += u * 2, i++) pkR(x, y, Math.min(u * 2, r - x), h, i % 2 ? b : a);
+    }
+
+    function drawFerris(cx, R, t) {
+      const u = pkU(), ground = TILE + u * 2, cy = ground - R - u * 3;
+      pkLine(cx - R * 0.62, ground, cx, cy, '#64748b'); pkLine(cx + R * 0.62, ground, cx, cy, '#64748b');
+      pkLine(cx - R * 0.62 + u, ground, cx + u, cy, '#94a3b8'); pkLine(cx + R * 0.62 - u, ground, cx - u, cy, '#94a3b8');
+      const a0 = t * 0.18, N = 8;
+      for (let i = 0; i < N; i++) {
+        const a = a0 + i * Math.PI * 2 / N;
+        pkLine(cx, cy, cx + Math.cos(a) * R, cy + Math.sin(a) * R, '#cbd5e1');
+      }
+      const steps = Math.round(R * 2 * Math.PI / u);
+      for (let i = 0; i < steps; i++) {
+        const a = i / steps * Math.PI * 2;
+        pkR(cx + Math.cos(a) * R, cy + Math.sin(a) * R, u, u, (i + Math.floor(t * 3)) % 4 === 0 ? '#fde047' : '#e2e8f0');
+        pkR(cx + Math.cos(a) * R * 0.5, cy + Math.sin(a) * R * 0.5, u, u, '#94a3b8');
+      }
+      for (let i = 0; i < N; i++) {   // góndolas: cuelgan siempre derechas
+        const a = a0 + i * Math.PI * 2 / N, gx = cx + Math.cos(a) * R, gy = cy + Math.sin(a) * R;
+        pkR(gx, gy, u, u * 2, '#475569');
+        pkR(gx - u, gy + u * 2, u * 3, u * 3, PK_COLORS[i % PK_COLORS.length]);
+        pkR(gx - u, gy + u * 2, u * 3, u, 'rgba(255,255,255,0.45)');
+      }
+      pkR(cx - u, cy - u, u * 3, u * 3, '#f1f5f9'); pkR(cx, cy, u, u, '#ef4444');
+    }
+    function drawBigTop(cx, t) {
+      const u = pkU(), base = TILE + u * 2, w = TILE * 5, l = cx - w / 2, bodyH = TILE * 1.0, roofH = TILE * 1.5;
+      pkStripes(l, l + w, base - bodyH, bodyH, '#ef4444', '#fff7ed');
+      pkR(l, base - bodyH, w, u, '#b91c1c');
+      const rows = Math.round(roofH / u);
+      for (let k = 0; k < rows; k++) {
+        const half = (w / 2) * (1 - k / rows) + u, y = base - bodyH - (k + 1) * u;
+        pkStripes(cx - half, cx + half, y, u, k % 6 < 3 ? '#dc2626' : '#ef4444', k % 6 < 3 ? '#fde68a' : '#fff7ed');
+      }
+      pkR(cx - u, base - bodyH - roofH - u * 4, u, u * 5, '#78350f');   // mástil y banderín
+      const wave = Math.round(Math.sin(t * 4)) * u;
+      pkR(cx, base - bodyH - roofH - u * 4, u * 3, u * 2 + wave, '#facc15');
+      pkR(cx - u * 2, base - u * 5, u * 5, u * 5, '#450a0a');   // entrada
+      pkR(cx - u, base - u * 7, u * 3, u * 2, '#450a0a');
+    }
+    function drawCarousel(cx, t) {
+      const u = pkU(), base = TILE + u * 2, w = TILE * 3, l = cx - w / 2, canopyY = base - TILE * 1.5;
+      pkR(l, base - u * 2, w, u * 2, '#7c3aed'); pkR(l, base - u * 2, w, u, '#a78bfa');
+      for (let i = 0; i < 4; i++) {
+        const px = l + u * 2 + i * (w - u * 5) / 3;
+        pkR(px, canopyY, u, base - canopyY - u * 2, '#fcd34d');
+        const hy = Math.round(Math.sin(t * 2.2 + i * 1.6) * u);
+        pkR(px - u, base - u * 6 + hy, u * 3, u * 2, i % 2 ? '#f8fafc' : '#92400e');
+        pkR(px + u, base - u * 7 + hy, u, u * 2, i % 2 ? '#f8fafc' : '#92400e');
+      }
+      pkR(cx - u, canopyY, u * 2, base - canopyY - u * 2, '#fde68a');
+      const rows = Math.round(TILE * 0.9 / u);
+      for (let k = 0; k < rows; k++) {
+        const half = (w / 2 + u) * (1 - k / rows);
+        pkStripes(cx - half, cx + half, canopyY - (k + 1) * u, u, '#ec4899', '#fdf2f8');
+      }
+      pkR(cx - u, canopyY - TILE * 0.9 - u * 3, u, u * 3, '#fcd34d');
+      pkR(l - u, canopyY, w + u * 2, u, '#be185d');
+    }
+    function drawCoaster(x0, x1, t) {
+      const u = pkU(), ground = TILE + u * 2;
+      const hAt = function(x) { const s = (x - x0) / TILE; return u * 3 + TILE * (0.5 + 1.6 * Math.pow(Math.abs(Math.sin(s * 0.62 + 0.4)), 0.9)); };
+      for (let x = x0; x < x1; x += u) {
+        const y = ground - hAt(x);
+        pkR(x, y, u, u, '#8aa2c8');
+        if (Math.round((x - x0) / u) % 3 === 0) pkR(x, y + u, u, ground - y - u, '#a9bad6');
+      }
+      const p = (t * 0.1) % 1, cx = x0 + (x1 - x0) * p;
+      pkR(cx, ground - hAt(cx) - u * 2, u * 3, u * 2, '#f87171'); pkR(cx + u * 3, ground - hAt(cx + u * 3) - u * 2, u * 3, u * 2, '#fbbf24');
+    }
+    function drawBalloons(cx, y, t, k) {
+      const u = pkU();
+      for (let i = 0; i < 3; i++) {
+        const bx = cx + (i - 1) * u * 3 + Math.round(Math.sin(t * 0.9 + k + i) * u), by = y + Math.round(Math.sin(t * 1.3 + k * 2 + i * 1.7) * u * 1.5) + (i === 1 ? -u * 2 : 0);
+        const col = PK_COLORS[(k * 3 + i * 2) % PK_COLORS.length];
+        pkR(bx, by, u * 3, u * 4, col); pkR(bx + u, by - u, u, u, col); pkR(bx + u, by + u * 4, u, u, col);
+        pkR(bx, by + u, u, u, 'rgba(255,255,255,0.5)');
+        pkLine(bx + u, by + u * 5, cx, y + u * 12, '#e2e8f0');
+      }
+    }
+    function drawParkBack() {
+      const t = performance.now() / 1000;
+      if (pkSeen(PARK.montana[0], PARK.montana[1] * TILE + TILE)) drawCoaster(PARK.montana[0] * TILE, PARK.montana[1] * TILE, t);
+      if (pkSeen((PARK.carpa - 3) * TILE, (PARK.carpa + 3) * TILE)) drawBigTop((PARK.carpa + 0.5) * TILE, t);
+      if (pkSeen((PARK.carrusel - 2) * TILE, (PARK.carrusel + 2) * TILE)) drawCarousel((PARK.carrusel + 0.5) * TILE, t);
+      if (pkSeen((PARK.rueda - 3.5) * TILE, (PARK.rueda + 4.5) * TILE)) drawFerris((PARK.rueda + 0.5) * TILE, TILE * 2.7, t);
+    }
+
+    function drawStand(cx, color, t) {
+      const u = pkU(), base = 2 * TILE, w = TILE * 2.1, l = cx - w / 2, h = TILE * 1.6, top = base - h;
+      pkR(l, top, w, h, '#b45309');                                   // pared de madera
+      for (let x = l; x < l + w; x += u * 3) pkR(x, top, u, h, '#92400e');
+      pkR(l + u * 2, top + u * 5, w - u * 4, h - u * 11, '#1e293b');   // hueco con premios
+      for (let i = 0; i < 4; i++) {
+        pkR(l + u * 3 + i * u * 4, top + u * 9, u * 2, u * 2, PK_COLORS[(i * 2 + Math.round(cx / TILE)) % PK_COLORS.length]);
+      }
+      pkR(l + u * 2, top + u * 11, w - u * 4, u, '#78350f');
+      pkR(l - u, base - u * 5, w + u * 2, u * 5, '#92400e');           // mostrador
+      pkR(l - u, base - u * 5, w + u * 2, u, '#d97706');
+      pkStripes(l - u * 2, l + w + u * 2, top - u * 2, u * 4, color, '#fff7ed');   // toldo a rayas
+      for (let x = l - u * 2, i = 0; x < l + w + u * 2; x += u * 2, i++) if (i % 2) pkR(x, top + u * 2, u * 2, u, color); else pkR(x, top + u * 2, u * 2, u, '#fff7ed');
+      pkR(l - u * 2, top - u * 3, w + u * 4, u, color);
+      pkR(cx - u * 2, top - u * 7, u * 5, u * 4, '#fef3c7');           // letrero con estrella
+      pkR(cx, top - u * 6, u, u * 2, color); pkR(cx - u, top - u * 5, u * 3, u, color);
+      pkR(l - u * 2, top + u * 3, u, u * 2, Math.sin(t * 5 + cx) > 0 ? '#fde047' : '#facc15');
+      pkR(l + w + u, top + u * 3, u, u * 2, Math.sin(t * 5 + cx + 2) > 0 ? '#fde047' : '#facc15');
+    }
+    function drawTree(cx, k) {
+      const u = pkU(), base = 2 * TILE;
+      pkR(cx - u, base - TILE * 0.9, u * 2, TILE * 0.9, '#7c4a21'); pkR(cx + u, base - TILE * 0.9, u, TILE * 0.9, '#5b3416');
+      const prof = [3, 5, 6, 7, 7, 7, 6, 5, 3], top = base - TILE * 0.85 - prof.length * u;
+      for (let j = 0; j < prof.length; j++) {
+        for (let i = -prof[j]; i < prof[j]; i++) {
+          const hh = cellHash(i + k * 9, j, 61) % 10;
+          pkR(cx + i * u, top + j * u, u, u, (i + j < -2 && hh < 6) ? '#58c25c' : (i - j > 2 || j > 6) && hh < 7 ? '#1f6f2e' : (hh === 0 ? '#3b9a43' : '#2f8f3a'));
+        }
+      }
+      pkR(cx + u * 2, top + u * 3, u, u, '#ef4444'); pkR(cx - u * 3, top + u * 5, u, u, '#fbbf24');   // frutitas
+    }
+    function drawBush(cx, k) {
+      const u = pkU(), base = 2 * TILE - u;
+      const prof = [2, 4, 5, 5];
+      for (let j = 0; j < prof.length; j++) for (let i = -prof[j]; i < prof[j]; i++) {
+        const hh = cellHash(i + k * 7, j, 62) % 10;
+        pkR(cx + i * u, base - (prof.length - j) * u, u, u, hh < 3 ? '#58c25c' : (j > 2 && hh < 6 ? '#1f6f2e' : '#2f8f3a'));
+      }
+      pkR(cx + u, base - u * 3, u, u, '#f472b6'); pkR(cx - u * 2, base - u * 2, u, u, '#fde047');
+    }
+    function drawFence(l, r) {
+      const u = pkU(), y = TILE + TILE * 0.62, h = u * 6, step = u * 4;
+      // La cerca se corta ante cada puesto y termina siempre en un palo vertical entero
+      const cuts = PARK.puestos.map(function(st) { const c = st.col * TILE, half = TILE * 1.05 + u * 2; return [c - half, c + half]; }).sort(function(a, b) { return a[0] - b[0]; });
+      const segs = []; let from = 0;
+      cuts.forEach(function(c) { segs.push([from, c[0]]); from = c[1]; });
+      segs.push([from, COLS * TILE]);
+      segs.forEach(function(sg) {
+        if (sg[1] < l || sg[0] > r) return;
+        const first = Math.ceil(sg[0] / step) * step, last = Math.floor((sg[1] - u * 2) / step) * step;
+        if (last < first) return;
+        pkR(first, y + u, last - first + u * 2, u, '#cbd5e1'); pkR(first, y + u * 4, last - first + u * 2, u, '#cbd5e1');
+        for (let x = Math.max(first, Math.floor(l / step) * step); x <= last && x < r; x += step) {
+          pkR(x, y, u * 2, h, '#f8fafc'); pkR(x, y - u, u, u, '#f8fafc'); pkR(x + u, y, u, h, '#e2e8f0');
+        }
+      });
+    }
+    function drawLamp(cx) {
+      const u = pkU(), base = 2 * TILE, h = TILE * 3.3;
+      pkR(cx - u, base - u * 2, u * 3, u * 2, '#1e293b');
+      pkR(cx, base - h, u, h, '#334155');
+      pkR(cx - u * 2, base - h - u * 4, u * 5, u * 4, '#fde047'); pkR(cx - u * 2, base - h - u * 5, u * 5, u, '#1e293b'); pkR(cx - u, base - h - u * 3, u, u, '#fff7ed');
+    }
+    function drawBunting(x0, x1, t) {
+      const u = pkU(), top = 2 * TILE - TILE * 3.3 - u * 3, sag = TILE * 0.45;
+      const n = Math.round((x1 - x0) / (u * 3));
+      for (let i = 0; i <= n; i++) {
+        const s = i / n, x = x0 + (x1 - x0) * s, y = top + Math.sin(s * Math.PI) * sag;
+        pkR(x, y, u, u, '#475569');
+        if (i % 2 === 0 && i > 0 && i < n) {
+          const w = Math.round(Math.sin(t * 2.5 + i) * 0.6) * u, col = PK_COLORS[(i / 2) % PK_COLORS.length];
+          pkR(x - u, y + u, u * 3, u, col); pkR(x, y + u * 2 + w, u, u, col);
+        }
+      }
+    }
+    function drawArch(cx, t) {
+      const u = pkU(), half = TILE * 1.65;
+      const baseL = 2 * TILE, baseR = 4 * TILE;      // pata izquierda: empieza en la capa 3 · pata derecha: en la capa 1
+      const topL = -TILE * 0.9, topR = TILE * 0.5;   // el cartel baja de izquierda a derecha y une las dos patas
+      const legs = [{ x: cx - half - u * 2, base: baseL, top: topL }, { x: cx + half - u * 2, base: baseR, top: topR }];
+      legs.forEach(function(g) {
+        for (let y = g.base - u * 2, i = 0; y > g.top; y -= u * 2, i++) pkR(g.x, y, u * 4, u * 2, i % 2 ? '#fff7ed' : '#ef4444');
+        pkR(g.x - u, g.base - u * 2, u * 6, u * 2, '#7c2d12');
+      });
+      const bx = legs[0].x, bw = legs[1].x + u * 4 - bx, bh = u * 11;
+      const offAt = function(x) { return Math.round(((x - bx) / bw * (topR - topL)) / u) * u; };
+      const yTop = topL - u * 2;
+      for (let x = bx; x < bx + bw; x += u) {
+        const y = yTop + offAt(x), edge = x < bx + u || x >= bx + bw - u;
+        pkR(x, y, u, bh, '#fde047');
+        if (!edge) pkR(x, y + u, u, bh - u * 2, '#6d28d9');
+        const k = Math.round((x - bx) / u);
+        if (!edge && k % 3 === 1) {
+          const on = (Math.floor(t * 3) + Math.round(k / 3)) % 2 === 0;
+          pkR(x, y, u, u, on ? '#fff7ed' : '#f59e0b'); pkR(x, y + bh - u, u, u, on ? '#f59e0b' : '#fff7ed');
+        }
+      }
+      const word = 'PARQUE', lw = word.length * 6 * u - u, lx = bx + (bw - lw) / 2;
+      for (let k = 0; k < word.length; k++) {
+        PK_FONT[word[k]].forEach(function(row, j) {
+          for (let i = 0; i < 5; i++) if (row[i] === '#') {
+            const x = lx + k * 6 * u + i * u;
+            pkR(x, yTop + offAt(lx + k * 6 * u + u * 2) + u * 3 + j * u, u, u, '#fde047');   // cada letra baja entera, sin deformarse
+          }
+        });
+      }
+    }
+    // Capas del parque: de abajo hacia arriba, 1 = fila 3 (césped de abajo), 2 = paseo, 3 = césped de atrás, 4 = horizonte.
+    // Los puestos, árboles, farolas, arbustos y la cerca se dibujan DESPUÉS de los personajes, pero solo la parte de arriba del
+    // suelo (hasta el borde de la capa 3), así que tapan a quien esté en las capas 3 y 4 y quien esté en las capas 1 y 2 pasa por delante.
+    function drawParkProps() {
+      const t = performance.now() / 1000;
+      PARK.arboles.forEach(function(a, k) { if (pkSeen(a * TILE - 60, a * TILE + 60)) drawTree(a * TILE, k); });
+      PARK.farolas.forEach(function(f) { const x = (f + 0.5) * TILE; if (pkSeen(x - 10, x + 10)) drawLamp(x); });
+      drawFence(camX - 8, camX + canvas.width + 8);   // la cerca va por delante de los árboles y de las farolas
+      PARK.arbustos.forEach(function(b, k) { if (pkSeen(b * TILE - 40, b * TILE + 40)) drawBush(b * TILE, k); });
+      PARK.puestos.forEach(function(s) { if (pkSeen((s.col - 1.5) * TILE, (s.col + 1.5) * TILE)) drawStand(s.col * TILE, s.color, t); });
+      PARK.farolas.forEach(function(f, i) {
+        if (i >= PARK.farolas.length - 1) return;
+        const x = (f + 0.5) * TILE, x1 = (PARK.farolas[i + 1] + 0.5) * TILE;
+        if (!pkSeen(x, x1)) return;
+        drawBunting(x + pkU() / 2, x1 + pkU() / 2, t);
+        if (i % 2 === 0) {   // globos atados al cordel, a mitad de camino entre dos farolas
+          const u = pkU(), ay = 2 * TILE - TILE * 3.3 - u * 3 + TILE * 0.45;
+          drawBalloons((x + x1) / 2 + u / 2, ay - u * 12, t, i);
+        }
+      });
+    }
+    function drawParkArch() {
+      const t = performance.now() / 1000;
+      if (pkSeen((PARK.arco - 2.5) * TILE, (PARK.arco + 2.5) * TILE)) {
+        drawArch(PARK.arco * TILE, t);
+        const u = pkU(), lx = PARK.arco * TILE - TILE * 1.65 - u * 2;   // la cerca pasa por delante de la pata izquierda del cartel
+        ctx.save();
+        ctx.beginPath(); ctx.rect(lx - u * 2, TILE, u * 8, TILE * 1.2); ctx.clip();
+        drawFence(camX - 8, camX + canvas.width + 8);
+        ctx.restore();
+      }
+    }
+    function drawParkOver() {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(camX - 20, camY - 40, canvas.width + 40, 2 * TILE - (camY - 40));
+      ctx.clip();
+      drawParkProps();
+      ctx.restore();
+    }
+
     // Mapa plano: bloque de césped por el que se camina (píxeles claros y oscuros sobre verde)
     function drawPasto(c, r, x, y) {
       const P = Math.max(4, Math.round(TILE / 8));
       const n = Math.ceil(TILE / P);
-      ctx.fillStyle = '#48a245';
+      const path = r === 2;   // la fila del medio es el paseo de arena
+      ctx.fillStyle = path ? '#d8b87a' : '#48a245';
       ctx.fillRect(x, y, TILE, TILE);
       for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
           const h = cellHash(c * 16 + i, r * 16 + j, 31) % 100;
-          if (h < 20) ctx.fillStyle = '#5cb857'; else if (h >= 82) ctx.fillStyle = '#3b8f3a'; else continue;
+          if (path) { if (h < 20) ctx.fillStyle = '#e6cc94'; else if (h >= 84) ctx.fillStyle = '#c4a063'; else continue; }
+          else if ((r === 1 && j === n - 1) || (r === 3 && j === 0)) {   // el borde del paseo se mete un poco en el césped
+            if (h < 45) ctx.fillStyle = '#d8b87a'; else if (h < 60) ctx.fillStyle = '#e6cc94'; else if (h >= 82) ctx.fillStyle = '#3b8f3a'; else continue;
+          }
+          else if (h < 20) ctx.fillStyle = '#5cb857'; else if (h >= 82) ctx.fillStyle = '#3b8f3a'; else continue;
           ctx.fillRect(x + i * P, y + j * P, Math.min(P, x + TILE - (x + i * P)), Math.min(P, y + TILE - (y + j * P)));
+        }
+      }
+      if (!path) {   // florcitas sueltas
+        const fh = cellHash(c, r, 51);
+        if (fh % 100 < 45 && n > 3) {
+          ctx.fillStyle = ['#f43f5e', '#facc15', '#f8fafc', '#f472b6', '#60a5fa'][(fh >>> 4) % 5];
+          ctx.fillRect(x + (1 + (fh >>> 8) % (n - 2)) * P, y + (1 + (fh >>> 16) % (n - 3)) * P, P, P);
         }
       }
     }
@@ -4320,6 +4615,7 @@
       ctx.translate(-Math.round(camX), -Math.round(camY));
 
       drawSky();
+      if (MAP.plano) drawParkBack();
 
       // Bloques (solo las filas visibles)
       const firstRow = Math.max(0, Math.floor(camY / TILE));
@@ -4462,6 +4758,7 @@
       // (ya no se cruza solo: en el borde aparece el botón Explorar)
       drawRemotePlayers();
       drawMiner(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined);
+      if (MAP.plano) { drawParkOver(); drawParkArch(); }   // el cartel va por encima de todo
 
       // Niebla: en la superficie (altura 0) no se ve lo que hay desde la capa 1 hacia abajo.
       // Se disipa suavemente al entrar a la capa 1.
