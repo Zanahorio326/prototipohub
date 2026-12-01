@@ -2487,11 +2487,16 @@
     // Brillo que sale del suelo en la casilla del borde: invita a acercarse sin explicar nada
     function drawExits() {
       const t = performance.now() / 1000;
-      const dim = exploreLeft() > 0 ? 0.4 : 1;
       MAP.salidas.forEach(function(e) {
         const x0 = edgeCol(e.lado) * TILE, cx = x0 + TILE / 2, fy = TILE;   // fy = el suelo
+        // Solo se ve a 3 bloques o menos (en el mapa uno, siempre que estés en la superficie)
+        const vis = (MAP_ID === 'uno' && miner.row === 0) ? 1 : Math.max(0, Math.min(1, (3.6 * TILE - Math.abs(miner.x - cx)) / (0.6 * TILE)));
+        if (vis <= 0.01) return;
+        const dim = (exploreLeft() > 0 ? 0.4 : 1) * vis;
         const pulse = 0.65 + 0.35 * Math.sin(t * 2.4);
         ctx.save();
+        ctx.beginPath(); ctx.rect(cx - TILE * 3, fy - TILE * 4, TILE * 6, TILE * 4 - Math.max(4, Math.round(TILE / 8)));   // nada se superpone al césped
+        ctx.clip();
         ctx.globalCompositeOperation = 'lighter';
         // Resplandor en el piso
         ctx.save();
@@ -4198,7 +4203,7 @@
       for (let sd = 0; sd < 4; sd++) {
         const row = grid[r + sides[sd][1]];
         const nb = row && row[c + sides[sd][0]];
-        if (!nb || nb.type === 'empty' || nb.type === 'metal' || nb.type === cell.type) continue;
+        if (!nb || nb.type === 'empty' || nb.type === cell.type) continue;
         ctx.fillStyle = blendColor(nb.type);
         for (let i = 0; i < n; i++) {
           // el mismo hash en los dos lados del borde: cada bloque se mete un poco, distinto en cada tramo
@@ -4225,18 +4230,23 @@
         const cell = grid[1][c];
         if (!cell || cell.type === 'empty' || cell.type === 'metal') continue;
         const x = c * TILE;
-        ctx.fillStyle = '#4fae4c';                       // franja de césped
-        ctx.fillRect(x, y1, TILE, P);
-        ctx.fillStyle = '#3a8f3a';                       // sombra de la franja
-        ctx.fillRect(x, y1 + P - Math.round(P / 3), TILE, Math.round(P / 3));
-        ctx.fillStyle = '#4fae4c';                       // se funde con el bloque: píxeles sueltos hacia abajo
+        // Todo en píxeles cuadrados: una franja de césped, y debajo píxeles cada vez más escasos que se funden con la tierra
+        const cols = ['#4fae4c', '#3f9a3f', '#5cb857'];
         for (let k = 0; k * P < TILE; k++) {
-          if ((c * 5 + k * 3) % 4 < 2) ctx.fillRect(x + k * P, y1 + P, P, P);
-          if ((c * 7 + k * 5) % 5 === 0) ctx.fillRect(x + k * P, y1 + P * 2, P, Math.round(P / 2));
-        }
-        ctx.fillStyle = '#6cc766';                       // briznas que sobresalen
-        for (let k = 0; k * P < TILE; k++) {
-          if ((c * 3 + k * 7) % 5 < 2) ctx.fillRect(x + k * P, y1 - Math.round(P * (((c + k) % 3 === 0) ? 1 : 0.6)), P, Math.round(P * (((c + k) % 3 === 0) ? 1 : 0.6)));
+          const hx = x + k * P, w = Math.min(P, x + TILE - hx);
+          ctx.fillStyle = cols[cellHash(c * 50 + k, 1, 21) % 3];
+          ctx.fillRect(hx, y1, w, P);                                       // franja
+          const dens = [0.75, 0.5, 0.3, 0.12];
+          for (let j = 0; j < dens.length; j++) {
+            if ((cellHash(c * 50 + k, j + 2, 22) % 100) / 100 < dens[j]) {
+              ctx.fillStyle = cols[cellHash(c * 50 + k, j + 2, 23) % 3];
+              ctx.fillRect(hx, y1 + P * (j + 1), w, P);
+            }
+          }
+          if (cellHash(c * 50 + k, 9, 24) % 5 < 2) {                       // briznas que sobresalen
+            ctx.fillStyle = '#6cc766';
+            ctx.fillRect(hx, y1 - P, w, P);
+          }
         }
       }
     }
@@ -4299,11 +4309,7 @@
           }
           if (cell.type === 'metal') {
             // El metal sí se ve como pieza: con su borde, sombra y brillo
-            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-            ctx.fillStyle = def.dark;
-            ctx.fillRect(x + 1, y + TILE - 7, TILE - 2, 6);
-            ctx.fillStyle = 'rgba(255,255,255,0.12)';
-            ctx.fillRect(x + 2, y + 2, TILE - 4, 3);
+            ctx.fillRect(x, y, TILE, TILE);   // sin separación: los bloques de metal forman una sola pieza
           } else {
             // Sin separación entre bloques: la celda se rellena entera y los colores se funden con los vecinos
             ctx.fillRect(x, y, TILE, TILE);
@@ -4410,7 +4416,7 @@
       if (fogAmt > 0.01) {
         // En píxeles: casi un bloque entero de franjas con borde tramado; después se oscurece poco a poco hasta negro
         const P = Math.max(4, Math.round(TILE / 8));
-        const fogTop = TILE + P * 3;               // empieza debajo del césped
+        const fogTop = TILE + P * 5;               // empieza debajo del césped
         const STEPS = 7;
         const A0 = 0.85;                           // opacidad al terminar la transición
         const aOf = function(k) { return A0 * fogAmt * Math.min(1, Math.max(0, k / STEPS)); };
