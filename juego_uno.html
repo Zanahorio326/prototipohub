@@ -292,26 +292,53 @@
         .bet-btn.sel { background: #6366f1; border-color: #c7d2fe; color: #fff; box-shadow: 0 3px 0 #312e81; }
         .bet-row, .saldo-row b { color: #fbbf24; }
         canvas { image-rendering: pixelated; }
+        .howto { margin-bottom: 12px; }
+        .ht { margin: 6px 0; font-size: clamp(0.8rem, 2.6vw, 0.95rem); line-height: 1.35; text-shadow: 2px 2px 0 #000; }
+        .ht::before { content: '■ '; }
+        .ht1 { color: #ff8a3d; }
+        .ht2 { color: #ffbe44; }
+        .ht3 { color: #fffbe6; }
+        .ht-mult { margin: 10px 0 4px; font-size: 0.82rem; line-height: 1.35; color: #cbd5e1; }
+        .ht-table { margin: 0 0 8px; font-size: 0.74rem; color: #94a3b8; }
+
+        /* Barra de progreso pixel art y vidas abajo a la izquierda */
+        .hud-top { align-items: flex-start; }
+        .pbar-plate { flex: 1; padding: 8px 12px 20px; }
+        .pbar { position: relative; width: 100%; height: 18px; background: #0a0c10; border: 3px solid #0a0c10; outline: 2px solid #475569; }
+        .pbar-fill { height: 100%; width: 0; background: #8a92a0; transition: width 0.25s steps(8), background-color 0.2s; }
+        .pbar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(0,0,0,0.38) 6px 8px); pointer-events: none; }
+        .pbar-tick { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #f8fafc; z-index: 2; }
+        .pbar-lbl { position: absolute; top: 20px; transform: translateX(-50%); font-size: 0.7rem; color: #cbd5e1; text-shadow: 1px 1px 0 #000; }
+        .pbar-lbl:last-child { transform: translateX(-100%); }
+        .lives-hud { position: absolute; left: 14px; bottom: 14px; z-index: 10; padding: 6px 10px; pointer-events: none; }
     </style>
 </head>
 <body>
     <div id="game-wrapper">
         <!-- Barra Superior de Progreso Lineal y 3 Gemas Rubí -->
         <header class="hud-top">
-            <div class="forged-plate">
-                <span id="progress-display" class="progress-text">PROGRESO: 0 / 5000</span>
-            </div>
-
-            <div class="forged-plate" aria-label="Vidas de la fragua">
-                <div class="gems-container">
-                    <span id="life-0" class="ruby-gem"></span>
-                    <span id="life-1" class="ruby-gem"></span>
-                    <span id="life-2" class="ruby-gem"></span>
+            <div class="forged-plate pbar-plate" aria-label="Progreso">
+                <div class="pbar" id="pbar">
+                    <div class="pbar-fill" id="pbar-fill"></div>
+                    <span class="pbar-tick" style="left:20%"></span>
+                    <span class="pbar-tick" style="left:50%"></span>
+                    <span class="pbar-lbl" style="left:20%">×1</span>
+                    <span class="pbar-lbl" style="left:50%">×2</span>
+                    <span class="pbar-lbl" style="left:100%">×3</span>
                 </div>
             </div>
 
             <button id="btn-sound" class="btn-sound" type="button">SONIDO: ON</button>
         </header>
+
+        <!-- Vidas: abajo a la izquierda -->
+        <div class="forged-plate lives-hud" aria-label="Vidas de la fragua">
+            <div class="gems-container">
+                <span id="life-0" class="ruby-gem"></span>
+                <span id="life-1" class="ruby-gem"></span>
+                <span id="life-2" class="ruby-gem"></span>
+            </div>
+        </div>
 
         <!-- Lienzo Principal del Juego -->
         <canvas id="gameCanvas"></canvas>
@@ -321,12 +348,14 @@
             <div class="modal-card">
                 <div class="rune-divider">⚒ ◆ ⚒</div>
                 <h1 class="modal-title">FORJA DE ESCUDO</h1>
-                <p class="modal-subtitle">
-                    Forja tu escudo: golpea con el mazo cuando la mira cruce el arco incandescente.<br>
-                    <strong>Arco exterior / medio:</strong> +100 &nbsp;|&nbsp; <strong>Núcleo blanco:</strong> +250
-                </p>
+                <div class="howto">
+                    <p class="ht ht1">Golpea cuando el mazo esté apuntando a metal caliente</p>
+                    <p class="ht ht2">Golpe caliente &gt; 100pts</p>
+                    <p class="ht ht3">Golpe perfecto &gt; 250pts</p>
+                </div>
                 <div class="embed-only">
-                    <p class="modal-subtitle">Escudo final: <strong>×0</strong> pierdes la apuesta · <strong>×1</strong> la recuperas · <strong>×2</strong> el doble · <strong>×3</strong> el triple</p>
+                    <p class="ht-mult">Mientras más puntos tengas más crecerá el multiplicador de las monedas apostadas</p>
+                    <p class="ht-table">×0 pierdes · ×1 recuperas · ×2 el doble · ×3 el triple</p>
                     <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
                     <div class="saldo-row">Tus monedas: <b class="saldo">…</b></div>
                     <div class="bet-msg"></div>
@@ -928,7 +957,7 @@
                 this.btnRestart = document.getElementById("btn-restart");
                 this.btnSound = document.getElementById("btn-sound");
 
-                this.progressDisplay = document.getElementById("progress-display");
+                this.pbarFill = document.getElementById("pbar-fill");
                 this.finalProgress = document.getElementById("final-progress");
                 this.finalSeal = document.getElementById("final-seal");
                 this.lifeGems = [
@@ -1158,7 +1187,9 @@
             }
 
             updateHUD() {
-                this.progressDisplay.textContent = `PROGRESO: ${this.progress} / 5000`;
+                const tier = this.getSealState().tier;
+                this.pbarFill.style.width = Math.max(0, Math.min(100, this.progress / 50)) + "%";
+                this.pbarFill.style.backgroundColor = SHIELD_PAL[tier].trim;
                 for (let i = 0; i < 3; i++) {
                     if (i < this.lives) {
                         this.lifeGems[i].classList.remove("lost");
@@ -1496,14 +1527,13 @@
                 ctx.restore();
 
                 // joroba central con el multiplicador en letras de pixeles
-                const bR = F * 0.34;
+                const bR = F * 0.4;
                 ctx.fillStyle = "#0a0c10";
                 ctx.beginPath(); ctx.arc(0, 0, bR + 4, 0, TAU); ctx.fill();
                 ctx.fillStyle = pal.boss;
                 ctx.beginPath(); ctx.arc(0, 0, bR, 0, TAU); ctx.fill();
                 ctx.fillStyle = pal.light;
                 ctx.fillRect(-bR * 0.7, -bR * 0.5, 8, 4); ctx.fillRect(-bR * 0.7, -bR * 0.5 + 4, 4, 8);
-                this.drawPixelLabel(ctx, seal.label, pal.label);
 
                 // remaches del borde
                 ctx.fillStyle = "#0a0c10";
@@ -1512,22 +1542,26 @@
                     ctx.fillRect(Math.round(Math.cos(a) * this.trackR / 4) * 4 - 2, Math.round(Math.sin(a) * this.trackR / 4) * 4 - 2, 4, 4);
                 }
                 ctx.restore();
+                this.drawPixelLabel(ctx, seal.label, pal.label, pal.boss);
             }
 
-            drawPixelLabel(ctx, label, color) {
-                const cell = 8;
-                const chars = Array.from(label);
-                const glyphs = chars.map((c) => PIX_GLYPHS[c] || PIX_GLYPHS["0"]);
+            // Multiplicador: letras de pixeles de 8x8, siempre alineadas a la cuadrícula (nítidas) y con borde claro
+            drawPixelLabel(ctx, label, color, bossColor) {
+                const cell = 8, Q = 4;
+                const glyphs = Array.from(label).map((c) => PIX_GLYPHS[c] || PIX_GLYPHS["0"]);
                 const total = glyphs.length * 3 + (glyphs.length - 1);
-                const x0 = -total * cell / 2, y0 = -2.5 * cell;
-                [[0, 0, color]].forEach((pass) => {
-                    ctx.fillStyle = pass[2];
-                    glyphs.forEach((g, gi) => {
-                        for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
-                            if (g[r][c] === "#") ctx.fillRect(Math.round((x0 + (gi * 4 + c) * cell + pass[0]) / 4) * 4, Math.round((y0 + r * cell + pass[1]) / 4) * 4, cell, cell);
-                        }
-                    });
+                const x0 = Math.round((this.cx - total * cell / 2) / Q) * Q;
+                const y0 = Math.round((this.cy - 2.5 * cell) / Q) * Q;
+                const cells = [];
+                glyphs.forEach((g, gi) => {
+                    for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
+                        if (g[r][c] === "#") cells.push([x0 + (gi * 4 + c) * cell, y0 + r * cell]);
+                    }
                 });
+                ctx.fillStyle = bossColor;                       // borde del color del metal: separa la letra sin ensuciarla
+                cells.forEach((q) => ctx.fillRect(q[0] - Q, q[1] - Q, cell + Q * 2, cell + Q * 2));
+                ctx.fillStyle = color;
+                cells.forEach((q) => ctx.fillRect(q[0], q[1], cell, cell));
             }
 
             // La zona candente del borde: naranja (+100), dorado (+100) y blanco (+250, el punto más caliente)
