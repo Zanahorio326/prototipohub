@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>FORJA RÚNICA - Minijuego Arcade Medieval</title>
+    <title>FORJA DE ESCUDO - Minijuego Arcade Medieval</title>
     <style>
         /* ==========================================================================
            ESTILOS GENERALES Y ESTÉTICA MEDIEVAL DE FRAGUA (100% AUTOCONTENIDO)
@@ -295,14 +295,14 @@
         <!-- Pantalla Inicial -->
         <section id="menu-overlay" class="overlay">
             <div class="modal-card">
-                <div class="rune-divider">ᛟ ᛫ ᚹ ᛫ ᚱ ᛫ ᛟ</div>
-                <h1 class="modal-title">FORJA RÚNICA</h1>
+                <div class="rune-divider">⚒ ◆ ⚒</div>
+                <h1 class="modal-title">FORJA DE ESCUDO</h1>
                 <p class="modal-subtitle">
-                    Golpea con tu mazo cuando la mira cruce el arco incandescente.<br>
+                    Forja tu escudo: golpea con el mazo cuando la mira cruce el arco incandescente.<br>
                     <strong>Arco exterior / medio:</strong> +100 &nbsp;|&nbsp; <strong>Núcleo blanco:</strong> +250
                 </p>
                 <div class="embed-only">
-                    <p class="modal-subtitle">Sello final: <strong>×0</strong> pierdes la apuesta · <strong>×1</strong> la recuperas · <strong>×2</strong> el doble · <strong>×3</strong> el triple</p>
+                    <p class="modal-subtitle">Escudo final: <strong>×0</strong> pierdes la apuesta · <strong>×1</strong> la recuperas · <strong>×2</strong> el doble · <strong>×3</strong> el triple</p>
                     <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
                     <div class="saldo-row">Tus monedas: <b class="saldo">…</b></div>
                     <div class="bet-msg"></div>
@@ -314,11 +314,11 @@
         <!-- Pantalla de Fin de Partida (Reinicio exclusivo mediante el botón REINICIAR) -->
         <section id="gameover-overlay" class="overlay hidden">
             <div class="modal-card">
-                <div class="rune-divider">ᛉ ᛫ ᚦ ᛫ ᛉ</div>
+                <div class="rune-divider">◆ ◆ ◆</div>
                 <h2 class="modal-title">FRAGUA EXTINTA</h2>
                 <div class="final-stats">
                     <div id="final-progress" class="final-progress-value">PROGRESO: 0 / 5000</div>
-                    <div id="final-seal" class="final-seal-value">SELLO ALCANZADO: ×0</div>
+                    <div id="final-seal" class="final-seal-value">ESCUDO ALCANZADO: ×0</div>
                 </div>
                 <div class="embed-only">
                     <div id="final-pay" class="final-pay">Calculando premio…</div>
@@ -337,7 +337,6 @@
         "use strict";
 
         const TAU = Math.PI * 2;
-        const RUNES = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᛁ", "ᛃ", "ᛇ", "ᛈ", "ᛉ", "ᛊ", "ᛏ"];
 
         // Normaliza un ángulo al rango [-PI, PI]
         function normalizeAngle(angle) {
@@ -932,6 +931,7 @@
                 };
 
                 this.embers = [];
+                this.dents = [];
                 this.sparks = [];
                 this.heatWaves = [];
                 this.floatingTexts = [];
@@ -985,8 +985,8 @@
                     const el = document.getElementById("final-pay");
                     if (!el) return;
                     el.textContent = d.sello === 0
-                        ? `Apostaste ${d.apuesta} 🪙 · Sello ×0 → pierdes la apuesta`
-                        : `Apostaste ${d.apuesta} 🪙 · Sello ×${d.sello} → recibes ${d.ganado} 🪙`;
+                        ? `Apostaste ${d.apuesta} 🪙 · Escudo ×0 → pierdes la apuesta`
+                        : `Apostaste ${d.apuesta} 🪙 · Escudo ×${d.sello} → recibes ${d.ganado} 🪙`;
                 }
             }
 
@@ -1103,6 +1103,7 @@
                 this.bonusSpeed = 0;
 
                 this.sparks = [];
+                this.dents = [];
                 this.heatWaves = [];
                 this.floatingTexts = [];
                 this.hammer.reset();
@@ -1127,7 +1128,7 @@
                     this.post({ t: "fin", sello: seal.tier });
                 }
                 this.finalProgress.textContent = `PROGRESO: ${this.progress} / 5000`;
-                this.finalSeal.textContent = `SELLO ALCANZADO: ${seal.label}`;
+                this.finalSeal.textContent = `ESCUDO ALCANZADO: ${seal.label}`;
                 this.finalSeal.style.color = seal.textColor;
                 this.gameoverOverlay.classList.remove("hidden");
             }
@@ -1160,6 +1161,7 @@
                     this.bonusSpeed += isCritical ? 0.30 : 0.20;
                     this.progress += pointsAdded;
                     this.hitCount += 1;
+                    this.dents.push({ a: Math.random() * TAU, r: 0.35 + Math.random() * 0.6, s: isCritical ? 7 : 4.5 });
 
                     const newSeal = this.getSealState();
 
@@ -1199,7 +1201,7 @@
                         this.audio.playSealUpgrade();
                         this.heatWaves.push(new HeatWave(this.cx, this.cy, this.orbitRadius * 0.42, newSeal.ringColor));
                         this.floatingTexts.push(
-                            new FloatingText(this.cx, this.cy - 66, `SELLO ${newSeal.label}`, newSeal.textColor)
+                            new FloatingText(this.cx, this.cy - 66, `ESCUDO ${newSeal.label}`, newSeal.textColor)
                         );
                     } else {
                         this.audio.playHit(isCritical, this.hitCount);
@@ -1364,28 +1366,16 @@
                 ctx.lineWidth = 1.5;
                 ctx.stroke();
 
-                const count = 16;
-                ctx.font = "700 10px Georgia, serif";
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
+                // Remaches de hierro alrededor del aro
+                const count = 24;
                 for (let i = 0; i < count; i++) {
                     const a = (i / count) * TAU;
                     const rx = this.cx + Math.cos(a) * this.orbitRadius;
                     const ry = this.cy + Math.sin(a) * this.orbitRadius;
-
-                    if (i % 2 === 0) {
-                        ctx.fillStyle = "rgba(212, 162, 76, 0.6)";
-                        ctx.beginPath();
-                        ctx.arc(rx, ry, 2.2, 0, TAU);
-                        ctx.fill();
-                    } else {
-                        ctx.save();
-                        ctx.translate(rx, ry);
-                        ctx.rotate(a + Math.PI / 2);
-                        ctx.fillStyle = "rgba(212, 162, 76, 0.28)";
-                        ctx.fillText(RUNES[i % RUNES.length], 0, 0);
-                        ctx.restore();
-                    }
+                    ctx.fillStyle = i % 2 === 0 ? "rgba(212, 162, 76, 0.6)" : "rgba(212, 162, 76, 0.28)";
+                    ctx.beginPath();
+                    ctx.arc(rx, ry, i % 2 === 0 ? 2.2 : 1.4, 0, TAU);
+                    ctx.fill();
                 }
 
                 ctx.beginPath();
@@ -1439,6 +1429,7 @@
             drawRunicShield(ctx, coreRadius) {
                 const seal = this.getSealState();
                 const scale = 1 + this.corePulse * 0.07;
+                const R = coreRadius;
 
                 ctx.save();
                 ctx.translate(this.cx, this.cy);
@@ -1446,8 +1437,8 @@
 
                 // Aura radiante dorada al alcanzar 5000 en ×3
                 if (seal.reached5000) {
-                    const auraR = coreRadius * 1.44 + Math.sin(this.elapsedTime * 8) * 3;
-                    const grad = ctx.createRadialGradient(0, 0, coreRadius * 0.55, 0, 0, auraR);
+                    const auraR = R * 1.44 + Math.sin(this.elapsedTime * 8) * 3;
+                    const grad = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, auraR);
                     grad.addColorStop(0, "rgba(255, 226, 102, 0.68)");
                     grad.addColorStop(1, "rgba(255, 140, 0, 0)");
                     ctx.fillStyle = grad;
@@ -1456,37 +1447,106 @@
                     ctx.fill();
                 }
 
-                // Escudo metálico central
-                const shieldGrad = ctx.createRadialGradient(-coreRadius * 0.25, -coreRadius * 0.25, 4, 0, 0, coreRadius);
+                // Cuerpo del escudo (disco de metal que se va forjando)
+                const shieldGrad = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 4, 0, 0, R);
                 shieldGrad.addColorStop(0, seal.outerMetal);
-                shieldGrad.addColorStop(0.75, seal.innerMetal);
+                shieldGrad.addColorStop(0.8, seal.innerMetal);
                 shieldGrad.addColorStop(1, "#0d0907");
-
                 ctx.beginPath();
-                ctx.arc(0, 0, coreRadius, 0, TAU);
+                ctx.arc(0, 0, R, 0, TAU);
                 ctx.fillStyle = shieldGrad;
                 ctx.fill();
 
+                // Tiras de hierro en cruz (de la joroba al borde)
+                ctx.save();
                 ctx.beginPath();
-                ctx.arc(0, 0, coreRadius, 0, TAU);
-                ctx.strokeStyle = "#4d3e32";
-                ctx.lineWidth = 7;
+                ctx.arc(0, 0, R - 3, 0, TAU);
+                ctx.clip();
+                ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+                const bw = R * 0.17;
+                ctx.fillRect(-bw / 2, -R, bw, R * 2);
+                ctx.fillRect(-R, -bw / 2, R * 2, bw);
+                ctx.fillStyle = seal.ringColor;
+                ctx.globalAlpha = 0.22;
+                ctx.fillRect(-bw / 2, -R, bw * 0.35, R * 2);
+                ctx.fillRect(-R, -bw / 2, R * 2, bw * 0.35);
+                ctx.globalAlpha = 1;
+
+                // Abolladuras: una marca por cada golpe acertado
+                for (let i = 0; i < this.dents.length; i++) {
+                    const d = this.dents[i];
+                    const dx = Math.cos(d.a) * d.r * R, dy = Math.sin(d.a) * d.r * R;
+                    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+                    ctx.beginPath();
+                    ctx.ellipse(dx, dy, d.s, d.s * 0.7, d.a, 0, TAU);
+                    ctx.fill();
+                    ctx.fillStyle = "rgba(255, 240, 200, 0.22)";
+                    ctx.beginPath();
+                    ctx.ellipse(dx - 1, dy - 1, d.s * 0.55, d.s * 0.35, d.a, 0, TAU);
+                    ctx.fill();
+                }
+
+                // Resplandor de metal candente tras cada golpe
+                if (this.corePulse > 0) {
+                    ctx.fillStyle = "rgba(255, 140, 40, " + Math.min(0.5, this.corePulse * 0.4) + ")";
+                    ctx.fillRect(-R, -R, R * 2, R * 2);
+                }
+                ctx.restore();
+
+                // Borde (aro) del escudo con remaches
+                ctx.beginPath();
+                ctx.arc(0, 0, R - 3, 0, TAU);
+                ctx.strokeStyle = seal.ringColor;
+                ctx.globalAlpha = 0.55;
+                ctx.lineWidth = 6;
                 ctx.stroke();
+                ctx.globalAlpha = 1;
+                ctx.beginPath();
+                ctx.arc(0, 0, R, 0, TAU);
+                ctx.strokeStyle = "#4d3e32";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+                for (let i = 0; i < 12; i++) {
+                    const a = (i / 12) * TAU;
+                    ctx.fillStyle = "#1a120d";
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a) * (R - 3) + 0.8, Math.sin(a) * (R - 3) + 0.8, 2.3, 0, TAU);
+                    ctx.fill();
+                    ctx.fillStyle = seal.textColor;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a) * (R - 3), Math.sin(a) * (R - 3), 1.9, 0, TAU);
+                    ctx.fill();
+                }
 
                 // Barra circular de progreso hacia el siguiente umbral
                 if (seal.ratio > 0) {
                     ctx.beginPath();
-                    ctx.arc(0, 0, coreRadius, -Math.PI / 2, -Math.PI / 2 + TAU * seal.ratio);
+                    ctx.arc(0, 0, R + 4, -Math.PI / 2, -Math.PI / 2 + TAU * seal.ratio);
                     ctx.strokeStyle = seal.ringColor;
-                    ctx.lineWidth = 7;
+                    ctx.lineWidth = 5;
                     ctx.lineCap = "round";
                     ctx.stroke();
                 }
 
-                // Texto exacto del sello: ×0, ×1, ×2 o ×3
-                ctx.font = `900 ${Math.round(coreRadius * 0.66)}px 'Cinzel', Georgia, serif`;
+                // Joroba central (domo de metal) con el multiplicador
+                const boss = R * 0.5;
+                const bossGrad = ctx.createRadialGradient(-boss * 0.35, -boss * 0.35, 2, 0, 0, boss);
+                bossGrad.addColorStop(0, seal.ringColor);
+                bossGrad.addColorStop(0.55, seal.outerMetal);
+                bossGrad.addColorStop(1, "#0d0907");
+                ctx.beginPath();
+                ctx.arc(0, 0, boss, 0, TAU);
+                ctx.fillStyle = bossGrad;
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = "#1a120d";
+                ctx.stroke();
+
+                ctx.font = `900 ${Math.round(R * 0.5)}px 'Cinzel', Georgia, serif`;
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
+                ctx.fillStyle = "#120c08";
+                ctx.fillText(seal.label, 1.5, 3.5);
                 ctx.fillStyle = seal.textColor;
                 ctx.fillText(seal.label, 0, 2);
 
@@ -1574,7 +1634,7 @@
                     ctx.translate(dx, dy);
                 }
 
-                const coreRadius = this.orbitRadius * 0.37;
+                const coreRadius = this.orbitRadius * 0.58;
 
                 this.drawAnvilRing(ctx, coreRadius);
                 this.drawThreeLevelTargetArc(ctx);
