@@ -946,15 +946,14 @@
       uno: { nombre: 'Mapa uno', mundo: 'uno20', cols: 20, npc: 'comerciante', npcCol: 2, inicio: Math.floor(VIEW_COLS / 2),
              npcs: [{ tipo: 'comerciante', col: 2 }, { tipo: 'herrero', col: 14 }],
              salidas: [{ lado: 'derecha', a: 'mapa_dos.html', llegaPor: 'izquierda', nombre: 'Mapa dos' }] },
-      dos: { nombre: 'Mapa dos', mundo: 'tres', npc: 'sastre', npcCol: 5, inicio: 0,
+      // Dos = el antiguo dos (sastre) + tres (curandero) unidos: 20 columnas, sastre a la izquierda y curandero a la derecha
+      dos: { nombre: 'Mapa dos', mundo: 'dos20', cols: 20, npc: 'sastre', npcCol: 5, inicio: 0,
+             npcs: [{ tipo: 'sastre', col: 5 }, { tipo: 'curandero', col: 14 }],
              salidas: [{ lado: 'izquierda', a: 'mapa_uno.html', llegaPor: 'derecha', nombre: 'Mapa uno' },
                        { lado: 'derecha', a: 'mapa_tres.html', llegaPor: 'izquierda', nombre: 'Mapa tres' }] },
-      tres: { nombre: 'Mapa tres', mundo: 'cuatro', npc: 'curandero', npcCol: 4, inicio: 0,
-              salidas: [{ lado: 'izquierda', a: 'mapa_dos.html', llegaPor: 'derecha', nombre: 'Mapa dos' },
-                        { lado: 'derecha', a: 'mapa_cuatro.html', llegaPor: 'izquierda', nombre: 'Mapa cuatro' }] },
       // Mapa plano (parque de atracciones a futuro): 50 columnas, sin excavar, con mucho cielo y 3 bloques de césped transitable
-      cuatro: { nombre: 'Mapa cuatro', mundo: 'cinco', npc: null, plano: true, cols: 50, cielo: 6, inicio: 0,
-                salidas: [{ lado: 'izquierda', a: 'mapa_tres.html', llegaPor: 'derecha', nombre: 'Mapa tres' }] }
+      tres: { nombre: 'Mapa tres', mundo: 'cinco', npc: null, plano: true, cols: 50, cielo: 6, inicio: 0,
+              salidas: [{ lado: 'izquierda', a: 'mapa_dos.html', llegaPor: 'derecha', nombre: 'Mapa dos' }] }
     };
     const MAP = MAPS[MAP_ID];
     const COLS = MAP.cols || VIEW_COLS;    // ancho del mapa en columnas
