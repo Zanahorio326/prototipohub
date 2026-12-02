@@ -243,8 +243,10 @@
         .embed-only { display: none; }
         body.emb .embed-only { display: block; }
         body.emb #btn-start, body.emb #btn-restart { display: none; }
-        body.emb .overlay { overflow: auto; padding: 56px 12px 12px; align-items: flex-start; }
-        body.emb .modal-card { padding: 16px 14px; margin: auto 0; }
+        body.emb .overlay { overflow: auto; padding: 12px; align-items: flex-start; justify-content: center; }
+        body.emb .modal-card { padding: 14px 14px; margin: auto 0; }
+        body.emb .final-stats { display: none; }
+        body.emb .modal-title { margin-bottom: 8px; }
         body.emb .modal-subtitle { margin-bottom: 12px; font-size: 0.82rem; }
         body.emb .final-stats { margin-bottom: 12px; }
         .bet-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; font-weight: 800; letter-spacing: 0.06em; color: #ffdf91; }
@@ -253,7 +255,12 @@
         .saldo-row { display: inline-block; font-size: 0.9rem; color: #e2e8f0; margin-top: 8px; padding: 6px 14px; background: #0f172a; border: 3px solid #475569; box-shadow: 0 3px 0 #0b1220; }
         .saldo-row b { color: #fbbf24; }
         .bet-msg { min-height: 1.2em; margin-top: 6px; font-size: 0.82rem; color: #e0533c; }
-        .final-pay { font-size: clamp(0.9rem, 2.6vw, 1.05rem); font-weight: 800; color: #ffe299; margin-top: 8px; }
+        .result-table { margin: 4px auto 12px; max-width: 300px; background: #0f172a; border: 3px solid #475569; box-shadow: 0 4px 0 #0b1220; }
+        .rt-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; font-size: 0.95rem; color: #cbd5e1; text-align: left; }
+        .rt-row + .rt-row { border-top: 3px solid #1e293b; }
+        .rt-row b { color: #fbbf24; font-size: 1.05rem; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+        .rt-win { background: #1e293b; }
+        .rt-win b { color: #fffbe6; }
 
         @media (max-width: 480px) {
             .hud-top {
@@ -285,13 +292,28 @@
         .modal-title { color: #fbbf24; text-shadow: 3px 3px 0 #000; letter-spacing: 0.04em; font-family: inherit; font-weight: 900; }
         .modal-subtitle { color: #cbd5e1; }
         .final-stats { background: #0f172a; border: 3px solid #475569; }
-        .final-progress-value, .final-pay { color: #fbbf24; }
+        .final-progress-value { color: #fbbf24; }
         .btn-forge { background: #ef4444; border: 3px solid #fecaca; box-shadow: 0 5px 0 #7f1d1d; color: #fff; font-family: inherit; }
         .btn-forge:active { transform: translateY(3px); box-shadow: 0 2px 0 #7f1d1d; }
         .bet-btn { background: #0f172a; border: 3px solid #475569; color: #cbd5e1; font-family: inherit; box-shadow: 0 3px 0 #0b1220; }
         .bet-btn.sel { background: #6366f1; border-color: #c7d2fe; color: #fff; box-shadow: 0 3px 0 #312e81; }
         .bet-row, .saldo-row b { color: #fbbf24; }
         canvas { image-rendering: pixelated; }
+        /* Pantallas de poca altura: todo se compacta para que el recuadro quepa sin scroll */
+        @media (max-height: 460px) {
+            body.emb .overlay { padding: 8px; }
+            body.emb .modal-card { padding: 8px 12px; }
+            body.emb .rune-divider { display: none; }
+            body.emb .modal-title { font-size: 1.35rem; margin-bottom: 4px; }
+            body.emb .ht { font-size: 0.72rem; margin: 3px 0; line-height: 1.25; }
+            body.emb .howto { margin-bottom: 6px; }
+            body.emb .bet-btn { padding: 5px 10px; font-size: 0.9rem; }
+            body.emb .bet-row { margin: 2px 0; }
+            body.emb .saldo-row { margin-top: 5px; padding: 3px 12px; font-size: 0.82rem; }
+            body.emb .result-table { margin: 2px auto 8px; }
+            body.emb .rt-row { padding: 5px 10px; font-size: 0.85rem; }
+            body.emb .modal-subtitle { margin-bottom: 4px; font-size: 0.72rem; }
+        }
         .howto { margin-bottom: 12px; }
         .ht { margin: 6px 0; font-size: clamp(0.8rem, 2.6vw, 0.95rem); line-height: 1.35; text-shadow: 2px 2px 0 #000; }
         .ht::before { content: '■ '; }
@@ -373,7 +395,11 @@
                     <div id="final-seal" class="final-seal-value">ESCUDO ALCANZADO: ×0</div>
                 </div>
                 <div class="embed-only">
-                    <div id="final-pay" class="final-pay">Calculando premio…</div>
+                    <div class="result-table" id="result-table">
+                        <div class="rt-row"><span>Apostaste</span><b id="rt-bet">…</b></div>
+                        <div class="rt-row"><span>Multiplicaste</span><b id="rt-mult">…</b></div>
+                        <div class="rt-row rt-win"><span>Ganaste</span><b id="rt-win">…</b></div>
+                    </div>
                     <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
                     <div class="saldo-row">Tienes <b class="saldo">…</b> 🪙</div>
                     <div class="bet-msg"></div>
@@ -1057,6 +1083,13 @@
                 document.querySelectorAll(".saldo").forEach((el) => { el.textContent = String(n); });
             }
 
+            setResult(apuesta, sello, ganado) {
+                const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+                set("rt-bet", apuesta === null ? "…" : `${apuesta} 🪙`);
+                set("rt-mult", sello === null ? "…" : `×${sello}`);
+                set("rt-win", ganado === null ? "…" : `${ganado} 🪙`);
+            }
+
             onParentMessage(d) {
                 if (d.t === "saldo") {
                     this.setSaldo(d.n);
@@ -1073,11 +1106,7 @@
                     this.setMsg("No te alcanzan las monedas para esa apuesta");
                 } else if (d.t === "pago") {
                     this.setSaldo(d.saldo);
-                    const el = document.getElementById("final-pay");
-                    if (!el) return;
-                    el.textContent = d.sello === 0
-                        ? `Apostaste ${d.apuesta} 🪙 · Escudo ×0 → pierdes la apuesta`
-                        : `Apostaste ${d.apuesta} 🪙 · Escudo ×${d.sello} → recibes ${d.ganado} 🪙`;
+                    this.setResult(d.apuesta, d.sello, d.ganado);
                 }
             }
 
@@ -1251,8 +1280,7 @@
                 this.state = "GAMEOVER";
                 const seal = this.getSealState();
                 if (this.emb) {
-                    const pay = document.getElementById("final-pay");
-                    if (pay) pay.textContent = "Calculando premio…";
+                    this.setResult(this.bet, seal.tier, this.bet * seal.tier);   // se confirma con la respuesta del mapa
                     this.post({ t: "estado", jugando: false });
                     this.post({ t: "fin", sello: seal.tier });
                 }
