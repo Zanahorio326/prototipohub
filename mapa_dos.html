@@ -1088,10 +1088,23 @@
     const BAG_EXTRA = 4;   // ranuras extra (de herramientas y de minerales) que da la mochila
     function hasBag() { return tools.some(function(t) { return t.type === 'bag'; }); }
     function toolCap() { return TOOL_SLOTS + (hasBag() ? BAG_EXTRA : 0); }
-    // Solo las ranuras del inventario (las 4 primeras) se pueden sostener; la mochila y su contenido no
+    // La mochila siempre ocupa la 4.ª ranura de herramientas (y va al final de la lista): las demás herramientas se
+    // ordenan antes. Con mochila hay 3 ranuras para sostener; sin ella, 4. Lo que pasa de ahí vive dentro de la mochila.
+    function mainN() { return hasBag() ? TOOL_SLOTS - 1 : TOOL_SLOTS; }
+    function addTool(obj) {   // agrega una herramienta antes de la mochila; devuelve su posición
+      const bi = tools.findIndex(function(t) { return t.type === 'bag'; });
+      if (bi < 0) { tools.push(obj); return tools.length - 1; }
+      tools.splice(bi, 0, obj);
+      return bi;
+    }
+    function extraIdx(j) {    // posición en tools de la herramienta j (0..3) guardada dentro de la mochila, o -1
+      const i = TOOL_SLOTS - 1 + j;
+      return (i < tools.length && tools[i].type !== 'bag') ? i : -1;
+    }
+    // Solo las ranuras del inventario se pueden sostener; la mochila y su contenido no
     function heldTool() {
       const t = tools[heldIdx];
-      return t && heldIdx < TOOL_SLOTS && t.type !== 'bag' ? t : null;
+      return t && heldIdx < mainN() && t.type !== 'bag' ? t : null;
     }
     function handEmpty() { return !heldTool(); }
     function heldType() { const t = heldTool(); return t ? t.type : null; }
@@ -1137,11 +1150,11 @@
       const idx = heldIdx;
       tools.splice(idx, 1);   // lo que había en la mochila sube solo a la ranura que se liberó
       heldIdx = -1;
-      for (let i = Math.min(idx, tools.length - 1); i >= 0 && i < Math.min(TOOL_SLOTS, tools.length); i++) {
+      for (let i = Math.min(idx, tools.length - 1); i >= 0 && i < Math.min(mainN(), tools.length); i++) {
         if (tools[i].type !== 'bag') { heldIdx = i; break; }
       }
       if (heldIdx < 0) {
-        for (let i = 0; i < Math.min(TOOL_SLOTS, tools.length); i++) if (tools[i].type !== 'bag') { heldIdx = i; break; }
+        for (let i = 0; i < Math.min(mainN(), tools.length); i++) if (tools[i].type !== 'bag') { heldIdx = i; break; }
       }
       return heldTool();
     }
@@ -2014,11 +2027,11 @@
         // Se suma a una pila con espacio (máx. 5 por ranura); si todas están llenas, abre otra ranura
         const stack = dynamiteStackWithRoom();
         if (stack) stack.uses += 1;
-        else tools.push({ type: 'dynamite', uses: 1 });
+        else addTool({ type: 'dynamite', uses: 1 });
       } else {
-        tools.push({ type: type, uses: def.max });
+        const ni = addTool({ type: type, uses: def.max });
         // Si tenías las manos vacías, un pico nuevo pasa a la mano (la espada no: no sirve para picar)
-        if (handEmpty() && type === 'pick' && tools.length - 1 < TOOL_SLOTS) heldIdx = tools.length - 1;
+        if (handEmpty() && type === 'pick' && ni < mainN()) heldIdx = ni;
       }
       playGold();
       updateUI();
@@ -2041,7 +2054,7 @@
     let organizing = false; // mostrando el inventario para elegir con qué cambiarlo
     function bagSelValid() {
       if (!bagSel || !hasBag()) return false;
-      return bagSel.k === 'tool' ? !!tools[TOOL_SLOTS + bagSel.j] : !!oreSlots[ORE_SLOTS + bagSel.j];
+      return bagSel.k === 'tool' ? extraIdx(bagSel.j) >= 0 : !!oreSlots[ORE_SLOTS + bagSel.j];
     }
     function bagReset() {
       bagSel = null; organizing = false;
@@ -2057,7 +2070,7 @@
     }
     function pickBagItem(k, j) {
       if (organizing) return;
-      const has = k === 'tool' ? tools[TOOL_SLOTS + j] : oreSlots[ORE_SLOTS + j];
+      const has = k === 'tool' ? tools[extraIdx(j)] : oreSlots[ORE_SLOTS + j];
       if (!has) return;
       bagSel = (bagSel && bagSel.k === k && bagSel.j === j) ? null : { k: k, j: j };
       playHit();
@@ -2069,7 +2082,7 @@
       const panel = document.getElementById('inv-panel');
       panel.classList.remove('bag-mode');
       panel.classList.add('org');
-      const nm = bagSel.k === 'tool' ? (function(t) { return TOOL_DEFS[t.type].icon + ' ' + TOOL_DEFS[t.type].label; })(tools[TOOL_SLOTS + bagSel.j])
+      const nm = bagSel.k === 'tool' ? (function(t) { return TOOL_DEFS[t.type].icon + ' ' + TOOL_DEFS[t.type].label; })(tools[extraIdx(bagSel.j)])
                                       : ORE_TYPES[oreSlots[ORE_SLOTS + bagSel.j].type].label;
       document.getElementById('org-note').textContent = 'Toca el objeto de tu inventario que será reemplazado por ' + nm + '. Ese objeto pasará a la mochila.';
       updateInventory();
@@ -2088,7 +2101,7 @@
         return;
       }
       const arr = k === 'tool' ? tools : oreSlots;
-      const bi = (k === 'tool' ? TOOL_SLOTS : ORE_SLOTS) + bagSel.j;
+      const bi = k === 'tool' ? extraIdx(bagSel.j) : ORE_SLOTS + bagSel.j;
       if (!arr[i]) return;
       if (k === 'tool' && arr[i].type === 'bag') { flashHint('La mochila no se cambia'); return; }
       const tmp = arr[i]; arr[i] = arr[bi]; arr[bi] = tmp;
@@ -2116,8 +2129,9 @@
 
     // Tocar una herramienta la pone en la mano; tocar la que ya tienes en la mano la guarda (puños)
     function equipTool(i) {
-      if (gameOver || !tools[i]) return;
-      if (tools[i].type === 'bag') { if (organizing) flashHint('La mochila no se cambia'); else openBagView(); return; }
+      if (gameOver) return;
+      if (hasBag() && i === TOOL_SLOTS - 1) { if (organizing) flashHint('La mochila no se cambia'); else openBagView(); return; }
+      if (!tools[i] || tools[i].type === 'bag') return;
       if (organizing) { organizeWith('tool', i); return; }
       heldIdx = (i === heldIdx) ? -1 : i;
       playHit();
@@ -2170,7 +2184,11 @@
     }
 
     function updateInventory() {
-      for (let i = 0; i < TOOL_SLOTS; i++) paintToolSlot(document.getElementById('inv-slot-' + i), tools[i], i === heldIdx);
+      for (let i = 0; i < TOOL_SLOTS; i++) {
+        const bagSlot = hasBag() && i === TOOL_SLOTS - 1;     // la 4.ª ranura es siempre la de la mochila
+        const t = bagSlot ? tools.find(function(x) { return x.type === 'bag'; }) : (tools[i] && tools[i].type !== 'bag' ? tools[i] : null);
+        paintToolSlot(document.getElementById('inv-slot-' + i), t, !bagSlot && i === heldIdx);
+      }
       for (let i = 0; i < ORE_SLOTS; i++) paintOreSlot(document.getElementById('ore-slot-' + i), oreSlots[i]);
 
       // Mochila: solo se ve el botón si la tienes; sus ranuras son de solo lectura
@@ -2179,7 +2197,7 @@
       if (!hasBag()) { panel.classList.remove('bag-mode'); bagReset(); }
       if (bagSel && !bagSelValid()) { bagSel = null; if (organizing) { organizing = false; panel.classList.remove('org'); panel.classList.add('bag-mode'); } }
       for (let i = 0; i < BAG_EXTRA; i++) {
-        paintToolSlot(document.getElementById('bag-slot-' + i), hasBag() ? tools[TOOL_SLOTS + i] : null, false);
+        paintToolSlot(document.getElementById('bag-slot-' + i), hasBag() ? tools[extraIdx(i)] : null, false);
         paintOreSlot(document.getElementById('bag-ore-' + i), hasBag() ? oreSlots[ORE_SLOTS + i] : null);
         document.getElementById('bag-slot-' + i).classList.toggle('sel', !!bagSel && bagSel.k === 'tool' && bagSel.j === i);
         document.getElementById('bag-ore-' + i).classList.toggle('sel', !!bagSel && bagSel.k === 'ore' && bagSel.j === i);
@@ -2250,7 +2268,7 @@
       else { removeOre('coal', 1); removeOre('gold', 1); }
       removeOre('meat', 1);
       if (stack) stack.uses += 1;
-      else tools.push({ type: 'cooked', uses: 1 });
+      else addTool({ type: 'cooked', uses: 1 });
       playGold();
       updateUI();
       const mx = MERCHANT_COL * TILE + TILE / 2;
@@ -3312,7 +3330,7 @@
           st.uses += put; left -= put;
         } else if (tools.length < toolCap()) {
           const put = Math.min(left, TOOL_DEFS[type].max);
-          tools.push({ type: type, uses: put }); left -= put;
+          addTool({ type: type, uses: put }); left -= put;
         } else break;
       }
       return n - left;
@@ -5370,8 +5388,9 @@
         newTools.push(stars ? { type: t.type, uses: uses, stars: stars } : { type: t.type, uses: uses });
       });
       // La mochila: ocupa una de las 4 ranuras del inventario y habilita 4 + 4 ranuras más; sin ella no hay más de 4
+      // La mochila va siempre al final de la lista (se muestra en la 4.ª ranura)
       const bagAt = newTools.findIndex(function(t) { return t.type === 'bag'; });
-      if (bagAt >= TOOL_SLOTS) newTools.splice(TOOL_SLOTS - 1, 0, newTools.splice(bagAt, 1)[0]);
+      if (bagAt >= 0) newTools.push(newTools.splice(bagAt, 1)[0]);
       if (bagAt < 0) newTools.length = Math.min(newTools.length, TOOL_SLOTS);
       const slotsWanted = ORE_SLOTS + (bagAt >= 0 ? BAG_EXTRA : 0);
       const newOre = new Array(slotsWanted).fill(null);
@@ -5384,10 +5403,11 @@
       tools = newTools;
       oreSlots = newOre;   // primero los minerales: así nada de lo siguiente puede dejarlos sin cargar
       // Mano: la que se guardó (-1 = mano vacía); si no es válida, la primera herramienta que no sea la mochila
-      const hi = d.heldIdx;
-      heldIdx = (Number.isInteger(hi) && (hi === -1 || (hi >= 0 && hi < Math.min(TOOL_SLOTS, tools.length) && tools[hi] && tools[hi].type !== 'bag')))
+      const rawBag = Array.isArray(d.tools) ? d.tools.findIndex(function(t) { return t && t.type === 'bag'; }) : -1;
+      const hi = (Number.isInteger(d.heldIdx) && rawBag >= 0 && rawBag < d.heldIdx) ? d.heldIdx - 1 : d.heldIdx;   // la mochila pasó al final
+      heldIdx = (Number.isInteger(hi) && (hi === -1 || (hi >= 0 && hi < Math.min(mainN(), tools.length) && tools[hi] && tools[hi].type !== 'bag')))
         ? hi
-        : tools.findIndex(function(t, i) { return i < TOOL_SLOTS && t.type !== 'bag'; });
+        : tools.findIndex(function(t, i) { return i < mainN() && t.type !== 'bag'; });
       compactOre();
       life = Math.max(0.5, Math.min(LIFE_MAX, d.life));
       updateUI();
