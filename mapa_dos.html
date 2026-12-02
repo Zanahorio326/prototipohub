@@ -2003,7 +2003,11 @@
       up.classList.toggle('off', gameOver || forgeBlock('upgrade') !== '');
     }
 
+    // Si el panel de una tienda falla por cualquier motivo, nunca debe frenar el resto de la interfaz ni el golpe del pico
     function updateTradePanel() {
+      try { updateTradePanelInner(); } catch (e) { console.warn('Panel de tienda:', e); }
+    }
+    function updateTradePanelInner() {
       if (MAP.npc === 'herrero') { updateForgePanel(); return; }
       if (MAP.npc === 'sastre') { updateTailorPanel(); return; }
       if (MAP.npc === 'curandero') { updateHealerPanel(); return; }
@@ -3193,10 +3197,12 @@
 
     function updateTailorPanel() {
       document.getElementById('tailor-bag').classList.toggle('off', gameOver || hasBag() || oreCount('coin') < BAG_PRICE || tools.length >= TOOL_SLOTS);
-      renderTailor();
+      if (document.getElementById('trade-panel').classList.contains('open')) renderTailor();   // oculto no hace falta redibujarlo
     }
 
     function renderTailor() {
+      // Los colores se cargan del perfil la primera vez (antes solo al abrir la tienda, y esto se llama en cada updateUI)
+      if (PERFIL && !tl.c1) { tl.c1 = PERFIL.color.toLowerCase(); tl.c2 = PERFIL.color2 ? PERFIL.color2.toLowerCase() : null; tl.ncol = PERFIL.ncol === 2 && tl.c2 ? 2 : 1; }
       const box = document.getElementById('tl-colors');
       const msg = document.getElementById('tl-msg');
       if (!tlOnline()) {
@@ -4078,12 +4084,10 @@
         // Cada golpe gasta 1 uso del pico que tienes en la mano (se rompe a 0 y desaparece)
         wearHeldTool();
       }
-      updateUI();
-
-      // Animación de golpe
+      // Animación y daño al bloque primero; la interfaz se actualiza al final y un fallo de ella no puede dejar el golpe a medias
       startSwing();
-
       applyBlockHit(col, row, false);
+      updateUI();
     }
 
     // Da UN golpe a un bloque (del pico, de los puños o de una explosión).
