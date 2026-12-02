@@ -250,8 +250,8 @@
         .bet-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; font-weight: 800; letter-spacing: 0.06em; color: #ffdf91; }
         .bet-btn { cursor: pointer; padding: 8px 14px; border-radius: 10px; border: 2px solid #5c4b3b; background: #1a120d; color: #d6c3a5; font-family: inherit; font-size: 1rem; font-weight: 800; }
         .bet-btn.sel { border-color: #ffd882; background: linear-gradient(180deg, #b85a14 0%, #7a2e08 100%); color: #fff5d6; }
-        .saldo-row { font-size: 0.85rem; color: #d6c3a5; margin-top: 4px; }
-        .saldo-row b { color: #ffe299; }
+        .saldo-row { display: inline-block; font-size: 0.9rem; color: #e2e8f0; margin-top: 8px; padding: 6px 14px; background: #0f172a; border: 3px solid #475569; box-shadow: 0 3px 0 #0b1220; }
+        .saldo-row b { color: #fbbf24; }
         .bet-msg { min-height: 1.2em; margin-top: 6px; font-size: 0.82rem; color: #e0533c; }
         .final-pay { font-size: clamp(0.9rem, 2.6vw, 1.05rem); font-weight: 800; color: #ffe299; margin-top: 8px; }
 
@@ -275,8 +275,8 @@
         .forged-plate, .btn-sound { background: #1e293b; border: 3px solid #475569; box-shadow: 0 4px 0 #0b1220; }
         .progress-text { color: #fbbf24; text-shadow: 2px 2px 0 #000; font-size: clamp(0.78rem, 2.4vw, 1rem); letter-spacing: 0.04em; }
         .ruby-gem { width: auto; height: auto; transform: none !important; border: 0; background: none; box-shadow: none; border-radius: 0; font-size: 20px; line-height: 1; opacity: 1; }
-        .ruby-gem::before { content: '❤️'; }
-        .ruby-gem.lost { filter: grayscale(1); opacity: 0.35; background: none; }
+        .ruby-gem svg { display: block; width: 30px; height: 27px; shape-rendering: crispEdges; }
+        .ruby-gem.lost { opacity: 1; }
         .gems-container { gap: 4px; }
         .btn-sound { color: #e2e8f0; border-color: #475569; font-family: inherit; }
         .overlay { background: rgba(8, 6, 5, 0.82); }
@@ -351,13 +351,12 @@
                 <div class="howto">
                     <p class="ht ht1">Golpea cuando el mazo esté apuntando a metal caliente</p>
                     <p class="ht ht2">Golpe caliente &gt; 100pts</p>
-                    <p class="ht ht3">Golpe perfecto &gt; 250pts</p>
+                    <p class="ht ht2">Golpe perfecto &gt; 250pts</p>
                 </div>
                 <div class="embed-only">
-                    <p class="ht-mult">Mientras más puntos tengas más crecerá el multiplicador de las monedas apostadas</p>
-                    <p class="ht-table">×0 pierdes · ×1 recuperas · ×2 el doble · ×3 el triple</p>
+                    <p class="ht ht3">Mientras más puntos tengas más crecerá el multiplicador de las monedas apostadas</p>
                     <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
-                    <div class="saldo-row">Tus monedas: <b class="saldo">…</b></div>
+                    <div class="saldo-row">Tienes <b class="saldo">…</b> 🪙</div>
                     <div class="bet-msg"></div>
                 </div>
                 <button id="btn-start" class="btn-forge" type="button">JUGAR</button>
@@ -376,7 +375,7 @@
                 <div class="embed-only">
                     <div id="final-pay" class="final-pay">Calculando premio…</div>
                     <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
-                    <div class="saldo-row">Tus monedas: <b class="saldo">…</b></div>
+                    <div class="saldo-row">Tienes <b class="saldo">…</b> 🪙</div>
                     <div class="bet-msg"></div>
                     <p class="modal-subtitle" style="margin-top:10px">Pulsa <strong>Jugar</strong> para otra ronda</p>
                 </div>
@@ -390,6 +389,25 @@
         "use strict";
 
         const TAU = Math.PI * 2;
+
+        // Corazones de pixeles (entero y roto)
+        function heartSVG(broken) {
+            const M = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
+            const crack = broken ? new Set(["3,0", "3,1", "4,2", "3,3", "4,4"]) : new Set();
+            const filled = (x, y) => x >= 0 && y >= 0 && y < M.length && x < M[0].length && M[y][x] === "X" && !crack.has(x + "," + y);
+            const fill = broken ? "#6b7280" : "#ef4444", light = broken ? "#9ca3af" : "#fca5a5", out = broken ? "#1f2937" : "#450a0a";
+            let r = "";
+            for (let y = -1; y <= M.length; y++) for (let x = -1; x <= M[0].length; x++) {
+                const dx = broken && x >= 4 ? 1 : 0;       // la mitad derecha se separa un poco
+                if (filled(x, y)) {
+                    r += `<rect x="${x + 1 + dx}" y="${y + 1}" width="1" height="1" fill="${(x === 1 && y === 1) || (x === 2 && y === 1 && !broken) ? light : fill}"/>`;
+                } else if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) {
+                    r += `<rect x="${x + 1 + dx}" y="${y + 1}" width="1" height="1" fill="${out}"/>`;
+                }
+            }
+            return `<svg viewBox="0 0 10 8" xmlns="http://www.w3.org/2000/svg">${r}</svg>`;
+        }
+        const HEART_FULL = heartSVG(false), HEART_BROKEN = heartSVG(true);
 
         // Colores del escudo según el nivel (el borde candente es naranja/blanco, así que la cara va en tonos fríos)
         const SHIELD_PAL = [
@@ -1003,6 +1021,7 @@
 
                 this.embers = [];
                 this.dents = [];
+                this.heat = 1;                 // 0 = metal frío, 1 = al rojo blanco (tarda 1 s en calentarse)
                 this.sparks = [];
                 this.heatWaves = [];
                 this.floatingTexts = [];
@@ -1018,6 +1037,7 @@
                 this.resize();
                 this.initEmbers();
                 this.bindEvents();
+                this.updateHUD();
             }
 
             post(msg) {
@@ -1173,10 +1193,13 @@
 
             getValidHitHalfAngle() {
                 const roundedCapAngle = 3 / Math.max(60, this.trackR);
-                return this.target.outerHalf + roundedCapAngle;
+                return this.target.outerHalf * this.heatK() + roundedCapAngle;
             }
 
+            heatK() { return 1 - Math.pow(1 - this.heat, 2); }   // sube rápido y se asienta
+
             spawnNextTarget() {
+                this.heat = 0;
                 const offset = (1.15 + Math.random() * 1.85) * this.orbDirection;
                 this.target.angle = normalizeAngle(this.orbAngle + offset);
 
@@ -1191,11 +1214,9 @@
                 this.pbarFill.style.width = Math.max(0, Math.min(100, this.progress / 50)) + "%";
                 this.pbarFill.style.backgroundColor = SHIELD_PAL[tier].trim;
                 for (let i = 0; i < 3; i++) {
-                    if (i < this.lives) {
-                        this.lifeGems[i].classList.remove("lost");
-                    } else {
-                        this.lifeGems[i].classList.add("lost");
-                    }
+                    const alive = i < this.lives;
+                    this.lifeGems[i].classList.toggle("lost", !alive);
+                    this.lifeGems[i].innerHTML = alive ? HEART_FULL : HEART_BROKEN;
                 }
             }
 
@@ -1258,10 +1279,10 @@
                 const dist = angularDistance(this.orbAngle, this.target.angle);
                 const orbX = this.cx + Math.cos(this.orbAngle) * this.trackR;
                 const orbY = this.cy + Math.sin(this.orbAngle) * this.trackR;
-                const maxValidDist = this.getValidHitHalfAngle();
+                const maxValidDist = this.getValidHitHalfAngle() * 1;
 
                 if (dist <= maxValidDist) {
-                    const isCritical = dist <= this.target.critHalf;
+                    const isCritical = dist <= this.target.critHalf * this.heatK();
                     const pointsAdded = isCritical ? 250 : 100;
                     const prevLabel = this.getSealState().label;
 
@@ -1409,6 +1430,7 @@
 
             update(dt) {
                 this.elapsedTime += dt;
+                if (this.heat < 1) this.heat = Math.min(1, this.heat + dt / 1.0);
 
                 for (let i = 0; i < this.embers.length; i++) {
                     this.embers[i].update(dt, this.width, this.height);
@@ -1566,8 +1588,11 @@
 
             // La zona candente del borde: naranja (+100), dorado (+100) y blanco (+250, el punto más caliente)
             drawHotArc(ctx) {
-                const T = this.target, R = this.trackR;
-                const arc = (half, color, w) => {
+                const T = this.target, R = this.trackR, h = this.heat, k = this.heatK();
+                const clamp01 = (v) => Math.max(0, Math.min(1, v));
+                const arc = (half, color, w, alpha) => {
+                    if (alpha <= 0.01 || half <= 0.005) return;
+                    ctx.globalAlpha = alpha;
                     ctx.beginPath();
                     ctx.arc(this.cx, this.cy, R, T.angle - half, T.angle + half);
                     ctx.strokeStyle = color;
@@ -1576,12 +1601,12 @@
                     ctx.stroke();
                 };
                 ctx.save();
-                ctx.globalAlpha = 0.28;
-                arc(T.outerHalf + 0.05, "#ff7b1c", 28);          // resplandor
-                ctx.globalAlpha = 1;
-                arc(T.outerHalf, "#e8531a", 20);
-                arc(T.arcHalf, "#ffbe44", 14);
-                arc(T.critHalf, "#fffbe6", 8);
+                // El calor nace en el centro y se expande: primero un rojo apagado, luego naranja, dorado y al final blanco
+                arc((T.outerHalf + 0.05) * k, "#ff7b1c", 28, 0.28 * h);
+                arc(T.outerHalf * k, "#7a2a14", 20, clamp01(h * 4));
+                arc(T.outerHalf * k, "#e8531a", 20, clamp01((h - 0.1) / 0.5));
+                arc(T.arcHalf * k, "#ffbe44", 14, clamp01((h - 0.3) / 0.45));
+                arc(T.critHalf * k, "#fffbe6", 8, clamp01((h - 0.55) / 0.45));
                 ctx.restore();
             }
 
