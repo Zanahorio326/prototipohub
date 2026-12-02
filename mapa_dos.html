@@ -966,12 +966,15 @@
       <div class="tl-sub">Cambiar los colores de tu traje (gratis)</div>
       <div id="tl-msg"></div>
       <div id="tl-colors" style="display:none; flex-direction:column; gap:8px;">
+        <button type="button" id="tl-style-btn">🖌️ Estilo</button>
+        <div id="tl-style" style="display:none; flex-direction:column; gap:8px;">
         <div class="tl-pal" id="tl-c1"></div>
         <div class="tl-sub">Color 2 (opcional: degradé de arriba hacia abajo)</div>
         <div class="tl-pal" id="tl-c2"></div>
         <div id="tl-nom">Color del nombre:
           <button type="button" id="tl-nom1"><i id="tl-nom1c"></i>1</button>
           <button type="button" id="tl-nom2"><i id="tl-nom2c"></i>2</button>
+        </div>
         </div>
         <div id="tl-prev"><span id="tl-prev-name"></span><div class="cuerpo" id="tl-prev-body"></div></div>
         <button id="tl-save">Guardar colores</button>
@@ -3205,6 +3208,13 @@
       }
       tl.saving = false; renderTailor();
     }
+    // La gama de colores solo se ve al pulsar "Estilo"
+    document.getElementById('tl-style-btn').addEventListener('click', function() {
+      const st = document.getElementById('tl-style');
+      const abrir = st.style.display === 'none';
+      st.style.display = abrir ? 'flex' : 'none';
+      this.textContent = abrir ? '✔ Cerrar estilo' : '🖌️ Estilo';
+    });
     document.getElementById('tl-save').addEventListener('click', tailorSave);
     document.getElementById('tl-nom1').addEventListener('click', function() { tl.ncol = 1; renderTailor(); });
     document.getElementById('tl-nom2').addEventListener('click', function() { tl.ncol = 2; renderTailor(); });
