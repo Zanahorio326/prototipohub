@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Fuercitas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070504; color: #f1e8da; font-family: "Courier New", ui-monospace, monospace; font-weight: 700; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: manipulation; }
+  .names { position: absolute; top: 22px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; pointer-events: none; text-shadow: 2px 2px 0 #000; }
+  .names .l { color: #f3a65c; } .names .r { color: #8fb8ee; text-align: right; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pot { position: absolute; top: 106px; left: 0; right: 0; text-align: center; font-size: 12px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; }
+  .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 64px; color: #fde047; text-shadow: 4px 4px 0 #7c2d12, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; pointer-events: none; display: none; }
+  .tap { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; display: none; animation: blink .7s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .overlay { position: absolute; inset: 0; display: none; align-items: flex-start; justify-content: center; padding: 12px; overflow: auto; background: rgba(5,8,14,.62); }
+  .overlay.on { display: flex; }
+  .card { margin: auto 0; width: 100%; max-width: 330px; padding: 14px; text-align: center; background: #1b2438; border: 4px solid #475569; box-shadow: 0 5px 0 #0b1220, inset 0 0 0 2px #0f172a; }
+  .card h1 { font-size: 1.5rem; color: #fbbf24; text-shadow: 3px 3px 0 #7c2d12; letter-spacing: .08em; margin-bottom: 6px; }
+  .card p { font-size: .78rem; line-height: 1.35; color: #dbe4f3; margin: 5px 0; }
+  .card p.dim { color: #94a3b8; }
+  .px { display: block; width: 100%; margin: 8px 0 0; padding: 10px 8px; font: inherit; font-size: .95rem; color: #fff; background: #3b5bdb; border: 3px solid #1e2f8f; border-bottom-width: 6px; cursor: pointer; }
+  .px:active { transform: translateY(2px); border-bottom-width: 4px; }
+  .px.go { background: #e0527a; border-color: #8f1f43; } .px.alt { background: #475569; border-color: #1e293b; } .px.gold { background: #d99a1c; border-color: #7c4a06; }
+  .px:disabled { opacity: .45; filter: grayscale(.6); cursor: default; }
+  .row { display: flex; gap: 6px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+  .row .px { width: auto; flex: 1 1 56px; margin: 0; padding: 8px 4px; font-size: .9rem; }
+  .row .px.sel { background: #fbbf24; border-color: #92400e; color: #3a1d02; }
+  .tag { display: inline-block; margin-top: 8px; padding: 4px 10px; font-size: .78rem; background: #0f172a; border: 3px solid #475569; color: #fffbe6; }
+  .list { margin-top: 8px; padding: 6px 8px; font-size: .72rem; text-align: left; background: #0f172a; border: 3px solid #334155; color: #cbd5e1; max-height: 90px; overflow: auto; }
+  .list b { color: #fde68a; }
+  .tbl { margin: 8px auto 4px; background: #0f172a; border: 3px solid #475569; }
+  .tbl div { display: flex; justify-content: space-between; padding: 6px 10px; font-size: .85rem; }
+  .tbl div + div { border-top: 2px solid #334155; } .tbl .w { background: #1e293b; } .tbl .w b { color: #fffbe6; }
+  @media (max-height: 460px) { .card { padding: 8px 10px; } .card h1 { font-size: 1.2rem; } .px { padding: 7px 6px; margin-top: 5px; } .card p { margin: 3px 0; } }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="names"><span class="l" id="nm-l"></span><span class="r" id="nm-r"></span></div>
+<div class="pot" id="pot"></div>
+<div class="big" id="big"></div>
+<div class="tap" id="tap">¡PULSA SIN PARAR!</div>
+<div class="overlay" id="ov"><div class="card" id="card"></div></div>
+
+<script>
+(() => {
+  'use strict';
+  const PIX = 4, LEAD = 25, DUR = 20000;
+  const emb = window.parent !== window;
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const lo = document.createElement('canvas'), g = lo.getContext('2d');
+  let LW = 0, LH = 0, saldo = emb ? 0 : 9;
+
+  // ---------- Mensajes con el mapa ----------
+  const send = m => { if (emb) { try { parent.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} } };
+
+  // ---------- Estado ----------
+  const S = {
+    pantalla: 'menu',        // menu | cpu | lobby | partida
+    modo: 'cpu',             // modo de la partida actual: cpu | online
+    apuesta: 1, vista: null, vistaAt: 0,
+    myN: 0, rivN: 0, posD: 0, shake: 0, flash: 0, parts: [],
+    // partida (CPU)
+    cpu: { fase: '', t0: 0, w: null, bet: 0, next: 0, burst: 0 },
+    cpuFin: null,
+    // partida online (resultado ya mostrado)
+    finShown: false, duelLast: null
+  };
+
+  // ---------- Dibujo pixel art ----------
+  function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+  function stamp(x1, y1, x2, y2, w1, w2, c) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1)));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, w = Math.max(1, Math.round(w1 + (w2 - w1) * t));
+      rect(x1 + (x2 - x1) * t - w / 2, y1 + (y2 - y1) * t - w / 2, w, w, c);
+    }
+  }
+  function limb(x1, y1, x2, y2, w1, w2, pal) {
+    stamp(x1, y1, x2, y2, w1 + 2, w2 + 2, pal.o);
+    stamp(x1, y1, x2, y2, w1, w2, pal.m);
+    stamp(x1, y1 - w1 * 0.28, x2, y2 - w2 * 0.28, Math.max(1, w1 * 0.4), Math.max(1, w2 * 0.4), pal.l);
+    stamp(x1, y1 + w1 * 0.34, x2, y2 + w2 * 0.34, Math.max(1, w1 * 0.3), Math.max(1, w2 * 0.3), pal.d);
+  }
+  const PAL_L = { o: '#3a1d0e', m: '#d79a66', l: '#f2c795', d: '#9c5f36' };
+  const PAL_R = { o: '#2c180d', m: '#b27a52', l: '#d6a37b', d: '#74452a' };
+
+  let bg = null;
+  function buildBg() {
+    bg = document.createElement('canvas'); bg.width = LW; bg.height = LH;
+    const b = bg.getContext('2d');
+    b.fillStyle = '#120d0a'; b.fillRect(0, 0, LW, LH);
+    for (let y = 0; y < LH; y += 6) for (let x = -((y / 6) % 2) * 7; x < LW; x += 14) {
+      b.fillStyle = ((x * 7 + y * 3) & 8) ? '#1a120e' : '#17100c'; b.fillRect(x, y, 13, 5);
+    }
+    // cono de luz de la lámpara
+    const gr = b.createLinearGradient(0, 0, 0, LH * 0.7);
+    gr.addColorStop(0, 'rgba(255,214,150,.20)'); gr.addColorStop(1, 'rgba(255,196,130,0)');
+    b.fillStyle = gr; b.beginPath(); b.moveTo(LW / 2 - 8, 0); b.lineTo(LW / 2 + 8, 0); b.lineTo(LW / 2 + 52, LH * 0.7); b.lineTo(LW / 2 - 52, LH * 0.7); b.closePath(); b.fill();
+    const vg = b.createRadialGradient(LW / 2, LH * 0.55, 10, LW / 2, LH * 0.55, Math.max(LW, LH) * 0.7);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)');
+    b.fillStyle = vg; b.fillRect(0, 0, LW, LH);
+  }
+  function resize() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    LW = Math.ceil(innerWidth / PIX); LH = Math.ceil(innerHeight / PIX);
+    lo.width = LW; lo.height = LH; buildBg();
+  }
+
+  function drawScene(p, tms) {
+    const cx = Math.floor(LW / 2), ty = Math.floor(LH * 0.66);
+    g.clearRect(0, 0, LW, LH); g.drawImage(bg, 0, 0);
+    // lámpara
+    rect(cx - 1, 0, 2, 7, '#3b2a1c'); rect(cx - 6, 7, 12, 4, '#6b4a2b'); rect(cx - 5, 7, 10, 1, '#a9794a'); rect(cx - 4, 11, 8, 2, '#fde68a');
+    // mesa de madera
+    rect(0, ty, LW, 10, '#6b3d18'); rect(0, ty, LW, 2, '#a8682e');
+    for (let i = 0; i < LW; i += 9) rect(i + ((i * 7) % 5), ty + 4 + (i % 3) * 2, 5, 1, '#4f2c10');
+    rect(0, ty + 10, LW, 2, '#2a1508'); rect(0, ty + 12, LW, LH - ty, '#0b0705');
+    // almohadillas de los codos
+    rect(cx - 40, ty - 3, 16, 3, '#4a342a'); rect(cx + 24, ty - 3, 16, 3, '#2e3a4a');
+    rect(cx - 52, ty - 2, 10, 2, '#7a3f22'); rect(cx + 42, ty - 2, 10, 2, '#2f4968');   // marcas de victoria
+    // posición de las manos: p>0 gana el jugador de la izquierda (tú)
+    const clx = cx + p * 16, dip = Math.round(Math.pow(Math.abs(p), 1.6) * 11);
+    const cly = ty - 20 + dip;
+    const elL = { x: cx - 31, y: ty - 6 }, elR = { x: cx + 31, y: ty - 6 };
+    const wrL = { x: clx - 4, y: cly + 1 }, wrR = { x: clx + 4, y: cly - 1 };
+    const jit = (S.pantalla === 'partida' && !fin()) ? ((Math.floor(tms / 60) % 2) ? 1 : 0) : 0;
+    // sombras
+    rect(cx - 36, ty - 1, 72, 1, 'rgba(0,0,0,.45)');
+    // brazos (tras manos)
+    limb(elL.x - 30, ty - 62, elL.x, elL.y + jit, 11, 9, PAL_L);
+    limb(elR.x + 30, ty - 62, elR.x, elR.y - jit, 11, 9, PAL_R);
+    rect(elL.x - 22, ty - 46, 10, 6, '#c5611f'); rect(elR.x + 12, ty - 46, 10, 6, '#2f5f9e');    // mangas
+    limb(elL.x, elL.y, wrL.x, wrL.y, 10, 7, PAL_L);
+    limb(elR.x, elR.y, wrR.x, wrR.y, 10, 7, PAL_R);
+    // manos entrelazadas
+    const hx = Math.round(clx), hy = Math.round(cly);
+    rect(hx - 8, hy - 6, 9, 12, PAL_L.o); rect(hx - 1, hy - 6, 9, 12, PAL_R.o);
+    rect(hx - 7, hy - 5, 7, 10, PAL_L.m); rect(hx, hy - 5, 7, 10, PAL_R.m);
+    rect(hx - 7, hy - 5, 7, 2, PAL_L.l); rect(hx, hy - 5, 7, 2, PAL_R.l);
+    for (let i = 0; i < 3; i++) { rect(hx - 3, hy - 2 + i * 3, 3, 1, PAL_L.d); rect(hx + 1, hy - 3 + i * 3, 3, 1, PAL_R.d); }
+    rect(hx - 1, hy - 6, 1, 12, '#1a0c05');
+    rect(hx - 6, hy - 8, 6, 3, PAL_L.m); rect(hx - 6, hy - 8, 6, 1, PAL_L.l);   // pulgar
+    // partículas (sudor / polvo)
+    S.parts.forEach(q => rect(q.x, q.y, q.s, q.s, q.c));
+    // barras superiores
+    if (S.pantalla === 'partida') {
+      const bw = Math.min(LW - 24, 76), bx = cx - bw / 2, by = 14;
+      rect(bx - 1, by - 1, bw + 2, 7, '#0b1220'); rect(bx, by, bw, 5, '#1e2f50');
+      const f = Math.round(bw * (0.5 + p / 2));
+      rect(bx, by, f, 5, '#e08a3a'); rect(bx + f, by, bw - f, 5, '#4a86d6');
+      rect(bx, by, f, 1, '#f6b878'); rect(bx + f, by, bw - f, 1, '#8ab8ee');
+      rect(cx - 1, by - 2, 2, 9, '#fff'); rect(bx + f - 1, by - 2, 2, 9, '#fde047');
+      // reloj
+      const tt = timeFrac();
+      rect(bx - 1, by + 9, bw + 2, 4, '#0b1220'); rect(bx, by + 10, Math.round(bw * (1 - tt)), 2, tt > .8 ? '#ef4444' : '#a3e635');
+    }
+    // destello de victoria
+    if (S.flash > 0) { g.fillStyle = 'rgba(255,230,180,' + (S.flash * 0.35) + ')'; g.fillRect(0, 0, LW, LH); }
+  }
+
+  function addPart(side, n) {
+    const cx = LW / 2, ty = LH * 0.66;
+    for (let i = 0; i < n; i++) S.parts.push({ x: cx + (side < 0 ? -1 : 1) * (16 + Math.random() * 20), y: ty - 24 - Math.random() * 8, vx: (side < 0 ? -1 : 1) * (6 + Math.random() * 14), vy: -(8 + Math.random() * 16), s: 1 + (Math.random() < .3 ? 1 : 0), c: '#bfe1ff', life: 0.6 });
+  }
+
+  // ---------- Reglas comunes ----------
+  function fin() {
+    if (S.modo === 'cpu') return !!S.cpu.w;
+    return !!(S.vista && S.vista.duelo && S.vista.duelo.fase === 'fin');
+  }
+  function timeFrac() {
+    if (S.modo === 'cpu') { if (S.cpu.fase !== 'go') return S.cpu.w ? 1 : 0; return Math.min(1, (performance.now() - S.cpu.t0) / DUR); }
+    const d = S.vista && S.vista.duelo; if (!d) return 0;
+    if (d.fase === 'cuenta') return 0;
+    return Math.min(1, (d.usado + (performance.now() - S.vistaAt)) / DUR);
+  }
+  function msCuenta() {
+    if (S.modo === 'cpu') return S.cpu.fase === 'cuenta' ? Math.max(0, S.cpu.t0 - performance.now()) : 0;
+    const d = S.vista && S.vista.duelo; if (!d || d.fase !== 'cuenta') return 0;
+    return Math.max(0, d.ms - (performance.now() - S.vistaAt));
+  }
+  function enJuego() {
+    if (S.pantalla !== 'partida') return false;
+    if (S.modo === 'cpu') return S.cpu.fase === 'go' && !S.cpu.w;
+    const d = S.vista && S.vista.duelo;
+    return !!d && d.fase !== 'fin' && msCuenta() <= 0 && !d.w;
+  }
+
+  // ---------- Entrada ----------
+  function tap(e) {
+    if (e && e.target && e.target.closest && e.target.closest('.overlay.on')) return;
+    if (!enJuego()) return;
+    S.myN++;
+    S.shake = Math.max(S.shake, 1);
+    addPart(-1, 1);
+    if (S.modo === 'online') send({ t: 'pulso', n: S.myN });
+  }
+  addEventListener('pointerdown', tap);
+  addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'KeyA') { e.preventDefault(); if (!e.repeat) tap(); } });
+
+  // ---------- Pantallas (tarjetas) ----------
+  const card = $('card'), ov = $('ov');
+  let lastKey = '';
+  const ESP = /<b class="esp"[^>]*>.*?<\/b>/g;
+  function show(html) {
+    const key = html.replace(ESP, '<b class="esp"></b>');
+    if (key === lastKey && ov.classList.contains('on')) {
+      // Mismo contenido: solo se actualiza el contador, para no romper los toques sobre los botones
+      const m = html.match(ESP), els = card.querySelectorAll('.esp');
+      if (m) els.forEach((el, i) => { const t = m[i] && m[i].replace(/<[^>]+>/g, ''); if (t != null) el.textContent = t; });
+      return;
+    }
+    lastKey = key; card.innerHTML = html; ov.classList.add('on');
+  }
+  function hide() { ov.classList.remove('on'); lastKey = ''; }
+  const coin = n => n + ' 🪙';
+
+  function pMenu() {
+    S.pantalla = 'menu'; S.modo = 'cpu';
+    show(`<h1>FUERCITAS</h1>
+      <p>Pulsa más rápido que tu rival</p>
+      <button class="px go" data-a="cpu">🤖 Contra la CPU</button>
+      <button class="px" data-a="duelo" ${emb ? '' : 'disabled'}>⚔️ Duelo online</button>
+      <div class="tag">Tienes ${coin(saldo)}</div>`);
+  }
+  function pCpu() {
+    S.pantalla = 'cpu';
+    show(`<h1>CONTRA LA CPU</h1>
+      <p>Gana quien saque ${LEAD} pulsos de ventaja o pulse más en ${DUR / 1000} s</p>
+      <p style="color:#fde68a">Si ganas, recibes el doble de tu apuesta</p>
+      <div class="row" style="align-items:center"><span style="color:#fbbf24">APUESTA</span>
+        <button class="px ${S.apuesta === 1 ? 'sel' : ''}" data-a="ap1">🪙 1</button><button class="px ${S.apuesta === 2 ? 'sel' : ''}" data-a="ap2">🪙 2</button></div>
+      <div class="tag">Tienes ${coin(saldo)}</div>
+      <button class="px go" data-a="jugarcpu" ${saldo >= S.apuesta ? '' : 'disabled'}>¡A pulsar!</button>
+      <button class="px alt" data-a="menu">⬅ Menú</button>`);
+  }
+  function listaCola(v) {
+    if (!v.cola.length) return '<div class="list">Nadie más en la cola</div>';
+    return '<div class="list">' + v.cola.map((c, i) => (i + 1) + '. ' + (c.yo ? '<b>' : '') + esc(c.nombre) + (c.yo ? ' (tú)</b>' : '')).join('<br>') + '</div>';
+  }
+  function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+  function pLobby() {
+    const v = S.vista;
+    S.pantalla = 'lobby'; S.modo = 'online';
+    if (!v || !v.ret) { show('<h1>DUELOS</h1><p>Buscando mesa…</p><button class="px alt" data-a="menu">⬅ Menú</button>'); return; }
+    const sal = v.saldo;
+    if (v.rol === 'retador') {
+      const def = v.ret.bet != null;
+      const opts = [0, 1, 2, 3].slice(0, v.betMax + 1).map(n => `<button class="px ${def && v.ret.bet === n ? 'sel' : ''}" data-a="def${n}" ${n > sal ? 'disabled' : ''}>${n === 0 ? 'Gratis' : '🪙 ' + n}</button>`).join('');
+      show(`<h1>ERES EL RETADOR</h1>
+        <p>${def ? 'Tu reto está publicado. Esperando rival… <b class="esp" style="color:#fde68a">' + fmt(v.espera) + '</b>' : 'Define tu apuesta para que los demás puedan retarte <b class="esp" style="color:#fde68a">' + fmt(v.espera) + '</b>'}</p>
+        <div class="row">${opts}</div>
+        <p class="dim">En cola (${v.cola.length}):</p>${listaCola(v)}
+        <div class="tag">Tienes ${coin(sal)}</div>
+        <button class="px alt" data-a="menu">⬅ Salir de la mesa</button>`);
+    } else {
+      const b = v.ret.bet;
+      show(`<h1>RETADOR</h1>
+        <p style="font-size:1rem;color:#f3a65c">${esc(v.ret.nombre)}</p>
+        <p>${b == null ? 'Está definiendo su apuesta…' : (b === 0 ? 'Reta sin apuesta (por diversión)' : 'Reta con una apuesta de <b style="color:#fde68a">' + coin(b) + '</b>')}</p>
+        <button class="px go" data-a="aceptar" ${(b == null || sal < b) ? 'disabled' : ''}>⚔️ Aceptar duelo</button>
+        ${b != null && sal < b ? '<p class="dim">Necesitas ' + coin(b) + ' para aceptar</p>' : ''}
+        <p class="dim">Cola de espera (${v.cola.length}):</p>${listaCola(v)}
+        <div class="tag">Tienes ${coin(sal)}</div>
+        <button class="px alt" data-a="menu">⬅ Salir de la mesa</button>`);
+    }
+  }
+  const fmt = s => s == null ? '' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+
+  card.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const a = b.dataset.a;
+    if (a === 'cpu') { send({ t: 'modo', modo: 'cpu' }); pCpu(); }
+    else if (a === 'duelo') { S.modo = 'online'; S.vista = null; send({ t: 'modo', modo: 'duelo' }); pLobby(); }
+    else if (a === 'menu') { send({ t: 'modo', modo: 'cpu' }); S.vista = null; pMenu(); }
+    else if (a === 'ap1' || a === 'ap2') { S.apuesta = a === 'ap1' ? 1 : 2; pCpu(); }
+    else if (a === 'jugarcpu') { if (emb) send({ t: 'apostar', monto: S.apuesta }); else onMsg({ juego: 'parque', t: 'apuesta_ok', monto: S.apuesta, saldo: saldo - S.apuesta }); }
+    else if (a === 'otra') { S.cpuFin = null; pCpu(); }
+    else if (a === 'aceptar') send({ t: 'aceptar' });
+    else if (a && a.startsWith('def')) send({ t: 'definir', monto: Number(a.slice(3)) });
+  });
+
+  // ---------- Partida CPU ----------
+  function iniciaCpu(bet) {
+    S.modo = 'cpu'; S.pantalla = 'partida'; S.myN = 0; S.rivN = 0; S.posD = 0; S.cpuFin = null; S.parts = [];
+    Object.assign(S.cpu, { fase: 'cuenta', t0: performance.now() + 3200, w: null, bet: bet, next: 0, burst: 0 });
+    hide(); $('nm-l').textContent = 'TÚ'; $('nm-r').textContent = 'CPU'; $('pot').textContent = 'Apuesta ' + coin(bet) + ' · ganas ' + coin(bet * 2);
+    send({ t: 'estado', jugando: true });
+  }
+  let cpuLast = 0;
+  function stepCpu(now) {
+    const c = S.cpu;
+    if (c.fase === 'cuenta' && now >= c.t0) { c.fase = 'go'; c.t0 = now; c.next = now + 200; cpuLast = now; }
+    if (c.fase !== 'go' || c.w) return;
+    if (now >= c.next) {
+      if (c.burst > 0) { S.rivN++; c.burst--; c.next = now + 70 + Math.random() * 60; addPart(1, 1); }
+      else { c.burst = 2 + Math.floor(Math.random() * 4); c.next = now + 130 + Math.random() * 260; }
+    }
+    const diff = S.myN - S.rivN;
+    let w = null;
+    if (diff >= LEAD) w = 'yo'; else if (-diff >= LEAD) w = 'cpu';
+    else if (now - c.t0 >= DUR && S.myN !== S.rivN) w = S.myN > S.rivN ? 'yo' : 'cpu';
+    if (w) {
+      c.w = w; S.shake = 8; S.flash = .6;
+      send({ t: 'estado', jugando: false });
+      if (emb) send({ t: 'fin_cpu', gane: w === 'yo' }); else onMsg({ juego: 'parque', t: 'pago', apuesta: c.bet, sello: w === 'yo' ? 2 : 0, ganado: w === 'yo' ? c.bet * 2 : 0, saldo: saldo + (w === 'yo' ? c.bet * 2 : 0) });
+    }
+  }
+  function pFinCpu(d) {
+    const gano = d.ganado > 0 || (d.sello || 0) > 0;
+    show(`<h1>${gano ? '¡GANASTE!' : 'PERDISTE'}</h1>
+      <div class="tbl"><div><span>Apostaste</span><b>${coin(d.apuesta)}</b></div><div><span>Multiplicaste</span><b>×${gano ? 2 : 0}</b></div><div class="w"><span>Ganaste</span><b>${coin(d.ganado)}</b></div></div>
+      <div class="tag">Tienes ${coin(d.saldo)}</div>
+      <button class="px go" data-a="otra">Otra ronda</button><button class="px alt" data-a="menu">⬅ Menú</button>`);
+  }
+
+  // ---------- Mensajes del mapa ----------
+  function onMsg(d) {
+    if (!d || d.juego !== 'parque') return;
+    if (d.t === 'saldo') { saldo = d.n; if (S.pantalla === 'menu') pMenu(); else if (S.pantalla === 'cpu') pCpu(); }
+    else if (d.t === 'apuesta_ok') { saldo = d.saldo; iniciaCpu(d.monto); }
+    else if (d.t === 'apuesta_no') { saldo = d.saldo; pCpu(); }
+    else if (d.t === 'pago') { saldo = d.saldo; S.cpuFin = d; setTimeout(() => { if (S.modo === 'cpu') { pFinCpu(d); } }, 1400); }
+    else if (d.t === 'mesa') onMesa(d);
+    else if (d.t === 'pulsos') { S.rivN = d.rival; if (d.yo > S.myN) S.myN = d.yo; }
+  }
+  addEventListener('message', e => { if (emb && e.source === parent) onMsg(e.data); });
+
+  let prevFase = '';
+  function onMesa(v) {
+    if (S.modo !== 'online') return;
+    saldo = v.saldo;
+    const had = S.vista && S.vista.duelo;
+    S.vista = v; S.vistaAt = performance.now();
+    if (v.duelo) {
+      if (!had || (had.fase === 'fin' && v.duelo.fase !== 'fin')) { S.myN = 0; S.rivN = 0; S.posD = 0; S.finShown = false; S.parts = []; }
+      if (S.pantalla !== 'partida') { S.pantalla = 'partida'; hide(); send({ t: 'estado', jugando: true }); }
+      $('nm-l').textContent = 'TÚ'; $('nm-r').textContent = v.duelo.rivalName;
+      $('pot').textContent = v.duelo.bet > 0 ? 'Pozo ' + coin(v.duelo.pozo) : 'Duelo por diversión';
+      if (v.duelo.fase === 'fin' && !S.finShown) {
+        S.finShown = true; S.shake = 8; S.flash = .6;
+        const w = v.duelo.w === 'yo';
+        setTimeout(() => {
+          if (!(S.vista && S.vista.duelo && S.vista.duelo.fase === 'fin')) return;
+          const du = S.vista.duelo;
+          show(`<h1>${w ? '¡GANASTE!' : 'PERDISTE'}</h1>
+            <p>${du.ff ? (w ? 'Tu rival abandonó el duelo' : 'Abandonaste el duelo') : ''}</p>
+            <div class="tbl"><div><span>Pozo</span><b>${coin(du.pozo)}</b></div><div class="w"><span>${w ? 'Ganaste' : 'Perdiste'}</span><b>${du.bet > 0 ? coin(w ? du.pozo : du.bet) : '—'}</b></div></div>
+            <p class="dim">${w ? 'Ahora eres el retador…' : 'Saliendo de la mesa…'}</p>`);
+        }, 700);
+      }
+    } else {
+      if (S.pantalla === 'partida') send({ t: 'estado', jugando: false });
+      $('nm-l').textContent = $('nm-r').textContent = ''; $('pot').textContent = '';
+      pLobby();
+    }
+    if (!v.duelo && S.pantalla === 'lobby') pLobby();
+  }
+
+  // ---------- Bucle ----------
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (S.modo === 'cpu' && S.pantalla === 'partida') stepCpu(now);
+    // posición objetivo según pulsos
+    let target = 0;
+    if (S.pantalla === 'partida') {
+      target = Math.max(-1, Math.min(1, (S.myN - S.rivN) / LEAD));
+      if (fin()) target = (S.modo === 'cpu' ? (S.cpu.w === 'yo' ? 1 : -1) : (S.vista.duelo.w === 'yo' ? 1 : -1));
+    }
+    S.posD += (target - S.posD) * Math.min(1, dt * 9);
+    S.shake = Math.max(0, S.shake - dt * 14); S.flash = Math.max(0, S.flash - dt * 1.6);
+    S.parts = S.parts.filter(q => { q.life -= dt; q.vy += 60 * dt; q.x += q.vx * dt; q.y += q.vy * dt; return q.life > 0; });
+    drawScene(S.posD, now);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#070504'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const sx = S.shake > 0.5 ? Math.round((Math.random() - .5) * S.shake * 2) : 0, sy = S.shake > 0.5 ? Math.round((Math.random() - .5) * S.shake * 2) : 0;
+    ctx.drawImage(lo, sx, sy, LW * PIX, LH * PIX);
+    // cuenta atrás y aviso
+    const big = $('big'), tp = $('tap');
+    if (S.pantalla === 'partida') {
+      const ms = msCuenta();
+      if (ms > 0) { big.style.display = 'block'; big.textContent = Math.ceil(ms / 1000); tp.style.display = 'none'; }
+      else if (enJuego()) { tp.style.display = 'block'; if (S.myN + S.rivN < 3) { big.style.display = 'block'; big.textContent = '¡YA!'; } else big.style.display = 'none'; }
+      else { big.style.display = 'none'; tp.style.display = 'none'; }
+    } else { big.style.display = 'none'; tp.style.display = 'none'; }
+    requestAnimationFrame(loop);
+  }
+
+  addEventListener('resize', resize);
+  resize(); pMenu();
+  if (emb) send({ t: 'listo' });
+  requestAnimationFrame(loop);
+  window.__d2 = { S, onMsg };
+})();
+</script>
+</body>
+</html>

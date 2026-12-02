@@ -230,6 +230,10 @@
     body.park-open .footer-btns.park-btns { display: flex; }
     body.park-pay .footer-btns.park-btns { display: none; }
     #park-game.pago { background: #264a37; }
+    body.park-dos #btn-park-play { display: none; }
+    #btn-attack.busy { filter: grayscale(.7) brightness(.8); }
+    #park-toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%) translateY(-8px); z-index: 60; max-width: 86vw; padding: 10px 16px; background: #0f172a; border: 3px solid #fde047; color: #fffbe6; font-weight: 800; font-size: 14px; text-align: center; border-radius: 4px; box-shadow: 0 4px 0 #0b1220; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+    #park-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     #park-game iframe { transition: opacity .35s; }
     #btn-park-exit { background: #475569; }
     #btn-park-exit:active { background: #334155; }
@@ -759,6 +763,7 @@
     </div>
   </footer>
   <!-- Minijuego del parque: ocupa el lugar del mapa -->
+  <div id="park-toast"></div>
   <div id="park-game"><iframe id="park-frame" title="Juego del parque"></iframe></div>
 
   <!-- Inventario: hasta 3 picos, toca uno para ponerlo en la mano -->
@@ -2444,6 +2449,7 @@
     //   'attack' (rojo)  → hay un topo a 1 bloque o menos
     //   'trade'  (verde) → estás cerca del comerciante (y no hay topo al alcance)
     //   null             → deshabilitado
+    let playTxt = '';
     let actionMode = undefined;   // undefined = sin sincronizar con el botón
     function updateAttackBtn() {
       let mode = null;
@@ -2480,6 +2486,7 @@
         }
       }
 
+      if (actionMode === 'play') updatePlayBtn(); else playTxt = '';
       updateExploreBtn();
       socPeek();
       document.getElementById('btn-attack').classList.toggle('invite', actionMode === 'social' && soc.invite);
@@ -2497,35 +2504,105 @@
       else if (actionMode === 'heal') useHeal();
       else if (actionMode === 'social') openSocial();
       else if (actionMode === 'explore') explore();
-      else if (actionMode === 'play') openPark();
+      else if (actionMode === 'play') openPark(nearStandIdx());
     }
-    // ===== MINIJUEGO DEL PARQUE (juego_uno.html dentro del mapa) =====
-    // Entrar cuesta 1 moneda; dentro se apuestan 1 o 2. El sello final (×0 a ×3) multiplica la apuesta.
+    // ===== MINIJUEGOS DEL PARQUE =====
+    // Cada puesto tiene su máquina (PARK_JUEGOS). Entrar cuesta 1 moneda.
+    //  · juego_uno: una persona a la vez por puesto, máx. 4 partidas seguidas y luego 4 min de descanso.
+    //  · juego_dos: duelos online con cola (retador / retados). El que pierde sale; el que gana pasa a retador.
     const PARK_ENTRY = 1, PARK_BET_MAX = 2;
-    let parkOpen = false, parkBet = 0, parkFase = '';
+    const PARK_JUEGOS = ['uno', 'dos', 'uno', 'uno'];      // un juego por puesto (en el orden de PARK.puestos)
+    const UNO_MAX = 4, UNO_CD = 4 * 60 * 1000, UNO_STALE = 15 * 60 * 1000;
+    const DOS_BET_MAX = 3, DOS_WAIT = 60000, DOS_DEFINE = 90000, DUEL_COUNT = 4500, DUEL_MS = 20000, DUEL_LEAD = 25, DUEL_RATE = 14;
+    let parkOpen = false, parkBet = 0, parkFase = '', parkIdx = -1, parkJuego = '', parkLock = false, parkRondas = 0, parkOff = null, parkClosing = false;
+    let tiendas = {};      // espejo en vivo de tiendas/<mundo>
     const parkBox = document.getElementById('park-game'), parkFrame = document.getElementById('park-frame');
+    function tNow() { return (mp.api && mp.api.now) ? mp.api.now() : Date.now(); }
+    function parkOnline() { return !!(mp.api && mp.api.tiendaTx); }
     function parkPlace() {
       const r = canvas.getBoundingClientRect();
       parkBox.style.left = r.left + 'px'; parkBox.style.top = r.top + 'px';
       parkBox.style.width = r.width + 'px'; parkBox.style.height = r.height + 'px';
     }
+    // El recuadro sigue al canvas del mapa en todo momento (el pie de página cambia de tamaño al abrir y el mapa se reacomoda)
+    function parkSeguir() { if (!parkOpen) return; parkPlace(); requestAnimationFrame(parkSeguir); }
     function parkSend(m) { try { parkFrame.contentWindow.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} }
-    function openPark() {
-      if (parkOpen || gameOver) return;
-      if (oreCount('coin') < PARK_ENTRY) { flashHint('Necesitas ' + PARK_ENTRY + ' moneda 🪙 para entrar'); return; }
-      removeOre('coin', PARK_ENTRY);
-      updateUI();
-      parkOpen = true; parkBet = 0;
-      document.body.classList.add('park-open');
-      parkPlace();
-      parkBox.classList.add('open');
-      document.getElementById('btn-park-play').disabled = false;
-      // Primero la transición del arcade (cobra la entrada); al terminar se carga el minijuego
-      parkFase = 'pagar';
-      document.body.classList.add('park-pay');
-      parkBox.classList.add('pago');
-      parkFrame.style.opacity = 1;
-      parkFrame.src = 'pagar.html';
+    let toastTimer = null;
+    function parkToast(text, ms) {
+      const el = document.getElementById('park-toast');
+      el.textContent = text; el.classList.add('show');
+      clearTimeout(toastTimer); toastTimer = setTimeout(function() { el.classList.remove('show'); }, ms || 2600);
+    }
+    function nearStandIdx() {
+      if (!MAP.plano || gameOver) return -1;
+      const mc = minerCell();
+      if (mc[1] !== 2) return -1;
+      return PARK.puestos.findIndex(function(st) { return mc[0] === st.col - 1 || mc[0] === st.col; });
+    }
+    function nearStand() { return nearStandIdx() >= 0; }
+
+    // --- Estado compartido de las tiendas ---
+    function unoBusy(idx) {
+      const d = tiendas['s' + idx];
+      return (d && d.uid && d.uid !== mp.uid && tNow() - (d.t || 0) < UNO_STALE) ? d : null;
+    }
+    function unoCdLeft(idx) {
+      const t = tiendas.cd && tiendas.cd[mp.uid + '_' + idx];
+      return t ? Math.max(0, t - tNow()) : 0;
+    }
+    function updatePlayBtn() {
+      const idx = nearStandIdx();
+      const b = document.getElementById('btn-attack');
+      let txt = '🎡 Jugar', busy = false;
+      if (idx >= 0 && PARK_JUEGOS[idx] === 'uno') {
+        if (unoBusy(idx)) { txt = '🔒 Ocupada'; busy = true; }
+        else if (unoCdLeft(idx) > 0) { const s = Math.ceil(unoCdLeft(idx) / 1000); txt = '⏳ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); busy = true; }
+      } else if (idx >= 0 && PARK_JUEGOS[idx] === 'dos') {
+        txt = '⚔️ Duelos';
+      }
+      if (txt !== playTxt) { playTxt = txt; b.textContent = txt; }
+      b.classList.toggle('busy', busy);
+    }
+    function parkOnTiendas() { if (parkOpen && parkJuego === 'dos') mesaTick(); }
+
+    // --- Abrir / cerrar ---
+    async function openPark(idx) {
+      if (parkOpen || parkLock || gameOver) return;
+      if (idx == null || idx < 0) return;
+      const juego = PARK_JUEGOS[idx] || 'uno';
+      if (juego === 'dos' && !parkOnline()) { parkToast('Los duelos necesitan conexión'); return; }
+      if (juego === 'uno') {
+        const b = unoBusy(idx);
+        if (b) { parkToast('El ciudadano ' + (b.name || 'otro') + ' está usando esta tienda'); return; }
+        const cd = unoCdLeft(idx);
+        if (cd > 0) { const s = Math.ceil(cd / 1000); parkToast('Descansa ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' para volver a esta tienda'); return; }
+      }
+      if (oreCount('coin') < PARK_ENTRY) { parkToast('Necesitas ' + PARK_ENTRY + ' moneda 🪙 para entrar'); return; }
+      parkLock = true;
+      try {
+        if (juego === 'uno' && parkOnline()) {
+          const r = await mp.api.tiendaTx('s' + idx, function(d) {
+            if (d && d.uid && d.uid !== mp.uid && tNow() - (d.t || 0) < UNO_STALE) return;   // ocupada
+            return { uid: mp.uid, name: mp.name, n: 0, t: tNow() };
+          });
+          if (!r.ok) { parkToast('El ciudadano ' + ((r.val && r.val.name) || 'otro') + ' está usando esta tienda'); return; }
+          parkOff = mp.api.tiendaOnDisc('s' + idx);
+        }
+        if (oreCount('coin') < PARK_ENTRY) { parkToast('Necesitas ' + PARK_ENTRY + ' moneda 🪙 para entrar'); parkSoltar(idx, juego); return; }
+        removeOre('coin', PARK_ENTRY);
+        updateUI();
+        parkOpen = true; parkBet = 0; parkIdx = idx; parkJuego = juego; parkRondas = 0; parkClosing = false;
+        document.body.classList.add('park-open', 'park-pay');
+        document.body.classList.toggle('park-dos', juego === 'dos');
+        parkPlace();
+        parkBox.classList.add('open', 'pago');
+        parkSeguir();
+        document.getElementById('btn-park-play').disabled = false;
+        // Primero la transición del arcade (cobra la entrada); al terminar se carga el minijuego
+        parkFase = 'pagar';
+        parkFrame.style.opacity = 1;
+        parkFrame.src = 'pagar.html';
+      } finally { parkLock = false; }
     }
     function parkCargarJuego() {
       parkFase = 'juego';
@@ -2536,52 +2613,271 @@
         parkFrame.style.opacity = 1;
         setTimeout(function() { parkBox.classList.remove('pago'); }, 400);
       };
-      parkFrame.src = 'juego_uno.html';
+      parkFrame.src = parkJuego === 'dos' ? 'juego_dos.html' : 'juego_uno.html';
+    }
+    function parkSoltar(idx, juego) {
+      if (juego === 'uno' && parkOnline()) {
+        if (parkOff) { try { parkOff(); } catch (e) {} parkOff = null; }
+        mp.api.tiendaTx('s' + idx, function(d) { return (d && d.uid === mp.uid) ? null : d; }).catch(function() {});
+      }
     }
     function closePark() {
       if (!parkOpen) return;
-      parkOpen = false; parkFase = '';
+      const idx = parkIdx, juego = parkJuego;
+      parkOpen = false; parkFase = ''; parkClosing = false;
       parkBox.classList.remove('open', 'pago');
-      document.body.classList.remove('park-open', 'park-pay');
+      document.body.classList.remove('park-open', 'park-pay', 'park-dos');
       parkFrame.onload = null; parkFrame.style.opacity = 1;
       parkFrame.src = 'about:blank';
+      if (juego === 'dos') mesaSalir();
+      else parkSoltar(idx, juego);
+      parkIdx = -1; parkJuego = '';
       updateUI();
     }
     document.getElementById('btn-park-exit').addEventListener('click', closePark);
     document.getElementById('btn-park-play').addEventListener('click', function() { parkSend({ t: 'jugar' }); });
     window.addEventListener('resize', function() { if (parkOpen) parkPlace(); });
+
+    // --- Mensajes del minijuego ---
     window.addEventListener('message', function(e) {
       const d = e.data;
       if (parkOpen && d && d.juego === 'pagar' && d.t === 'fin' && parkFase === 'pagar' && e.source === parkFrame.contentWindow) { parkCargarJuego(); return; }
       if (!parkOpen || !d || d.juego !== 'parque' || e.source !== parkFrame.contentWindow) return;
       if (d.t === 'listo') {
         parkSend({ t: 'saldo', n: oreCount('coin') });
+        if (parkJuego === 'dos') { mesa.viewJson = ''; mesaTick(); }
       } else if (d.t === 'estado') {
         document.getElementById('btn-park-play').disabled = !!d.jugando;
       } else if (d.t === 'apostar') {
         const monto = Math.max(1, Math.min(PARK_BET_MAX, Number(d.monto) | 0));
+        if (parkJuego === 'uno' && parkRondas >= UNO_MAX) { parkSend({ t: 'apuesta_no', saldo: oreCount('coin') }); return; }
         if (oreCount('coin') < monto) { parkSend({ t: 'apuesta_no', saldo: oreCount('coin') }); return; }
         removeOre('coin', monto);
         parkBet = monto;
         updateUI();
+        if (parkJuego === 'uno') {
+          parkRondas++;
+          parkToast('Partida ' + parkRondas + ' de ' + UNO_MAX, 1800);
+          if (parkOnline() && parkIdx >= 0) mp.api.tiendaTx('s' + parkIdx, function(x) { if (!x || x.uid !== mp.uid) return x; x.n = parkRondas; x.t = tNow(); return x; }).catch(function() {});
+        }
         parkSend({ t: 'apuesta_ok', monto: monto, saldo: oreCount('coin') });
-      } else if (d.t === 'fin') {
+      } else if (d.t === 'fin' || d.t === 'fin_cpu') {
         const bet = parkBet; parkBet = 0;
         if (bet < 1) return;
-        const tier = Math.max(0, Math.min(3, Number(d.sello) | 0));
+        const tier = d.t === 'fin_cpu' ? (d.gane ? 2 : 0) : Math.max(0, Math.min(3, Number(d.sello) | 0));
         const premio = bet * tier;
         const guardado = premio > 0 ? addOre('coin', premio) : 0;
-        if (guardado < premio) flashHint('Ranuras de minerales llenas: se perdieron ' + (premio - guardado) + ' 🪙');
+        if (guardado < premio) parkToast('Ranuras de minerales llenas: se perdieron ' + (premio - guardado) + ' 🪙');
         if (guardado > 0) playGold();
         updateUI();
         parkSend({ t: 'pago', apuesta: bet, sello: tier, ganado: guardado, saldo: oreCount('coin') });
+        // juego_uno: tras la cuarta partida, se cierra y empieza el descanso
+        if (parkJuego === 'uno' && parkRondas >= UNO_MAX && !parkClosing) {
+          parkClosing = true;
+          const idx = parkIdx;
+          parkToast('Máximo de ' + UNO_MAX + ' partidas · descanso de 4:00', 3200);
+          if (parkOnline()) mp.api.tiendaSet('cd/' + mp.uid + '_' + idx, tNow() + UNO_CD).catch(function() {});
+          setTimeout(function() { if (parkOpen && parkIdx === idx) closePark(); }, 3200);
+        }
+      } else if (parkJuego === 'dos') {
+        mesaMsg(d);
       }
     });
-    // Parque: los dos bloques del paseo (capa 2) frente a cada puesto
-    function nearStand() {
-      if (!MAP.plano || gameOver) return false;
-      const mc = minerCell();
-      return mc[1] === 2 && PARK.puestos.some(function(st) { return mc[0] === st.col - 1 || mc[0] === st.col; });
+
+    // ===== Duelos (juego_dos) =====
+    // tiendas/<mundo>/s<i>: p/<uid> {n, o} presentes · ret (uid del retador) · bet · betAt · duelo {id,a,b,bet,t0,pg,w}
+    const mesa = { activo: false, idx: -1, offDisc: null, duelId: '', pagado: false, cobrado: false, offPulso: null, myN: 0, rivalN: 0,
+                   wTimer: null, finAt: 0, retSince: 0, viewJson: '', normBusy: false, tick: null, claiming: false, sent: 0, lastN: 0 };
+    function mesaNorm(d) {
+      d.p = d.p || {};
+      if (d.ret && !d.p[d.ret]) { d.ret = null; d.bet = null; d.betAt = null; }
+      if (d.duelo && !d.duelo.w) {
+        const pa = !!d.p[d.duelo.a], pb = !!d.p[d.duelo.b];
+        if (!pa || !pb) { d.duelo.w = pa ? d.duelo.a : (pb ? d.duelo.b : 'x'); d.duelo.ff = 1; }
+      }
+      if (d.duelo && d.duelo.w === 'x') d.duelo = null;
+      if (!d.ret && !d.duelo) {
+        const ids = Object.keys(d.p).sort(function(a, b) { return (d.p[a].o || 0) - (d.p[b].o || 0); });
+        if (ids.length) { d.ret = ids[0]; d.bet = null; d.betAt = null; }
+      }
+      if (!Object.keys(d.p).length && !d.duelo) return null;
+      return d;
+    }
+    function mesaD() { return tiendas['s' + mesa.idx] || null; }
+    async function mesaUnirse() {
+      if (mesa.activo || parkIdx < 0) return;
+      mesa.activo = true; mesa.idx = parkIdx; mesa.duelId = ''; mesa.retSince = 0; mesa.viewJson = '';
+      const idx = mesa.idx;
+      mesa.offDisc = mp.api.tiendaOnDisc('s' + idx + '/p/' + mp.uid);
+      await mp.api.tiendaTx('s' + idx, function(d) {
+        d = d || {}; d.p = d.p || {};
+        d.p[mp.uid] = { n: mp.name, o: tNow() };
+        return mesaNorm(d);
+      }).catch(function() {});
+      clearInterval(mesa.tick); mesa.tick = setInterval(mesaTick, 250);
+    }
+    async function mesaSalir() {
+      if (!mesa.activo) return;
+      const idx = mesa.idx;
+      mesa.activo = false;
+      clearInterval(mesa.tick); clearTimeout(mesa.wTimer);
+      if (mesa.offPulso) { mesa.offPulso(); mesa.offPulso = null; }
+      if (mesa.offDisc) { try { mesa.offDisc(); } catch (e) {} mesa.offDisc = null; }
+      mesa.duelId = '';
+      try {
+        await mp.api.tiendaTx('s' + idx, function(d) {
+          if (!d) return d;
+          d.p = d.p || {};
+          delete d.p[mp.uid];
+          return mesaNorm(d);
+        });
+      } catch (e) {}
+    }
+    function mesaDuelFase(du) {
+      const now = tNow();
+      if (du.w) return 'fin';
+      if (now < du.t0) return 'cuenta';
+      return 'go';
+    }
+    function mesaTick() {
+      if (!mesa.activo || !parkOpen || parkFase !== 'juego') return;
+      const d = mesaD();
+      if (!d) return;
+      const now = tNow(), me = mp.uid;
+      // Mantener la mesa coherente (alguien se fue, hay que subir al siguiente de la cola…)
+      if (!mesa.normBusy) {
+        const copy = JSON.parse(JSON.stringify(d));
+        if (JSON.stringify(mesaNorm(copy)) !== JSON.stringify(d)) {
+          mesa.normBusy = true;
+          mp.api.tiendaTx('s' + mesa.idx, function(x) { return x ? mesaNorm(x) : x; }).catch(function() {}).then(function() { mesa.normBusy = false; });
+        }
+      }
+      if (!d.p || !d.p[me]) return;
+      const esRet = d.ret === me;
+      if (esRet && !mesa.retSince) mesa.retSince = now;
+      if (!esRet) mesa.retSince = 0;
+      const du = d.duelo || null;
+      let duelObj = null;
+      if (du && (du.a === me || du.b === me)) {
+        const rivalId = du.a === me ? du.b : du.a;
+        // Duelo nuevo: cobro mi parte de la apuesta
+        if (mesa.duelId !== du.id) {
+          mesa.duelId = du.id; mesa.pagado = false; mesa.cobrado = false; mesa.myN = 0; mesa.rivalN = 0; mesa.lastN = 0; mesa.claiming = false;
+          if (du.bet > 0) {
+            if (oreCount('coin') >= du.bet) { removeOre('coin', du.bet); mesa.pagado = true; updateUI(); }
+            else mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id) x.duelo.cancel = me; return x; }).catch(function() {});
+          } else mesa.pagado = true;
+          if (mesa.pagado) mp.api.tiendaSet('s' + mesa.idx + '/duelo/pg/' + me, 1).catch(function() {});
+          if (mesa.offPulso) mesa.offPulso();
+          mesa.offPulso = mp.api.pulsoWatch(du.id, function(v) { mesa.rivalN = Number(v[rivalId]) || 0; mesaPulsosVista(); });
+          mesa.retSince = 0;
+        }
+        if (du.cancel && !du.w) {
+          if (mesa.pagado && du.bet > 0 && !mesa.cobrado) { mesa.cobrado = true; addOre('coin', du.bet); updateUI(); }
+          if (du.a === me) mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id) { x.duelo = null; x.bet = null; x.betAt = null; } return x; }).catch(function() {});
+          parkToast('Duelo cancelado: falta de monedas');
+          mesa.duelId = '';
+        } else {
+          const fase = mesaDuelFase(du);
+          // ¿Alguien ganó?
+          if (fase === 'go' && !du.w && !mesa.claiming) {
+            const diff = mesa.myN - mesa.rivalN;
+            let w = null;
+            if (diff >= DUEL_LEAD) w = me; else if (-diff >= DUEL_LEAD) w = rivalId;
+            else if (now >= du.t0 + DUEL_MS && mesa.myN !== mesa.rivalN) w = mesa.myN > mesa.rivalN ? me : rivalId;
+            if (w) {
+              mesa.claiming = true;
+              mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id && !x.duelo.w) x.duelo.w = w; return x; }).catch(function() {}).then(function() { mesa.claiming = false; });
+            }
+          }
+          // Ya hay ganador: pago y cierre
+          if (du.w && !mesa.cobrado) {
+            mesa.cobrado = true;
+            if (du.w === me) {
+              const nPag = Object.keys(du.pg || {}).length;
+              const pozo = du.bet * Math.max(1, nPag);
+              if (pozo > 0) { const g = addOre('coin', pozo); if (g < pozo) parkToast('Ranuras llenas: se perdieron ' + (pozo - g) + ' 🪙'); else playGold(); updateUI(); }
+            }
+            clearTimeout(mesa.wTimer);
+            mesa.wTimer = setTimeout(function() {
+              if (!mesa.activo) return;
+              if (du.w === me) {
+                mp.api.tiendaTx('s' + mesa.idx, function(x) {
+                  if (!x || !x.duelo || x.duelo.id !== du.id) return x;
+                  x.ret = me; x.bet = null; x.betAt = null; x.duelo = null;
+                  return mesaNorm(x);
+                }).catch(function() {});
+                mp.api.pulsoBorrar(du.id).catch(function() {});
+                mesa.duelId = ''; mesa.retSince = tNow();
+                mesa.viewJson = '';
+              } else {
+                parkToast('Perdiste el duelo', 2200);
+                mp.api.pulsoBorrar(du.id).catch(function() {});
+                closePark();
+              }
+            }, 3500);
+          }
+          const nPg = Object.keys(du.pg || {}).length;
+          duelObj = { fase: fase, ms: Math.max(0, du.t0 - now), dur: DUEL_MS, usado: Math.max(0, now - du.t0), bet: du.bet, pozo: du.bet * Math.max(1, nPg),
+                      lead: DUEL_LEAD, w: du.w ? (du.w === me ? 'yo' : 'rival') : null, ff: !!du.ff,
+                      rivalName: ((d.p[rivalId] && d.p[rivalId].n) || 'Rival') };
+        }
+      }
+      // Tiempo de espera del retador sin rival
+      let espera = null;
+      if (esRet && !du) {
+        const base = d.bet != null ? (d.betAt || mesa.retSince) : mesa.retSince;
+        const lim = d.bet != null ? DOS_WAIT : DOS_DEFINE;
+        espera = Math.max(0, base + lim - now);
+        if (espera <= 0 && mesa.retSince) {
+          parkToast(d.bet != null ? 'Nadie aceptó tu reto' : 'Tiempo agotado', 2400);
+          closePark();
+          return;
+        }
+      }
+      // Vista para el minijuego
+      const ids = Object.keys(d.p).filter(function(u) { return u !== d.ret; }).sort(function(a, b) { return (d.p[a].o || 0) - (d.p[b].o || 0); });
+      const view = {
+        t: 'mesa', rol: esRet ? 'retador' : 'retado', hayDuelo: !!du,
+        ret: d.ret ? { nombre: (d.p[d.ret] && d.p[d.ret].n) || 'Retador', bet: d.bet == null ? null : d.bet } : null,
+        cola: ids.map(function(u) { return { nombre: d.p[u].n || 'Minero', yo: u === me }; }),
+        espera: espera === null ? null : Math.ceil(espera / 1000),
+        duelo: duelObj, betMax: DOS_BET_MAX, saldo: oreCount('coin')
+      };
+      const js = JSON.stringify(view);
+      if (js !== mesa.viewJson) { mesa.viewJson = js; parkSend(view); }
+    }
+    function mesaPulsosVista() { parkSend({ t: 'pulsos', yo: mesa.myN, rival: mesa.rivalN }); }
+    function mesaMsg(d) {
+      if (d.t === 'modo') {
+        if (d.modo === 'duelo') mesaUnirse(); else mesaSalir();
+      } else if (d.t === 'definir') {
+        const monto = Math.max(0, Math.min(DOS_BET_MAX, Number(d.monto) | 0));
+        const dd = mesaD();
+        if (!dd || dd.ret !== mp.uid || dd.duelo) return;
+        if (oreCount('coin') < monto) { parkToast('No te alcanzan las monedas'); return; }
+        mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.ret === mp.uid && !x.duelo) { x.bet = monto; x.betAt = tNow(); } return x; }).catch(function() {});
+      } else if (d.t === 'aceptar') {
+        const dd = mesaD();
+        if (!dd || dd.ret === mp.uid || dd.bet == null || dd.duelo) return;
+        if (oreCount('coin') < dd.bet) { parkToast('Necesitas ' + dd.bet + ' 🪙 para aceptar'); return; }
+        mp.api.tiendaTx('s' + mesa.idx, function(x) {
+          if (!x || !x.ret || x.ret === mp.uid || x.bet == null || x.duelo || !x.p || !x.p[mp.uid]) return;
+          x.duelo = { id: mp.uid.slice(0, 5) + tNow(), a: x.ret, b: mp.uid, bet: x.bet, t0: tNow() + DUEL_COUNT };
+          return x;
+        }).then(function(r) { if (!r.ok) parkToast('El reto ya no está disponible'); }).catch(function() {});
+      } else if (d.t === 'pulso') {
+        const dd = mesaD();
+        if (!dd || !dd.duelo || dd.duelo.id !== mesa.duelId || dd.duelo.w) return;
+        const t = tNow(), du = dd.duelo;
+        if (t < du.t0) return;
+        const n = Math.max(0, Number(d.n) | 0);
+        const tope = Math.floor((t - du.t0) / 1000 * DUEL_RATE) + 4;
+        mesa.myN = Math.min(n, tope, mesa.myN + 8);
+        if (mesa.sent < t - 110) { mesa.sent = t; mp.api.pulsoSet(du.id, mesa.myN).catch(function() {}); }
+        else { clearTimeout(mesa.pTimer); mesa.pTimer = setTimeout(function() { mp.api.pulsoSet(du.id, mesa.myN).catch(function() {}); }, 120); }
+        mesaPulsosVista();
+      }
     }
 
     // ===== EXPLORAR: llegar al borde de la superficie y tocar el botón (una vez cada 3 minutos) =====
@@ -5124,6 +5420,7 @@
       mp.api = api;
       mp.uid = api.uid;
       mp.name = PERFIL ? PERFIL.nombre : 'Minero ' + String(api.uid).slice(0, 3).toUpperCase();
+      if (MAP.plano && api.tiendasWatch) api.tiendasWatch(function(v) { tiendas = v; parkOnTiendas(); });
       loadingStage('Buscando partida…');
       api.joinWorld().then(function(w) {
         if (offlineMode) return;
@@ -5732,6 +6029,26 @@
           return function() { offs.forEach(function(f) { f(); }); };
         },
         sendPlayer: function(data) { return rset(meR, clean(data)); },
+        // --- Tiendas del parque (ocupación de máquinas, cola de duelos y pulsos) ---
+        now: serverNow,
+        tiendasWatch: function(cb) { return onValue(rref(rdb, 'tiendas/' + WORLD_ID), function(sn) { cb(sn.val() || {}); }); },
+        tiendaTx: async function(rel, fn) {
+          let val;
+          const res = await rtdbTx(rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel), function(d) { val = fn(d); return val; });
+          return { ok: res.committed, val: res.snapshot.val() };
+        },
+        tiendaSet: function(rel, v) { return rset(rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel), clean(v)); },
+        tiendaRemove: function(rel) { return rremove(rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel)); },
+        // Se borra solo si me desconecto; devuelve una función que cancela esa orden
+        tiendaOnDisc: function(rel) {
+          const r = rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel);
+          onDisconnect(r).remove();
+          return function() { onDisconnect(r).cancel(); };
+        },
+        // Pulsos del duelo (un contador por jugador); lo escuchan solo los dos duelistas
+        pulsoSet: function(id, n) { return rset(rref(rdb, 'pulsos/' + WORLD_ID + '/' + id + '/' + uid), n); },
+        pulsoWatch: function(id, cb) { return onValue(rref(rdb, 'pulsos/' + WORLD_ID + '/' + id), function(sn) { cb(sn.val() || {}); }); },
+        pulsoBorrar: function(id) { return rremove(rref(rdb, 'pulsos/' + WORLD_ID + '/' + id + '/' + uid)); },
         // Al salir: borra mi registro y, si era el último, marca el mundo como vacío para que el próximo reinicie
         leave: function(lastOne) {
           const jobs = [rremove(meR)];
