@@ -225,6 +225,23 @@
       display: flex;
       gap: 10px;
     }
+    .park-btns { display: none; }
+    body.park-open .footer-btns { display: none; }
+    body.park-open .footer-btns.park-btns { display: flex; }
+    body.park-pay .footer-btns.park-btns { display: none; }
+    #park-game.pago { background: #264a37; }
+    body.park-dos #btn-park-play { display: none; }
+    #btn-attack.busy { filter: grayscale(.7) brightness(.8); }
+    #park-toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%) translateY(-8px); z-index: 60; max-width: 86vw; padding: 10px 16px; background: #0f172a; border: 3px solid #fde047; color: #fffbe6; font-weight: 800; font-size: 14px; text-align: center; border-radius: 4px; box-shadow: 0 4px 0 #0b1220; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+    #park-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #park-game iframe { transition: opacity .35s; }
+    #btn-park-exit { background: #475569; }
+    #btn-park-exit:active { background: #334155; }
+    #btn-park-play { background: #ec4899; }
+    #btn-park-play:active { background: #db2777; }
+    #park-game { position: fixed; z-index: 30; display: none; overflow: hidden; border-radius: 12px; border: 2px solid #c9963e; background: #070504; }
+    #park-game.open { display: block; }
+    #park-game iframe { width: 100%; height: 100%; border: 0; display: block; }
 
     button:disabled {
       opacity: 0.4;
@@ -643,6 +660,8 @@
     }
     #btn-attack.explore { background: #0ea5e9; }
     #btn-attack.explore:active { background: #0284c7; }
+    #btn-attack.play { background: #ec4899; }
+    #btn-attack.play:active { background: #db2777; }
     /* En espera: una barra se va llenando hasta que se pueda volver a explorar */
     #btn-attack.explore.cooling { background: linear-gradient(to right, #0369a1 var(--p, 0%), #334155 var(--p, 0%)); color: #cbd5e1; }
     #btn-attack.social { background: #8b5cf6; }
@@ -702,6 +721,41 @@
       color: #64748b;
       padding: 6px 10px;
     }
+
+    /* ===== Tema medieval: maderas y cuero en lugar de grises azulados (los dos recuadros de arriba no cambian) ===== */
+    body { background: #1c1109 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABwUlEQVR42tVYPU/DMBCN0bVWCrRZWKJuVVgY+P8/gxXEhhg6JRBSuY1UBkuWa+fsS5xPb3Xt83vnu3fnsKd7iJY8IEuTzps/vvOQ7f0QKP7OgSbCLQQRoCyKOQs8xm3hJK7DElAHSBzP+8f3r19jzeth+/b548CNoYw5oyzDBntJt/pvcbmJB75aOzYfiypLk3mFkI5YXM6Kj5vJTHPADVrdux3fITEdSsBGk5eikY9COSZcPwEbzWjBY6RfUdW7DfDV2pg3gEGjwIU4tXPaGOm324DXTswZqAih50CjYqpJIm6sMkjfEY3kpTBltPE2MVZKRmPOMEcMHYGAnao8RAmnk7hOpbMwRHkfc7Clt9N30cIHTN7QB7434JiXHeSCKFO9DKxZlBigWx+K/av3f4NyU6cAxaiUeVnbkwc+tJi6C6XhixYPGlnbQ+TVqL6YKRs9Nkkl0NftY4gdUeftPsBtzou71eL23qm9/CHQ2fTFjne9jUz3i30/+qHjleFWySObsaKqoyjSZcM2AmN+AulG2H0iTAXRoUgUGUU/q0wy9NZdj/iiqrM0Ub1CY9bNohXV3X+Lr/bqxOK70cW/B/4BF2PwgyPhHCIAAAAASUVORK5CYII=) 0 0 / 192px 96px; image-rendering: pixelated; color: #f3e6d0; }
+    main { background: transparent; }
+    #game { background: #020617; border: 4px solid #8a5a2b; border-radius: 3px; box-shadow: 0 0 0 3px #1a0f07, 0 6px 0 3px #0f0804; }
+    footer { background: #4b2f15 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAB3UlEQVR42tVYvWrDMBBWzA0mweClhVAMzZCle6cO7hww9AXydH2BQqBzM3TqI3RoiymlFEpA2O0UOogqQj9nyZbU+tAQm9Pdd6fT+btMzo5TMmaBq4vT3ptv7p+HbPcTwCf9Ep9puyeEZNME2cN0uLy8N5FBi/BAQqOFiOxnj7i+dxHdJTbhssXfXJ6f0HbPrbAfVVnsmm/TClhC/JfJza4hhJB8drjrm22tqm22taijGNEbR7Y4BzDcFiJOxrU30FSlgF/Z3sWtTbllGE5OYQhKXyl3PQ0xTpBS1c+xaMRvKarJlQCDyR/XswEU9P7gvhJEjy0eD1+8Y4r6VVnwhqt23oBtVL1t2nRKbfT3keK9NUYAMU8/hCRk5DIZO50e/QnAnxP6gfMGxGfzroIjhE4CUxxNfRGksHTa9AWwh+uLFFZlcffwKqV1vVpe3z6qaMEjWfd1MtI3kcGQ0DPY+SyFQEyGn0b90T690cU8s/GCzG6m7RBhbF3Ms74knLrdgc502hSJRGNDUxVwTWfnPy4iYidO7j8AQ0Wm8ecyBzotusxnqRrD8KSKFrQ5Wq+WKjmvykJ6yfZ20OkQKZRy1NlGTS8P3wGb+ok8Noje8TOH/zDmmr3TTiSjnwd+AJOz/ekrus6HAAAAAElFTkSuQmCC) 0 0 / 192px 96px; border-top: 4px solid #1a0f07; box-shadow: inset 0 3px 0 #9a6a3a; }
+    .hint { color: #c8ad86; }
+    #loading { background: #1a0f07 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABwUlEQVR42tVYPU/DMBCN0bVWCrRZWKJuVVgY+P8/gxXEhhg6JRBSuY1UBkuWa+fsS5xPb3Xt83vnu3fnsKd7iJY8IEuTzps/vvOQ7f0QKP7OgSbCLQQRoCyKOQs8xm3hJK7DElAHSBzP+8f3r19jzeth+/b548CNoYw5oyzDBntJt/pvcbmJB75aOzYfiypLk3mFkI5YXM6Kj5vJTHPADVrdux3fITEdSsBGk5eikY9COSZcPwEbzWjBY6RfUdW7DfDV2pg3gEGjwIU4tXPaGOm324DXTswZqAih50CjYqpJIm6sMkjfEY3kpTBltPE2MVZKRmPOMEcMHYGAnao8RAmnk7hOpbMwRHkfc7Clt9N30cIHTN7QB7434JiXHeSCKFO9DKxZlBigWx+K/av3f4NyU6cAxaiUeVnbkwc+tJi6C6XhixYPGlnbQ+TVqL6YKRs9Nkkl0NftY4gdUeftPsBtzou71eL23qm9/CHQ2fTFjne9jUz3i30/+qHjleFWySObsaKqoyjSZcM2AmN+AulG2H0iTAXRoUgUGUU/q0wy9NZdj/iiqrM0Ub1CY9bNohXV3X+Lr/bqxOK70cW/B/4BF2PwgyPhHCIAAAAASUVORK5CYII=) 0 0 / 192px 96px; }
+    .load-title { color: #fde8b8; text-shadow: 3px 3px 0 #1a0f07; }
+    #load-text { color: #e8d3ad; }
+    .load-spinner { border-color: #5a3a1e; border-top-color: #eab308; }
+    button { background: #8a5226; color: #fff3da; text-shadow: 1px 2px 0 rgba(0,0,0,.45); border-radius: 4px; box-shadow: inset 0 3px 0 rgba(255,220,160,.28), inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 0 #1a0f07; }
+    button:active { background: #6d3f1b; transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(0,0,0,.25), 0 1px 0 #1a0f07; }
+    #btn-inv { background: #8a5226; }
+    #btn-inv:active { background: #6d3f1b; }
+    #btn-park-exit, #inv-close, #trade-panel .sq-close, #social-panel .sq-close { background: #5a3a1e; }
+    #btn-park-exit:active { background: #422a15; }
+    /* Paneles: tablón oscuro con marco de hierro y esquinas rectas */
+    #trade-panel, #inv-panel, #social-panel { background: #2b1a0e; border: 4px solid #1a0f07; border-radius: 3px; box-shadow: inset 0 0 0 3px #7a5128, inset 0 0 0 5px #3d2511, 0 -4px 0 #0f0804; color: #f3e6d0; }
+    #social-panel { border-color: #1a0f07; }
+    #trade-panel h2, #inv-panel h2, #social-panel h2 { color: #fde8b8; text-shadow: 2px 2px 0 #1a0f07; }
+    #forge-section, #tailor-section, #healer-section { background: #1d120a !important; border-radius: 3px !important; }
+    #trade-info, .inv-help, .inv-sub, .ore-name, .slot-sub, .shop-tile .eq, .shop-tile .cap, #forge-info, #heal-note, .tl-sub, #tl-msg, #tl-nom, .soc-status, .soc-slot { color: #c8ad86; }
+    .ore-n, .inv-slot, #trade-panel .shop-tile, .soc-btns button, #soc-chat, .soc-who { color: #f3e6d0; }
+    .ore-slot, .inv-slot, #trade-panel .shop-tile, .soc-slot, #tl-nom button, #soc-picker button { background: #1f130a; border: 3px solid #5a3a1e; border-radius: 3px; box-shadow: inset 0 3px 0 rgba(0,0,0,.45); }
+    .ore-slot.empty, .soc-slot { border-color: #6b4423; }
+    .ore-dot { border-radius: 1px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.3); }
+    #trade-panel .shop-tile:active { background: #2e1c0e; }
+    .inv-slot.held { border-color: #fbbf24; }
+    .slot-bar { background: #120a05; }
+    #trade-panel #inv-body { border-bottom-color: #5a3a1e; }
+    #soc-chat, #soc-input { background: #1d120a; border-radius: 3px; border-color: #5a3a1e; color: #f3e6d0; }
+    .soc-btns button, .soc-qty button, .shop-head .swap { background: #5a3a1e; border-radius: 3px; }
+    #org-note { border-radius: 3px; }
+    .tl-pal button.none { background: #1d120a; border-color: #6b4423; }
   </style>
 </head>
 <body>
@@ -738,7 +792,14 @@
       <button id="btn-attack" disabled>👊 Golpear topo</button>
       <button id="btn-inv">🎒 Inventario</button>
     </div>
+    <div class="footer-btns park-btns">
+      <button id="btn-park-exit">⬅ Salir</button>
+      <button id="btn-park-play" disabled>🎡 Jugar</button>
+    </div>
   </footer>
+  <!-- Minijuego del parque: ocupa el lugar del mapa -->
+  <div id="park-toast"></div>
+  <div id="park-game"><iframe id="park-frame" title="Juego del parque"></iframe></div>
 
   <!-- Inventario: hasta 3 picos, toca uno para ponerlo en la mano -->
   <div id="inv-panel">
@@ -966,6 +1027,7 @@
     const edgeCol = function(lado) { return lado === 'derecha' ? COLS - 1 : 0; };
     let VIEW_ROWS = 10;                    // filas visibles (se ajusta a la pantalla)
     const START_COL = ARRIVE_SIDE === 'derecha' || ARRIVE_SIDE === 'izquierda' ? edgeCol(ARRIVE_SIDE) : MAP.inicio;
+    const ROW0_LIBRE = 6;                  // mapa plano: en la capa 4 (fila 0) solo se camina hasta el primer poste (columna 6)
     let MERCHANT_COL = NPCS.length ? NPCS[0].col : -99;       // columna del NPC (comerciante o herrero), en la superficie, fila 0
     const MEAT_DROP = 0.5;                 // probabilidad de que un topo derrotado suelte carne
     const MEAT_PER_NAT = 3;                // carne de topo que paga 1 Natalalita
@@ -1481,7 +1543,7 @@
       const rand = rowRng(worldSeed, r);
       const row = [];
       if (MAP.plano) {   // mapa plano: filas 0 a 3 = aire y césped por donde se camina, el resto tierra fija
-        for (let c = 0; c < COLS; c++) row.push(r <= 3 ? { type: 'empty', hitsLeft: 0, maxHits: 0 } : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
+        for (let c = 0; c < COLS; c++) row.push(r <= 3 ? (r === 0 && c > ROW0_LIBRE ? { type: 'empty', hitsLeft: 0, maxHits: 0, vedado: true } : { type: 'empty', hitsLeft: 0, maxHits: 0 }) : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
         return row;
       }
       for (let c = 0; c < COLS; c++) {
@@ -1649,7 +1711,7 @@
           if (nc < 0 || nc >= COLS || nr < 0 || nr >= grid.length) continue;
           const k = key(nc, nr);
           if (visited.has(k)) continue;
-          if (grid[nr][nc].type !== 'empty') continue;
+          if (grid[nr][nc].type !== 'empty' || grid[nr][nc].vedado) continue;
           visited.add(k);
           prev[k] = cur;
 
@@ -2422,12 +2484,14 @@
     //   'attack' (rojo)  → hay un topo a 1 bloque o menos
     //   'trade'  (verde) → estás cerca del comerciante (y no hay topo al alcance)
     //   null             → deshabilitado
+    let playTxt = '';
     let actionMode = undefined;   // undefined = sin sincronizar con el botón
     function updateAttackBtn() {
       let mode = null;
       if (!gameOver) {
         if (nearestMoleInReach() !== null) mode = 'attack';
         else if (nearMerchant()) mode = 'trade';
+        else if (nearStand()) mode = 'play';
         else if (heldType() === 'cooked') mode = 'eat';   // solo si no se puede golpear ni comerciar
         else if (HEAL[heldType()]) mode = 'heal';          // ídem para curarse
         else if (!soc.open && socNear(SOC_NEAR)) mode = 'social';   // ... ni comer
@@ -2441,7 +2505,8 @@
         b.classList.toggle('heal', mode === 'heal');
         b.classList.toggle('social', mode === 'social');
         b.classList.toggle('explore', mode === 'explore');
-        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : '👊 Golpear topo')));
+        b.classList.toggle('play', mode === 'play');
+        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : '👊 Golpear topo'))));
         b.disabled = (mode === null);
         if (mode === 'explore' && exploreLeft() <= 0) {
           flashHint('¿Qué habrá más allá? Toca Explorar');
@@ -2456,6 +2521,7 @@
         }
       }
 
+      if (actionMode === 'play') updatePlayBtn(); else playTxt = '';
       updateExploreBtn();
       socPeek();
       document.getElementById('btn-attack').classList.toggle('invite', actionMode === 'social' && soc.invite);
@@ -2473,6 +2539,380 @@
       else if (actionMode === 'heal') useHeal();
       else if (actionMode === 'social') openSocial();
       else if (actionMode === 'explore') explore();
+      else if (actionMode === 'play') openPark(nearStandIdx());
+    }
+    // ===== MINIJUEGOS DEL PARQUE =====
+    // Cada puesto tiene su máquina (PARK_JUEGOS). Entrar cuesta 1 moneda.
+    //  · juego_uno: una persona a la vez por puesto, máx. 4 partidas seguidas y luego 4 min de descanso.
+    //  · juego_dos: duelos online con cola (retador / retados). El que pierde sale; el que gana pasa a retador.
+    const PARK_ENTRY = 1, PARK_BET_MAX = 2;
+    const PARK_JUEGOS = ['uno', 'dos', 'uno', 'uno'];      // un juego por puesto (en el orden de PARK.puestos)
+    const UNO_MAX = 4, UNO_CD = 4 * 60 * 1000, UNO_STALE = 15 * 60 * 1000;
+    const DOS_BET_MAX = 3, DOS_WAIT = 60000, DOS_DEFINE = 90000, DUEL_COUNT = 4500, DUEL_MS = 20000, DUEL_LEAD = 25, DUEL_RATE = 14;
+    let parkOpen = false, parkBet = 0, parkFase = '', parkIdx = -1, parkJuego = '', parkLock = false, parkRondas = 0, parkOff = null, parkClosing = false;
+    let tiendas = {};      // espejo en vivo de tiendas/<mundo>
+    const parkBox = document.getElementById('park-game'), parkFrame = document.getElementById('park-frame');
+    function tNow() { return (mp.api && mp.api.now) ? mp.api.now() : Date.now(); }
+    function parkOnline() { return !!(mp.api && mp.api.tiendaTx); }
+    function parkPlace() {
+      const r = canvas.getBoundingClientRect();
+      parkBox.style.left = r.left + 'px'; parkBox.style.top = r.top + 'px';
+      parkBox.style.width = r.width + 'px'; parkBox.style.height = r.height + 'px';
+    }
+    // El recuadro sigue al canvas del mapa en todo momento (el pie de página cambia de tamaño al abrir y el mapa se reacomoda)
+    function parkSeguir() { if (!parkOpen) return; parkPlace(); requestAnimationFrame(parkSeguir); }
+    function parkSend(m) { try { parkFrame.contentWindow.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} }
+    let toastTimer = null;
+    function parkToast(text, ms) {
+      const el = document.getElementById('park-toast');
+      el.textContent = text; el.classList.add('show');
+      clearTimeout(toastTimer); toastTimer = setTimeout(function() { el.classList.remove('show'); }, ms || 2600);
+    }
+    function nearStandIdx() {
+      if (!MAP.plano || gameOver) return -1;
+      const mc = minerCell();
+      if (mc[1] !== 2) return -1;
+      return PARK.puestos.findIndex(function(st) { return mc[0] === st.col - 1 || mc[0] === st.col; });
+    }
+    function nearStand() { return nearStandIdx() >= 0; }
+
+    // --- Estado compartido de las tiendas ---
+    function unoBusy(idx) {
+      const d = tiendas['s' + idx];
+      return (d && d.uid && d.uid !== mp.uid && tNow() - (d.t || 0) < UNO_STALE) ? d : null;
+    }
+    function unoCdLeft(idx) {
+      const t = tiendas.cd && tiendas.cd[mp.uid + '_' + idx];
+      return t ? Math.max(0, t - tNow()) : 0;
+    }
+    function updatePlayBtn() {
+      const idx = nearStandIdx();
+      const b = document.getElementById('btn-attack');
+      let txt = '🎡 Jugar', busy = false;
+      if (idx >= 0 && PARK_JUEGOS[idx] === 'uno') {
+        if (unoBusy(idx)) { txt = '🔒 Ocupada'; busy = true; }
+        else if (unoCdLeft(idx) > 0) { const s = Math.ceil(unoCdLeft(idx) / 1000); txt = '⏳ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); busy = true; }
+      } else if (idx >= 0 && PARK_JUEGOS[idx] === 'dos') {
+        txt = '⚔️ Duelos';
+      }
+      if (txt !== playTxt) { playTxt = txt; b.textContent = txt; }
+      b.classList.toggle('busy', busy);
+    }
+    function parkOnTiendas() { if (parkOpen && parkJuego === 'dos') mesaTick(); }
+
+    // --- Abrir / cerrar ---
+    async function openPark(idx) {
+      if (parkOpen || parkLock || gameOver) return;
+      if (idx == null || idx < 0) return;
+      const juego = PARK_JUEGOS[idx] || 'uno';
+      if (juego === 'dos' && !parkOnline()) { parkToast('Los duelos necesitan conexión'); return; }
+      if (juego === 'uno') {
+        const b = unoBusy(idx);
+        if (b) { parkToast('El ciudadano ' + (b.name || 'otro') + ' está usando esta tienda'); return; }
+        const cd = unoCdLeft(idx);
+        if (cd > 0) { const s = Math.ceil(cd / 1000); parkToast('Descansa ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' para volver a esta tienda'); return; }
+      }
+      if (oreCount('coin') < PARK_ENTRY) { parkToast('Necesitas ' + PARK_ENTRY + ' moneda 🪙 para entrar'); return; }
+      parkLock = true;
+      try {
+        if (juego === 'uno' && parkOnline()) {
+          const r = await mp.api.tiendaTx('s' + idx, function(d) {
+            if (d && d.uid && d.uid !== mp.uid && tNow() - (d.t || 0) < UNO_STALE) return;   // ocupada
+            return { uid: mp.uid, name: mp.name, n: 0, t: tNow() };
+          });
+          if (!r.ok) { parkToast('El ciudadano ' + ((r.val && r.val.name) || 'otro') + ' está usando esta tienda'); return; }
+          parkOff = mp.api.tiendaOnDisc('s' + idx);
+        }
+        if (oreCount('coin') < PARK_ENTRY) { parkToast('Necesitas ' + PARK_ENTRY + ' moneda 🪙 para entrar'); parkSoltar(idx, juego); return; }
+        removeOre('coin', PARK_ENTRY);
+        updateUI();
+        parkOpen = true; parkBet = 0; parkIdx = idx; parkJuego = juego; parkRondas = 0; parkClosing = false;
+        document.body.classList.add('park-open', 'park-pay');
+        document.body.classList.toggle('park-dos', juego === 'dos');
+        parkPlace();
+        parkBox.classList.add('open', 'pago');
+        parkSeguir();
+        document.getElementById('btn-park-play').disabled = false;
+        // Primero la transición del arcade (cobra la entrada); al terminar se carga el minijuego
+        parkFase = 'pagar';
+        parkFrame.style.opacity = 1;
+        parkFrame.src = 'pagar.html';
+      } finally { parkLock = false; }
+    }
+    function parkCargarJuego() {
+      parkFase = 'juego';
+      parkFrame.style.opacity = 0;
+      parkFrame.onload = function() {
+        parkFrame.onload = null;
+        document.body.classList.remove('park-pay');
+        parkFrame.style.opacity = 1;
+        setTimeout(function() { parkBox.classList.remove('pago'); }, 400);
+      };
+      parkFrame.src = parkJuego === 'dos' ? 'juego_dos.html' : 'juego_uno.html';
+    }
+    function parkSoltar(idx, juego) {
+      if (juego === 'uno' && parkOnline()) {
+        if (parkOff) { try { parkOff(); } catch (e) {} parkOff = null; }
+        mp.api.tiendaTx('s' + idx, function(d) { return (d && d.uid === mp.uid) ? null : d; }).catch(function() {});
+      }
+    }
+    function closePark() {
+      if (!parkOpen) return;
+      const idx = parkIdx, juego = parkJuego;
+      parkOpen = false; parkFase = ''; parkClosing = false;
+      parkBox.classList.remove('open', 'pago');
+      document.body.classList.remove('park-open', 'park-pay', 'park-dos');
+      parkFrame.onload = null; parkFrame.style.opacity = 1;
+      parkFrame.src = 'about:blank';
+      if (juego === 'dos') mesaSalir();
+      else parkSoltar(idx, juego);
+      parkIdx = -1; parkJuego = '';
+      updateUI();
+    }
+    document.getElementById('btn-park-exit').addEventListener('click', closePark);
+    document.getElementById('btn-park-play').addEventListener('click', function() { parkSend({ t: 'jugar' }); });
+    window.addEventListener('resize', function() { if (parkOpen) parkPlace(); });
+
+    // --- Mensajes del minijuego ---
+    window.addEventListener('message', function(e) {
+      const d = e.data;
+      if (parkOpen && d && d.juego === 'pagar' && d.t === 'fin' && parkFase === 'pagar' && e.source === parkFrame.contentWindow) { parkCargarJuego(); return; }
+      if (!parkOpen || !d || d.juego !== 'parque' || e.source !== parkFrame.contentWindow) return;
+      if (d.t === 'listo') {
+        parkSend({ t: 'saldo', n: oreCount('coin') });
+        if (parkJuego === 'dos') { mesa.viewJson = ''; mesaTick(); }
+      } else if (d.t === 'estado') {
+        document.getElementById('btn-park-play').disabled = !!d.jugando;
+      } else if (d.t === 'apostar') {
+        const monto = Math.max(1, Math.min(PARK_BET_MAX, Number(d.monto) | 0));
+        if (parkJuego === 'uno' && parkRondas >= UNO_MAX) { parkSend({ t: 'apuesta_no', saldo: oreCount('coin') }); return; }
+        if (oreCount('coin') < monto) { parkSend({ t: 'apuesta_no', saldo: oreCount('coin') }); return; }
+        removeOre('coin', monto);
+        parkBet = monto;
+        updateUI();
+        if (parkJuego === 'uno') {
+          parkRondas++;
+          parkToast('Partida ' + parkRondas + ' de ' + UNO_MAX, 1800);
+          if (parkOnline() && parkIdx >= 0) mp.api.tiendaTx('s' + parkIdx, function(x) { if (!x || x.uid !== mp.uid) return x; x.n = parkRondas; x.t = tNow(); return x; }).catch(function() {});
+        }
+        parkSend({ t: 'apuesta_ok', monto: monto, saldo: oreCount('coin') });
+      } else if (d.t === 'fin' || d.t === 'fin_cpu') {
+        const bet = parkBet; parkBet = 0;
+        if (bet < 1) return;
+        const tier = d.t === 'fin_cpu' ? (d.gane ? 2 : 0) : Math.max(0, Math.min(3, Number(d.sello) | 0));
+        const premio = bet * tier;
+        const guardado = premio > 0 ? addOre('coin', premio) : 0;
+        if (guardado < premio) parkToast('Ranuras de minerales llenas: se perdieron ' + (premio - guardado) + ' 🪙');
+        if (guardado > 0) playGold();
+        updateUI();
+        parkSend({ t: 'pago', apuesta: bet, sello: tier, ganado: guardado, saldo: oreCount('coin') });
+        // juego_uno: tras la cuarta partida, se cierra y empieza el descanso
+        if (parkJuego === 'uno' && parkRondas >= UNO_MAX && !parkClosing) {
+          parkClosing = true;
+          const idx = parkIdx;
+          parkToast('Máximo de ' + UNO_MAX + ' partidas · descanso de 4:00', 3200);
+          if (parkOnline()) mp.api.tiendaSet('cd/' + mp.uid + '_' + idx, tNow() + UNO_CD).catch(function() {});
+          setTimeout(function() { if (parkOpen && parkIdx === idx) closePark(); }, 3200);
+        }
+      } else if (parkJuego === 'dos') {
+        mesaMsg(d);
+      }
+    });
+
+    // ===== Duelos (juego_dos) =====
+    // tiendas/<mundo>/s<i>: p/<uid> {n, o} presentes · ret (uid del retador) · bet · betAt · duelo {id,a,b,bet,t0,pg,w}
+    const mesa = { activo: false, idx: -1, offDisc: null, duelId: '', pagado: false, cobrado: false, offPulso: null, myN: 0, rivalN: 0,
+                   wTimer: null, finAt: 0, retSince: 0, viewJson: '', normBusy: false, tick: null, claiming: false, sent: 0, lastN: 0 };
+    function mesaNorm(d) {
+      d.p = d.p || {};
+      if (d.ret && !d.p[d.ret]) { d.ret = null; d.bet = null; d.betAt = null; }
+      if (d.duelo && !d.duelo.w) {
+        const pa = !!d.p[d.duelo.a], pb = !!d.p[d.duelo.b];
+        if (!pa || !pb) { d.duelo.w = pa ? d.duelo.a : (pb ? d.duelo.b : 'x'); d.duelo.ff = 1; }
+      }
+      if (d.duelo && d.duelo.w === 'x') d.duelo = null;
+      if (!d.ret && !d.duelo) {
+        const ids = Object.keys(d.p).sort(function(a, b) { return (d.p[a].o || 0) - (d.p[b].o || 0); });
+        if (ids.length) { d.ret = ids[0]; d.bet = null; d.betAt = null; }
+      }
+      if (!Object.keys(d.p).length && !d.duelo) return null;
+      return d;
+    }
+    function mesaD() { return tiendas['s' + mesa.idx] || null; }
+    async function mesaUnirse() {
+      if (mesa.activo || parkIdx < 0) return;
+      mesa.activo = true; mesa.idx = parkIdx; mesa.duelId = ''; mesa.retSince = 0; mesa.viewJson = '';
+      const idx = mesa.idx;
+      mesa.offDisc = mp.api.tiendaOnDisc('s' + idx + '/p/' + mp.uid);
+      await mp.api.tiendaTx('s' + idx, function(d) {
+        d = d || {}; d.p = d.p || {};
+        d.p[mp.uid] = { n: mp.name, o: tNow() };
+        return mesaNorm(d);
+      }).catch(function() {});
+      clearInterval(mesa.tick); mesa.tick = setInterval(mesaTick, 250);
+    }
+    async function mesaSalir() {
+      if (!mesa.activo) return;
+      const idx = mesa.idx;
+      mesa.activo = false;
+      clearInterval(mesa.tick); clearTimeout(mesa.wTimer);
+      if (mesa.offPulso) { mesa.offPulso(); mesa.offPulso = null; }
+      if (mesa.offDisc) { try { mesa.offDisc(); } catch (e) {} mesa.offDisc = null; }
+      mesa.duelId = '';
+      try {
+        await mp.api.tiendaTx('s' + idx, function(d) {
+          if (!d) return d;
+          d.p = d.p || {};
+          delete d.p[mp.uid];
+          return mesaNorm(d);
+        });
+      } catch (e) {}
+    }
+    function mesaDuelFase(du) {
+      const now = tNow();
+      if (du.w) return 'fin';
+      if (now < du.t0) return 'cuenta';
+      return 'go';
+    }
+    function mesaTick() {
+      if (!mesa.activo || !parkOpen || parkFase !== 'juego') return;
+      const d = mesaD();
+      if (!d) return;
+      const now = tNow(), me = mp.uid;
+      // Mantener la mesa coherente (alguien se fue, hay que subir al siguiente de la cola…)
+      if (!mesa.normBusy) {
+        const copy = JSON.parse(JSON.stringify(d));
+        if (JSON.stringify(mesaNorm(copy)) !== JSON.stringify(d)) {
+          mesa.normBusy = true;
+          mp.api.tiendaTx('s' + mesa.idx, function(x) { return x ? mesaNorm(x) : x; }).catch(function() {}).then(function() { mesa.normBusy = false; });
+        }
+      }
+      if (!d.p || !d.p[me]) return;
+      const esRet = d.ret === me;
+      if (esRet && !mesa.retSince) mesa.retSince = now;
+      if (!esRet) mesa.retSince = 0;
+      const du = d.duelo || null;
+      let duelObj = null;
+      if (du && (du.a === me || du.b === me)) {
+        const rivalId = du.a === me ? du.b : du.a;
+        // Duelo nuevo: cobro mi parte de la apuesta
+        if (mesa.duelId !== du.id) {
+          mesa.duelId = du.id; mesa.pagado = false; mesa.cobrado = false; mesa.myN = 0; mesa.rivalN = 0; mesa.lastN = 0; mesa.claiming = false;
+          if (du.bet > 0) {
+            if (oreCount('coin') >= du.bet) { removeOre('coin', du.bet); mesa.pagado = true; updateUI(); }
+            else mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id) x.duelo.cancel = me; return x; }).catch(function() {});
+          } else mesa.pagado = true;
+          if (mesa.pagado) mp.api.tiendaSet('s' + mesa.idx + '/duelo/pg/' + me, 1).catch(function() {});
+          if (mesa.offPulso) mesa.offPulso();
+          mesa.offPulso = mp.api.pulsoWatch(du.id, function(v) { mesa.rivalN = Number(v[rivalId]) || 0; mesaPulsosVista(); });
+          mesa.retSince = 0;
+        }
+        if (du.cancel && !du.w) {
+          if (mesa.pagado && du.bet > 0 && !mesa.cobrado) { mesa.cobrado = true; addOre('coin', du.bet); updateUI(); }
+          if (du.a === me) mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id) { x.duelo = null; x.bet = null; x.betAt = null; } return x; }).catch(function() {});
+          parkToast('Duelo cancelado: falta de monedas');
+          mesa.duelId = '';
+        } else {
+          const fase = mesaDuelFase(du);
+          // ¿Alguien ganó?
+          if (fase === 'go' && !du.w && !mesa.claiming) {
+            const diff = mesa.myN - mesa.rivalN;
+            let w = null;
+            if (diff >= DUEL_LEAD) w = me; else if (-diff >= DUEL_LEAD) w = rivalId;
+            else if (now >= du.t0 + DUEL_MS && mesa.myN !== mesa.rivalN) w = mesa.myN > mesa.rivalN ? me : rivalId;
+            if (w) {
+              mesa.claiming = true;
+              mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id && !x.duelo.w) x.duelo.w = w; return x; }).catch(function() {}).then(function() { mesa.claiming = false; });
+            }
+          }
+          // Ya hay ganador: pago y cierre
+          if (du.w && !mesa.cobrado) {
+            mesa.cobrado = true;
+            if (du.w === me) {
+              const nPag = Object.keys(du.pg || {}).length;
+              const pozo = du.bet * Math.max(1, nPag);
+              if (pozo > 0) { const g = addOre('coin', pozo); if (g < pozo) parkToast('Ranuras llenas: se perdieron ' + (pozo - g) + ' 🪙'); else playGold(); updateUI(); }
+            }
+            clearTimeout(mesa.wTimer);
+            mesa.wTimer = setTimeout(function() {
+              if (!mesa.activo) return;
+              if (du.w === me) {
+                mp.api.tiendaTx('s' + mesa.idx, function(x) {
+                  if (!x || !x.duelo || x.duelo.id !== du.id) return x;
+                  x.ret = me; x.bet = null; x.betAt = null; x.duelo = null;
+                  return mesaNorm(x);
+                }).catch(function() {});
+                mp.api.pulsoBorrar(du.id).catch(function() {});
+                mesa.duelId = ''; mesa.retSince = tNow();
+                mesa.viewJson = '';
+              } else {
+                parkToast('Perdiste el duelo', 2200);
+                mp.api.pulsoBorrar(du.id).catch(function() {});
+                closePark();
+              }
+            }, 3500);
+          }
+          const nPg = Object.keys(du.pg || {}).length;
+          duelObj = { fase: fase, ms: Math.max(0, du.t0 - now), dur: DUEL_MS, usado: Math.max(0, now - du.t0), bet: du.bet, pozo: du.bet * Math.max(1, nPg),
+                      lead: DUEL_LEAD, w: du.w ? (du.w === me ? 'yo' : 'rival') : null, ff: !!du.ff,
+                      rivalName: ((d.p[rivalId] && d.p[rivalId].n) || 'Rival') };
+        }
+      }
+      // Tiempo de espera del retador sin rival
+      let espera = null;
+      if (esRet && !du) {
+        const base = d.bet != null ? (d.betAt || mesa.retSince) : mesa.retSince;
+        const lim = d.bet != null ? DOS_WAIT : DOS_DEFINE;
+        espera = Math.max(0, base + lim - now);
+        if (espera <= 0 && mesa.retSince) {
+          parkToast(d.bet != null ? 'Nadie aceptó tu reto' : 'Tiempo agotado', 2400);
+          closePark();
+          return;
+        }
+      }
+      // Vista para el minijuego
+      const ids = Object.keys(d.p).filter(function(u) { return u !== d.ret; }).sort(function(a, b) { return (d.p[a].o || 0) - (d.p[b].o || 0); });
+      const view = {
+        t: 'mesa', rol: esRet ? 'retador' : 'retado', hayDuelo: !!du,
+        ret: d.ret ? { nombre: (d.p[d.ret] && d.p[d.ret].n) || 'Retador', bet: d.bet == null ? null : d.bet } : null,
+        cola: ids.map(function(u) { return { nombre: d.p[u].n || 'Minero', yo: u === me }; }),
+        espera: espera === null ? null : Math.ceil(espera / 1000),
+        duelo: duelObj, betMax: DOS_BET_MAX, saldo: oreCount('coin')
+      };
+      const js = JSON.stringify(view);
+      if (js !== mesa.viewJson) { mesa.viewJson = js; parkSend(view); }
+    }
+    function mesaPulsosVista() { parkSend({ t: 'pulsos', yo: mesa.myN, rival: mesa.rivalN }); }
+    function mesaMsg(d) {
+      if (d.t === 'modo') {
+        if (d.modo === 'duelo') mesaUnirse(); else mesaSalir();
+      } else if (d.t === 'definir') {
+        const monto = Math.max(0, Math.min(DOS_BET_MAX, Number(d.monto) | 0));
+        const dd = mesaD();
+        if (!dd || dd.ret !== mp.uid || dd.duelo) return;
+        if (oreCount('coin') < monto) { parkToast('No te alcanzan las monedas'); return; }
+        mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.ret === mp.uid && !x.duelo) { x.bet = monto; x.betAt = tNow(); } return x; }).catch(function() {});
+      } else if (d.t === 'aceptar') {
+        const dd = mesaD();
+        if (!dd || dd.ret === mp.uid || dd.bet == null || dd.duelo) return;
+        if (oreCount('coin') < dd.bet) { parkToast('Necesitas ' + dd.bet + ' 🪙 para aceptar'); return; }
+        mp.api.tiendaTx('s' + mesa.idx, function(x) {
+          if (!x || !x.ret || x.ret === mp.uid || x.bet == null || x.duelo || !x.p || !x.p[mp.uid]) return;
+          x.duelo = { id: mp.uid.slice(0, 5) + tNow(), a: x.ret, b: mp.uid, bet: x.bet, t0: tNow() + DUEL_COUNT };
+          return x;
+        }).then(function(r) { if (!r.ok) parkToast('El reto ya no está disponible'); }).catch(function() {});
+      } else if (d.t === 'pulso') {
+        const dd = mesaD();
+        if (!dd || !dd.duelo || dd.duelo.id !== mesa.duelId || dd.duelo.w) return;
+        const t = tNow(), du = dd.duelo;
+        if (t < du.t0) return;
+        const n = Math.max(0, Number(d.n) | 0);
+        const tope = Math.floor((t - du.t0) / 1000 * DUEL_RATE) + 4;
+        mesa.myN = Math.min(n, tope, mesa.myN + 8);
+        if (mesa.sent < t - 110) { mesa.sent = t; mp.api.pulsoSet(du.id, mesa.myN).catch(function() {}); }
+        else { clearTimeout(mesa.pTimer); mesa.pTimer = setTimeout(function() { mp.api.pulsoSet(du.id, mesa.myN).catch(function() {}); }, 120); }
+        mesaPulsosVista();
+      }
     }
 
     // ===== EXPLORAR: llegar al borde de la superficie y tocar el botón (una vez cada 3 minutos) =====
@@ -2506,7 +2946,7 @@
     function drawExits() {
       const t = performance.now() / 1000;
       MAP.salidas.forEach(function(e) {
-        const x0 = edgeCol(e.lado) * TILE, cx = x0 + TILE / 2, fy = TILE;   // fy = el suelo
+        const x0 = edgeCol(e.lado) * TILE, cx = x0 + TILE / 2, fy = MAP.plano ? TILE * 3 : TILE;   // fy = el suelo (en el parque, el inicio del paseo)
         // Solo se ve a 3 bloques o menos (en el mapa uno, siempre que estés en la superficie)
         const vis = (MAP_ID === 'uno' && miner.row === 0) ? 1 : Math.max(0, Math.min(1, (3.6 * TILE - Math.abs(miner.x - cx)) / (0.6 * TILE)));
         if (vis <= 0.01) return;
@@ -3762,11 +4202,12 @@
       const y = screenY + Math.round(camY);
 
       const col = Math.floor((x + Math.round(camX)) / TILE);
-      const row = MAP.plano ? Math.max(0, Math.min(3, Math.floor(y / TILE))) : Math.floor(y / TILE);   // en el mapa plano, tocar el cielo o el césped = caminar hacia ahí
+      let row = MAP.plano ? Math.max(0, Math.min(3, Math.floor(y / TILE))) : Math.floor(y / TILE);   // en el mapa plano, tocar el cielo o el césped = caminar hacia ahí
 
       if (col < 0 || col >= COLS || row < 0 || row >= grid.length) return;
 
-      const cell = grid[row][col];
+      let cell = grid[row][col];
+      if (cell.vedado) { row = 1; cell = grid[row][col]; }   // la capa 4 no se camina más allá del primer poste: se va a la capa 3
 
       // Con dinamita en la mano, tocar tu propia casilla (estando quieto) la coloca a tus pies
       if (heldType() === 'dynamite' && !isMoving() && col === miner.col && row === miner.row) {
@@ -4238,17 +4679,299 @@
     }
 
     // Césped pequeño sobre los bloques de la capa 1: solo estético, como una alfombra que se funde con la tierra
+    // ===== DECORACIÓN DEL PARQUE (mapa plano) =====
+    // Todo con cuadritos (pixel art). Las posiciones son columnas (bloques) desde el borde izquierdo; cámbialas aquí.
+    const PARK = {
+      arco: 3.5,
+      rueda: 14.5, carrusel: 23.5, carpa: 31.5, montana: [37.5, 49.6],
+      farolas: [6.5, 12.5, 18.5, 24.5, 30.5, 36.5, 42.5, 48.5],
+      arboles: [16, 28, 40],
+      arbustos: [1.0, 10.5, 17.0, 23.0, 29.0, 40.5, 49.3],
+      puestos: [{ col: 10, color: '#ef4444' }, { col: 22, color: '#3b82f6' }, { col: 34, color: '#22c55e' }, { col: 46, color: '#a855f7' }]   // entre farolas 1-2, 3-4, 5-6 y 7-8
+    };
+    const PK_COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#eab308'];
+    const PK_FONT = {
+      P: ['####.', '#...#', '####.', '#....', '#....'], A: ['.###.', '#...#', '#####', '#...#', '#...#'],
+      R: ['####.', '#...#', '####.', '#..#.', '#...#'], Q: ['.###.', '#...#', '#.#.#', '#..#.', '.##.#'],
+      U: ['#...#', '#...#', '#...#', '#...#', '.###.'], E: ['#####', '#....', '####.', '#....', '#####']
+    };
+    function pkU() { return Math.max(3, Math.round(TILE / 10)); }
+    function pkR(x, y, w, h, col) {   // rectángulo alineado a la cuadrícula de píxeles
+      const u = pkU();
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.round(x / u) * u, Math.round(y / u) * u, Math.max(u, Math.round(w / u) * u), Math.max(u, Math.round(h / u) * u));
+    }
+    function pkLine(x0, y0, x1, y1, col) {
+      const u = pkU();
+      const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / u));
+      ctx.fillStyle = col;
+      for (let i = 0; i <= n; i++) {
+        ctx.fillRect(Math.round((x0 + (x1 - x0) * i / n) / u) * u, Math.round((y0 + (y1 - y0) * i / n) / u) * u, u, u);
+      }
+    }
+    function pkSeen(x0, x1) { return x1 > camX - 8 && x0 < camX + canvas.width + 8; }
+    function pkStripes(l, r, y, h, a, b) {   // franjas verticales alternadas
+      const u = pkU();
+      for (let x = Math.round(l / u) * u, i = 0; x < r; x += u * 2, i++) pkR(x, y, Math.min(u * 2, r - x), h, i % 2 ? b : a);
+    }
+
+    function drawFerris(cx, R, t) {
+      const u = pkU(), ground = TILE + u * 2, cy = ground - R - u * 3;
+      pkLine(cx - R * 0.62, ground, cx, cy, '#64748b'); pkLine(cx + R * 0.62, ground, cx, cy, '#64748b');
+      pkLine(cx - R * 0.62 + u, ground, cx + u, cy, '#94a3b8'); pkLine(cx + R * 0.62 - u, ground, cx - u, cy, '#94a3b8');
+      const a0 = t * 0.18, N = 8;
+      for (let i = 0; i < N; i++) {
+        const a = a0 + i * Math.PI * 2 / N;
+        pkLine(cx, cy, cx + Math.cos(a) * R, cy + Math.sin(a) * R, '#cbd5e1');
+      }
+      const steps = Math.round(R * 2 * Math.PI / u);
+      for (let i = 0; i < steps; i++) {
+        const a = i / steps * Math.PI * 2;
+        pkR(cx + Math.cos(a) * R, cy + Math.sin(a) * R, u, u, (i + Math.floor(t * 3)) % 4 === 0 ? '#fde047' : '#e2e8f0');
+        pkR(cx + Math.cos(a) * R * 0.5, cy + Math.sin(a) * R * 0.5, u, u, '#94a3b8');
+      }
+      for (let i = 0; i < N; i++) {   // góndolas: cuelgan siempre derechas
+        const a = a0 + i * Math.PI * 2 / N, gx = cx + Math.cos(a) * R, gy = cy + Math.sin(a) * R;
+        pkR(gx, gy, u, u * 2, '#475569');
+        pkR(gx - u, gy + u * 2, u * 3, u * 3, PK_COLORS[i % PK_COLORS.length]);
+        pkR(gx - u, gy + u * 2, u * 3, u, 'rgba(255,255,255,0.45)');
+      }
+      pkR(cx - u, cy - u, u * 3, u * 3, '#f1f5f9'); pkR(cx, cy, u, u, '#ef4444');
+    }
+    function drawBigTop(cx, t) {
+      const u = pkU(), base = TILE + u * 2, w = TILE * 5, l = cx - w / 2, bodyH = TILE * 1.0, roofH = TILE * 1.5;
+      pkStripes(l, l + w, base - bodyH, bodyH, '#ef4444', '#fff7ed');
+      pkR(l, base - bodyH, w, u, '#b91c1c');
+      const rows = Math.round(roofH / u);
+      for (let k = 0; k < rows; k++) {
+        const half = (w / 2) * (1 - k / rows) + u, y = base - bodyH - (k + 1) * u;
+        pkStripes(cx - half, cx + half, y, u, k % 6 < 3 ? '#dc2626' : '#ef4444', k % 6 < 3 ? '#fde68a' : '#fff7ed');
+      }
+      pkR(cx - u, base - bodyH - roofH - u * 4, u, u * 5, '#78350f');   // mástil y banderín
+      const wave = Math.round(Math.sin(t * 4)) * u;
+      pkR(cx, base - bodyH - roofH - u * 4, u * 3, u * 2 + wave, '#facc15');
+      pkR(cx - u * 2, base - u * 5, u * 5, u * 5, '#450a0a');   // entrada
+      pkR(cx - u, base - u * 7, u * 3, u * 2, '#450a0a');
+    }
+    function drawCarousel(cx, t) {
+      const u = pkU(), base = TILE + u * 2, w = TILE * 3, l = cx - w / 2, canopyY = base - TILE * 1.5;
+      pkR(l, base - u * 2, w, u * 2, '#7c3aed'); pkR(l, base - u * 2, w, u, '#a78bfa');
+      for (let i = 0; i < 4; i++) {
+        const px = l + u * 2 + i * (w - u * 5) / 3;
+        pkR(px, canopyY, u, base - canopyY - u * 2, '#fcd34d');
+        const hy = Math.round(Math.sin(t * 2.2 + i * 1.6) * u);
+        pkR(px - u, base - u * 6 + hy, u * 3, u * 2, i % 2 ? '#f8fafc' : '#92400e');
+        pkR(px + u, base - u * 7 + hy, u, u * 2, i % 2 ? '#f8fafc' : '#92400e');
+      }
+      pkR(cx - u, canopyY, u * 2, base - canopyY - u * 2, '#fde68a');
+      const rows = Math.round(TILE * 0.9 / u);
+      for (let k = 0; k < rows; k++) {
+        const half = (w / 2 + u) * (1 - k / rows);
+        pkStripes(cx - half, cx + half, canopyY - (k + 1) * u, u, '#ec4899', '#fdf2f8');
+      }
+      pkR(cx - u, canopyY - TILE * 0.9 - u * 3, u, u * 3, '#fcd34d');
+      pkR(l - u, canopyY, w + u * 2, u, '#be185d');
+    }
+    function drawCoaster(x0, x1, t) {
+      const u = pkU(), ground = TILE + u * 2;
+      const hAt = function(x) { const s = (x - x0) / TILE; return u * 3 + TILE * (0.5 + 1.6 * Math.pow(Math.abs(Math.sin(s * 0.62 + 0.4)), 0.9)); };
+      for (let x = x0; x < x1; x += u) {
+        const y = ground - hAt(x);
+        pkR(x, y, u, u, '#8aa2c8');
+        if (Math.round((x - x0) / u) % 3 === 0) pkR(x, y + u, u, ground - y - u, '#a9bad6');
+      }
+      const p = (t * 0.1) % 1, cx = x0 + (x1 - x0) * p;
+      pkR(cx, ground - hAt(cx) - u * 2, u * 3, u * 2, '#f87171'); pkR(cx + u * 3, ground - hAt(cx + u * 3) - u * 2, u * 3, u * 2, '#fbbf24');
+    }
+    function drawBalloons(cx, y, t, k) {
+      const u = pkU();
+      for (let i = 0; i < 3; i++) {
+        const bx = cx + (i - 1) * u * 3 + Math.round(Math.sin(t * 0.9 + k + i) * u), by = y + Math.round(Math.sin(t * 1.3 + k * 2 + i * 1.7) * u * 1.5) + (i === 1 ? -u * 2 : 0);
+        const col = PK_COLORS[(k * 3 + i * 2) % PK_COLORS.length];
+        pkR(bx, by, u * 3, u * 4, col); pkR(bx + u, by - u, u, u, col); pkR(bx + u, by + u * 4, u, u, col);
+        pkR(bx, by + u, u, u, 'rgba(255,255,255,0.5)');
+        pkLine(bx + u, by + u * 5, cx, y + u * 12, '#e2e8f0');
+      }
+    }
+    function drawParkBack() {
+      const t = performance.now() / 1000;
+      if (pkSeen(PARK.montana[0], PARK.montana[1] * TILE + TILE)) drawCoaster(PARK.montana[0] * TILE, PARK.montana[1] * TILE, t);
+      if (pkSeen((PARK.carpa - 3) * TILE, (PARK.carpa + 3) * TILE)) drawBigTop((PARK.carpa + 0.5) * TILE, t);
+      if (pkSeen((PARK.carrusel - 2) * TILE, (PARK.carrusel + 2) * TILE)) drawCarousel((PARK.carrusel + 0.5) * TILE, t);
+      if (pkSeen((PARK.rueda - 3.5) * TILE, (PARK.rueda + 4.5) * TILE)) drawFerris((PARK.rueda + 0.5) * TILE, TILE * 2.7, t);
+    }
+
+    function drawStand(cx, color, t) {
+      const u = pkU(), base = 2 * TILE, w = TILE * 2.1, l = cx - w / 2, h = TILE * 1.6, top = base - h;
+      pkR(l, top, w, h, '#b45309');                                   // pared de madera
+      for (let x = l; x < l + w; x += u * 3) pkR(x, top, u, h, '#92400e');
+      pkR(l + u * 2, top + u * 5, w - u * 4, h - u * 11, '#1e293b');   // hueco con premios
+      for (let i = 0; i < 4; i++) {
+        pkR(l + u * 3 + i * u * 4, top + u * 9, u * 2, u * 2, PK_COLORS[(i * 2 + Math.round(cx / TILE)) % PK_COLORS.length]);
+      }
+      pkR(l + u * 2, top + u * 11, w - u * 4, u, '#78350f');
+      pkR(l - u, base - u * 5, w + u * 2, u * 5, '#92400e');           // mostrador
+      pkR(l - u, base - u * 5, w + u * 2, u, '#d97706');
+      pkStripes(l - u * 2, l + w + u * 2, top - u * 2, u * 4, color, '#fff7ed');   // toldo a rayas
+      for (let x = l - u * 2, i = 0; x < l + w + u * 2; x += u * 2, i++) if (i % 2) pkR(x, top + u * 2, u * 2, u, color); else pkR(x, top + u * 2, u * 2, u, '#fff7ed');
+      pkR(l - u * 2, top - u * 3, w + u * 4, u, color);
+      pkR(cx - u * 2, top - u * 7, u * 5, u * 4, '#fef3c7');           // letrero con estrella
+      pkR(cx, top - u * 6, u, u * 2, color); pkR(cx - u, top - u * 5, u * 3, u, color);
+      pkR(l - u * 2, top + u * 3, u, u * 2, Math.sin(t * 5 + cx) > 0 ? '#fde047' : '#facc15');
+      pkR(l + w + u, top + u * 3, u, u * 2, Math.sin(t * 5 + cx + 2) > 0 ? '#fde047' : '#facc15');
+    }
+    function drawTree(cx, k) {
+      const u = pkU(), base = 2 * TILE;
+      pkR(cx - u, base - TILE * 0.9, u * 2, TILE * 0.9, '#7c4a21'); pkR(cx + u, base - TILE * 0.9, u, TILE * 0.9, '#5b3416');
+      const prof = [3, 5, 6, 7, 7, 7, 6, 5, 3], top = base - TILE * 0.85 - prof.length * u;
+      for (let j = 0; j < prof.length; j++) {
+        for (let i = -prof[j]; i < prof[j]; i++) {
+          const hh = cellHash(i + k * 9, j, 61) % 10;
+          pkR(cx + i * u, top + j * u, u, u, (i + j < -2 && hh < 6) ? '#58c25c' : (i - j > 2 || j > 6) && hh < 7 ? '#1f6f2e' : (hh === 0 ? '#3b9a43' : '#2f8f3a'));
+        }
+      }
+      pkR(cx + u * 2, top + u * 3, u, u, '#ef4444'); pkR(cx - u * 3, top + u * 5, u, u, '#fbbf24');   // frutitas
+    }
+    function drawBush(cx, k) {
+      const u = pkU(), base = 2 * TILE - u;
+      const prof = [2, 4, 5, 5];
+      for (let j = 0; j < prof.length; j++) for (let i = -prof[j]; i < prof[j]; i++) {
+        const hh = cellHash(i + k * 7, j, 62) % 10;
+        pkR(cx + i * u, base - (prof.length - j) * u, u, u, hh < 3 ? '#58c25c' : (j > 2 && hh < 6 ? '#1f6f2e' : '#2f8f3a'));
+      }
+      pkR(cx + u, base - u * 3, u, u, '#f472b6'); pkR(cx - u * 2, base - u * 2, u, u, '#fde047');
+    }
+    function drawFence(l, r) {
+      const u = pkU(), y = TILE + TILE * 0.62, h = u * 6, step = u * 4;
+      // La cerca se corta ante cada puesto y termina siempre en un palo vertical entero
+      const cuts = PARK.puestos.map(function(st) { const c = st.col * TILE, half = TILE * 1.05 + u * 2; return [c - half, c + half]; }).sort(function(a, b) { return a[0] - b[0]; });
+      const segs = []; let from = 0;
+      cuts.forEach(function(c) { segs.push([from, c[0]]); from = c[1]; });
+      segs.push([from, COLS * TILE]);
+      segs.forEach(function(sg) {
+        if (sg[1] < l || sg[0] > r) return;
+        const first = Math.ceil(sg[0] / step) * step, last = Math.floor((sg[1] - u * 2) / step) * step;
+        if (last < first) return;
+        pkR(first, y + u, last - first + u * 2, u, '#cbd5e1'); pkR(first, y + u * 4, last - first + u * 2, u, '#cbd5e1');
+        for (let x = Math.max(first, Math.floor(l / step) * step); x <= last && x < r; x += step) {
+          pkR(x, y, u * 2, h, '#f8fafc'); pkR(x, y - u, u, u, '#f8fafc'); pkR(x + u, y, u, h, '#e2e8f0');
+        }
+      });
+    }
+    function drawLamp(cx) {
+      const u = pkU(), base = 2 * TILE, h = TILE * 3.3;
+      pkR(cx - u, base - u * 2, u * 3, u * 2, '#1e293b');
+      pkR(cx, base - h, u, h, '#334155');
+      pkR(cx - u * 2, base - h - u * 4, u * 5, u * 4, '#fde047'); pkR(cx - u * 2, base - h - u * 5, u * 5, u, '#1e293b'); pkR(cx - u, base - h - u * 3, u, u, '#fff7ed');
+    }
+    function drawBunting(x0, x1, t) {
+      const u = pkU(), top = 2 * TILE - TILE * 3.3 - u * 3, sag = TILE * 0.45;
+      const n = Math.round((x1 - x0) / (u * 3));
+      for (let i = 0; i <= n; i++) {
+        const s = i / n, x = x0 + (x1 - x0) * s, y = top + Math.sin(s * Math.PI) * sag;
+        pkR(x, y, u, u, '#475569');
+        if (i % 2 === 0 && i > 0 && i < n) {
+          const w = Math.round(Math.sin(t * 2.5 + i) * 0.6) * u, col = PK_COLORS[(i / 2) % PK_COLORS.length];
+          pkR(x - u, y + u, u * 3, u, col); pkR(x, y + u * 2 + w, u, u, col);
+        }
+      }
+    }
+    function drawArch(cx, t) {
+      const u = pkU(), half = TILE * 1.65;
+      const baseL = 2 * TILE, baseR = 4 * TILE;      // pata izquierda: empieza en la capa 3 · pata derecha: en la capa 1
+      const topL = -TILE * 0.9, topR = TILE * 0.5;   // el cartel baja de izquierda a derecha y une las dos patas
+      const legs = [{ x: cx - half - u * 2, base: baseL, top: topL }, { x: cx + half - u * 2, base: baseR, top: topR }];
+      legs.forEach(function(g) {
+        for (let y = g.base - u * 2, i = 0; y > g.top; y -= u * 2, i++) pkR(g.x, y, u * 4, u * 2, i % 2 ? '#fff7ed' : '#ef4444');
+        pkR(g.x - u, g.base - u * 2, u * 6, u * 2, '#7c2d12');
+      });
+      const bx = legs[0].x, bw = legs[1].x + u * 4 - bx, bh = u * 11;
+      const offAt = function(x) { return Math.round(((x - bx) / bw * (topR - topL)) / u) * u; };
+      const yTop = topL - u * 2;
+      for (let x = bx; x < bx + bw; x += u) {
+        const y = yTop + offAt(x), edge = x < bx + u || x >= bx + bw - u;
+        pkR(x, y, u, bh, '#fde047');
+        if (!edge) pkR(x, y + u, u, bh - u * 2, '#6d28d9');
+        const k = Math.round((x - bx) / u);
+        if (!edge && k % 3 === 1) {
+          const on = (Math.floor(t * 3) + Math.round(k / 3)) % 2 === 0;
+          pkR(x, y, u, u, on ? '#fff7ed' : '#f59e0b'); pkR(x, y + bh - u, u, u, on ? '#f59e0b' : '#fff7ed');
+        }
+      }
+      const word = 'PARQUE', lw = word.length * 6 * u - u, lx = bx + (bw - lw) / 2;
+      for (let k = 0; k < word.length; k++) {
+        PK_FONT[word[k]].forEach(function(row, j) {
+          for (let i = 0; i < 5; i++) if (row[i] === '#') {
+            const x = lx + k * 6 * u + i * u;
+            pkR(x, yTop + offAt(lx + k * 6 * u + u * 2) + u * 3 + j * u, u, u, '#fde047');   // cada letra baja entera, sin deformarse
+          }
+        });
+      }
+    }
+    // Capas del parque: de abajo hacia arriba, 1 = fila 3 (césped de abajo), 2 = paseo, 3 = césped de atrás, 4 = horizonte.
+    // Los puestos, árboles, farolas, arbustos y la cerca se dibujan DESPUÉS de los personajes, pero solo la parte de arriba del
+    // suelo (hasta el borde de la capa 3), así que tapan a quien esté en las capas 3 y 4 y quien esté en las capas 1 y 2 pasa por delante.
+    function drawParkProps() {
+      const t = performance.now() / 1000;
+      PARK.arboles.forEach(function(a, k) { if (pkSeen(a * TILE - 60, a * TILE + 60)) drawTree(a * TILE, k); });
+      PARK.farolas.forEach(function(f) { const x = (f + 0.5) * TILE; if (pkSeen(x - 10, x + 10)) drawLamp(x); });
+      drawFence(camX - 8, camX + canvas.width + 8);   // la cerca va por delante de los árboles y de las farolas
+      PARK.arbustos.forEach(function(b, k) { if (pkSeen(b * TILE - 40, b * TILE + 40)) drawBush(b * TILE, k); });
+      PARK.puestos.forEach(function(s) { if (pkSeen((s.col - 1.5) * TILE, (s.col + 1.5) * TILE)) drawStand(s.col * TILE, s.color, t); });
+      PARK.farolas.forEach(function(f, i) {
+        if (i >= PARK.farolas.length - 1) return;
+        const x = (f + 0.5) * TILE, x1 = (PARK.farolas[i + 1] + 0.5) * TILE;
+        if (!pkSeen(x, x1)) return;
+        drawBunting(x + pkU() / 2, x1 + pkU() / 2, t);
+        if (i % 2 === 0) {   // globos atados al cordel, a mitad de camino entre dos farolas
+          const u = pkU(), ay = 2 * TILE - TILE * 3.3 - u * 3 + TILE * 0.45;
+          drawBalloons((x + x1) / 2 + u / 2, ay - u * 12, t, i);
+        }
+      });
+    }
+    function drawParkArch() {
+      const t = performance.now() / 1000;
+      if (pkSeen((PARK.arco - 2.5) * TILE, (PARK.arco + 2.5) * TILE)) {
+        drawArch(PARK.arco * TILE, t);
+        const u = pkU(), lx = PARK.arco * TILE - TILE * 1.65 - u * 2;   // la cerca pasa por delante de la pata izquierda del cartel
+        ctx.save();
+        ctx.beginPath(); ctx.rect(lx - u * 2, TILE, u * 8, TILE * 1.2); ctx.clip();
+        drawFence(camX - 8, camX + canvas.width + 8);
+        ctx.restore();
+      }
+    }
+    function drawParkOver() {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(camX - 20, camY - 40, canvas.width + 40, 2 * TILE - (camY - 40));
+      ctx.clip();
+      drawParkProps();
+      ctx.restore();
+    }
+
     // Mapa plano: bloque de césped por el que se camina (píxeles claros y oscuros sobre verde)
     function drawPasto(c, r, x, y) {
       const P = Math.max(4, Math.round(TILE / 8));
       const n = Math.ceil(TILE / P);
-      ctx.fillStyle = '#48a245';
+      const path = r === 2;   // la fila del medio es el paseo de arena
+      ctx.fillStyle = path ? '#d8b87a' : '#48a245';
       ctx.fillRect(x, y, TILE, TILE);
       for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
           const h = cellHash(c * 16 + i, r * 16 + j, 31) % 100;
-          if (h < 20) ctx.fillStyle = '#5cb857'; else if (h >= 82) ctx.fillStyle = '#3b8f3a'; else continue;
+          if (path) { if (h < 20) ctx.fillStyle = '#e6cc94'; else if (h >= 84) ctx.fillStyle = '#c4a063'; else continue; }
+          else if ((r === 1 && j === n - 1) || (r === 3 && j === 0)) {   // el borde del paseo se mete un poco en el césped
+            if (h < 45) ctx.fillStyle = '#d8b87a'; else if (h < 60) ctx.fillStyle = '#e6cc94'; else if (h >= 82) ctx.fillStyle = '#3b8f3a'; else continue;
+          }
+          else if (h < 20) ctx.fillStyle = '#5cb857'; else if (h >= 82) ctx.fillStyle = '#3b8f3a'; else continue;
           ctx.fillRect(x + i * P, y + j * P, Math.min(P, x + TILE - (x + i * P)), Math.min(P, y + TILE - (y + j * P)));
+        }
+      }
+      if (!path) {   // florcitas sueltas
+        const fh = cellHash(c, r, 51);
+        if (fh % 100 < 45 && n > 3) {
+          ctx.fillStyle = ['#f43f5e', '#facc15', '#f8fafc', '#f472b6', '#60a5fa'][(fh >>> 4) % 5];
+          ctx.fillRect(x + (1 + (fh >>> 8) % (n - 2)) * P, y + (1 + (fh >>> 16) % (n - 3)) * P, P, P);
         }
       }
     }
@@ -4320,6 +5043,7 @@
       ctx.translate(-Math.round(camX), -Math.round(camY));
 
       drawSky();
+      if (MAP.plano) drawParkBack();
 
       // Bloques (solo las filas visibles)
       const firstRow = Math.max(0, Math.floor(camY / TILE));
@@ -4462,6 +5186,7 @@
       // (ya no se cruza solo: en el borde aparece el botón Explorar)
       drawRemotePlayers();
       drawMiner(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined);
+      if (MAP.plano) { drawParkOver(); drawParkArch(); }   // el cartel va por encima de todo
 
       // Niebla: en la superficie (altura 0) no se ve lo que hay desde la capa 1 hacia abajo.
       // Se disipa suavemente al entrar a la capa 1.
@@ -4730,6 +5455,7 @@
       mp.api = api;
       mp.uid = api.uid;
       mp.name = PERFIL ? PERFIL.nombre : 'Minero ' + String(api.uid).slice(0, 3).toUpperCase();
+      if (MAP.plano && api.tiendasWatch) api.tiendasWatch(function(v) { tiendas = v; parkOnTiendas(); });
       loadingStage('Buscando partida…');
       api.joinWorld().then(function(w) {
         if (offlineMode) return;
@@ -5338,6 +6064,26 @@
           return function() { offs.forEach(function(f) { f(); }); };
         },
         sendPlayer: function(data) { return rset(meR, clean(data)); },
+        // --- Tiendas del parque (ocupación de máquinas, cola de duelos y pulsos) ---
+        now: serverNow,
+        tiendasWatch: function(cb) { return onValue(rref(rdb, 'tiendas/' + WORLD_ID), function(sn) { cb(sn.val() || {}); }); },
+        tiendaTx: async function(rel, fn) {
+          let val;
+          const res = await rtdbTx(rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel), function(d) { val = fn(d); return val; });
+          return { ok: res.committed, val: res.snapshot.val() };
+        },
+        tiendaSet: function(rel, v) { return rset(rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel), clean(v)); },
+        tiendaRemove: function(rel) { return rremove(rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel)); },
+        // Se borra solo si me desconecto; devuelve una función que cancela esa orden
+        tiendaOnDisc: function(rel) {
+          const r = rref(rdb, 'tiendas/' + WORLD_ID + '/' + rel);
+          onDisconnect(r).remove();
+          return function() { onDisconnect(r).cancel(); };
+        },
+        // Pulsos del duelo (un contador por jugador); lo escuchan solo los dos duelistas
+        pulsoSet: function(id, n) { return rset(rref(rdb, 'pulsos/' + WORLD_ID + '/' + id + '/' + uid), n); },
+        pulsoWatch: function(id, cb) { return onValue(rref(rdb, 'pulsos/' + WORLD_ID + '/' + id), function(sn) { cb(sn.val() || {}); }); },
+        pulsoBorrar: function(id) { return rremove(rref(rdb, 'pulsos/' + WORLD_ID + '/' + id + '/' + uid)); },
         // Al salir: borra mi registro y, si era el último, marca el mundo como vacío para que el próximo reinicie
         leave: function(lastOne) {
           const jobs = [rremove(meR)];
