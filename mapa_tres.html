@@ -228,6 +228,9 @@
     .park-btns { display: none; }
     body.park-open .footer-btns { display: none; }
     body.park-open .footer-btns.park-btns { display: flex; }
+    body.park-pay .footer-btns.park-btns { display: none; }
+    #park-game.pago { background: #264a37; }
+    #park-game iframe { transition: opacity .35s; }
     #btn-park-exit { background: #475569; }
     #btn-park-exit:active { background: #334155; }
     #btn-park-play { background: #ec4899; }
@@ -2499,7 +2502,7 @@
     // ===== MINIJUEGO DEL PARQUE (juego_uno.html dentro del mapa) =====
     // Entrar cuesta 1 moneda; dentro se apuestan 1 o 2. El sello final (×0 a ×3) multiplica la apuesta.
     const PARK_ENTRY = 1, PARK_BET_MAX = 2;
-    let parkOpen = false, parkBet = 0;
+    let parkOpen = false, parkBet = 0, parkFase = '';
     const parkBox = document.getElementById('park-game'), parkFrame = document.getElementById('park-frame');
     function parkPlace() {
       const r = canvas.getBoundingClientRect();
@@ -2517,14 +2520,30 @@
       parkPlace();
       parkBox.classList.add('open');
       document.getElementById('btn-park-play').disabled = false;
+      // Primero la transición del arcade (cobra la entrada); al terminar se carga el minijuego
+      parkFase = 'pagar';
+      document.body.classList.add('park-pay');
+      parkBox.classList.add('pago');
+      parkFrame.style.opacity = 1;
+      parkFrame.src = 'pagar.html';
+    }
+    function parkCargarJuego() {
+      parkFase = 'juego';
+      parkFrame.style.opacity = 0;
+      parkFrame.onload = function() {
+        parkFrame.onload = null;
+        document.body.classList.remove('park-pay');
+        parkFrame.style.opacity = 1;
+        setTimeout(function() { parkBox.classList.remove('pago'); }, 400);
+      };
       parkFrame.src = 'juego_uno.html';
-      floaters.push({ x: miner.x, y: miner.y - TILE, life: 1.2, text: '-' + PARK_ENTRY + ' 🪙', color: '#fde047' });
     }
     function closePark() {
       if (!parkOpen) return;
-      parkOpen = false;
-      parkBox.classList.remove('open');
-      document.body.classList.remove('park-open');
+      parkOpen = false; parkFase = '';
+      parkBox.classList.remove('open', 'pago');
+      document.body.classList.remove('park-open', 'park-pay');
+      parkFrame.onload = null; parkFrame.style.opacity = 1;
       parkFrame.src = 'about:blank';
       updateUI();
     }
@@ -2533,6 +2552,7 @@
     window.addEventListener('resize', function() { if (parkOpen) parkPlace(); });
     window.addEventListener('message', function(e) {
       const d = e.data;
+      if (parkOpen && d && d.juego === 'pagar' && d.t === 'fin' && parkFase === 'pagar' && e.source === parkFrame.contentWindow) { parkCargarJuego(); return; }
       if (!parkOpen || !d || d.juego !== 'parque' || e.source !== parkFrame.contentWindow) return;
       if (d.t === 'listo') {
         parkSend({ t: 'saldo', n: oreCount('coin') });
