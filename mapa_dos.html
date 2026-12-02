@@ -734,6 +734,15 @@
     .load-spinner { border-color: #5a3a1e; border-top-color: #eab308; }
     button { background: #8a5226; color: #fff3da; text-shadow: 1px 2px 0 rgba(0,0,0,.45); border-radius: 4px; box-shadow: inset 0 3px 0 rgba(255,220,160,.28), inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 0 #1a0f07; }
     button:active { background: #6d3f1b; transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(0,0,0,.25), 0 1px 0 #1a0f07; }
+    .quick-btns { display: flex; gap: 8px; margin-bottom: 8px; }
+    body.park-open .quick-btns { visibility: hidden; }
+    button.qs { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 5px 6px 6px; min-height: 46px; background: #3a2414; border: 3px solid #1a0f07; border-radius: 4px; box-shadow: inset 0 3px 0 rgba(0,0,0,.4), 0 3px 0 #0f0804; }
+    button.qs:active { transform: translateY(2px); background: #2e1c0e; }
+    button.qs:disabled { opacity: .5; }
+    button.qs.held { border-color: #fbbf24; background: #5a3a1e; box-shadow: inset 0 3px 0 rgba(255,220,160,.25), 0 3px 0 #0f0804; }
+    .q-ico { font-size: 1.25rem; line-height: 1; }
+    .q-bar { width: 100%; height: 7px; background: #120a05; border: 2px solid #0b0603; border-radius: 1px; overflow: hidden; }
+    .q-bar i { display: block; height: 100%; width: 0; }
     #btn-inv { background: #8a5226; }
     #btn-inv:active { background: #6d3f1b; }
     #btn-park-exit, #inv-close, #trade-panel .sq-close, #social-panel .sq-close { background: #5a3a1e; }
@@ -788,6 +797,12 @@
 
 
   <footer>
+    <!-- Acceso rápido: las 3 primeras ranuras de herramientas (la 4.ª es la mochila) -->
+    <div class="quick-btns" id="quick-btns">
+      <button type="button" class="qs" id="qs-0" disabled><span class="q-ico"></span><span class="q-bar"><i></i></span></button>
+      <button type="button" class="qs" id="qs-1" disabled><span class="q-ico"></span><span class="q-bar"><i></i></span></button>
+      <button type="button" class="qs" id="qs-2" disabled><span class="q-ico"></span><span class="q-bar"><i></i></span></button>
+    </div>
     <div class="footer-btns">
       <button id="btn-attack" disabled>👊 Golpear topo</button>
       <button id="btn-inv">🎒 Inventario</button>
@@ -2183,7 +2198,27 @@
       }
     }
 
+    // Botones de acceso rápido: símbolo + barra de las 3 primeras ranuras; tocar uno lo pone en la mano (o lo guarda)
+    function updateQuick() {
+      for (let i = 0; i < TOOL_SLOTS - 1; i++) {
+        const b = document.getElementById('qs-' + i);
+        const t = (tools[i] && tools[i].type !== 'bag') ? tools[i] : null;
+        const bar = b.querySelector('.q-bar i');
+        b.disabled = !t || gameOver;
+        b.classList.toggle('held', !!t && i === heldIdx);
+        if (!t) { b.querySelector('.q-ico').textContent = '·'; bar.style.width = '0%'; continue; }
+        const pct = (t.uses / (isStackType(t.type) ? TOOL_DEFS[t.type].max : toolMax(t))) * 100;
+        b.querySelector('.q-ico').textContent = TOOL_DEFS[t.type].icon;
+        bar.style.width = pct + '%';
+        bar.style.background = pct > 50 ? '#22c55e' : (pct > 20 ? '#eab308' : '#ef4444');
+      }
+    }
+    for (let i = 0; i < TOOL_SLOTS - 1; i++) {
+      (function(idx) { document.getElementById('qs-' + idx).addEventListener('click', function() { equipTool(idx); }); })(i);
+    }
+
     function updateInventory() {
+      updateQuick();
       for (let i = 0; i < TOOL_SLOTS; i++) {
         const bagSlot = hasBag() && i === TOOL_SLOTS - 1;     // la 4.ª ranura es siempre la de la mochila
         const t = bagSlot ? tools.find(function(x) { return x.type === 'bag'; }) : (tools[i] && tools[i].type !== 'bag' ? tools[i] : null);
