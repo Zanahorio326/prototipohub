@@ -284,7 +284,7 @@
   // ---------- Minijuego de precisión ----------
   const ARC_MIN = 0.16 * Math.PI, ARC_MAX = 0.84 * Math.PI, ANCHO0 = 0.15 * Math.PI;
   const SHRINK_MS = 3000, ANG_SPEED = 4.10, TOL = 0.015, DEBOUNCE = 80;
-  const S = { hp: HP_INI, vida: VIDA_INI, fase: 'apuntar', ang: ARC_MAX, dir: -1, centro: 0, ancho: ANCHO0, ms: 0, anim: null, last: 0, lastIn: 0, fin: null, res: null, msgs: [], sparks: [], shake: -9, golpeado: -9, tocado: false, mano: 1, zarpa: -1 };
+  const S = { hp: HP_INI, vida: VIDA_INI, fase: 'apuntar', ang: ARC_MAX, dir: -1, centro: 0, ancho: ANCHO0, ms: 0, anim: null, last: 0, lastIn: 0, fin: null, res: null, msgs: [], sparks: [], shake: -9, golpeado: -9, hshake: [], frag: [], hpPrev: null, tocado: false, mano: 1, zarpa: -1 };
   window.__combate = S;
   const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 
@@ -386,6 +386,21 @@
     for (let k = 0; k < 3; k++) R(hx - fw / 2 + Math.round((3 + k * 5) * f), hy - fh / 2 + Math.round(f), 1, Math.max(2, Math.round(5 * f)), SKd);
     R(hx - fw / 2, hy - fh / 2, fw, 1, '#7a4a10'); R(hx - fw / 2, hy + fh / 2, fw, 1, '#7a4a10');
     T = g;
+  }
+
+  // ---------- Corazón pixel art (9x8) ----------
+  const HEART = ['011000110', '111101111', '111111111', '111111111', '011111110', '001111100', '000111000', '000010000'].map(r => r.split('').map(Number));
+  function heartCol(r, c) { return r === 1 && (c === 1 || c === 2) ? '#fecaca' : r === 2 && c === 1 ? '#fca5a5' : r >= 5 ? '#b91c1c' : (c >= 6 ? '#dc2626' : '#ef4444'); }
+  // estado: 2 = lleno, 1 = medio (mitad izquierda), 0 = vacío
+  function dibujaCorazon(x, y, px, estado) {
+    ctx.fillStyle = '#1a0f06';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) if (HEART[r][c]) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) ctx.fillRect(x + c * px + dx * Math.max(1, px / 3), y + r * px + dy * Math.max(1, px / 3), px, px);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
+      if (!HEART[r][c]) continue;
+      const lleno = estado === 2 || (estado === 1 && c <= 4);
+      ctx.fillStyle = lleno ? heartCol(r, c) : (r === 1 && c < 4 ? '#4a2a22' : '#3a1d17');
+      ctx.fillRect(x + c * px, y + r * px, px, px);
+    }
   }
 
   function resize() {
@@ -520,27 +535,67 @@
     for (const p of S.sparks) { const u = t - p.t0; ctx.globalAlpha = 1 - u / .55; ctx.fillStyle = p.col; ctx.fillRect(p.x + p.vx * u, p.y + p.vy * u + 300 * u * u, 5, 5); }
     ctx.globalAlpha = 1;
 
-    // ---- HUD ----
-    const bw = Math.max(18, Math.min(30, W * .06));
-    for (let i = 0; i < MOLE_HP; i++) barra(mx - (MOLE_HP * (bw + 4)) / 2 + i * (bw + 4), myy - 31 * s * (1 + .1 * L) + H * .04 * L, bw, 8, S.hp - i, '#ef4444');
-    texto('❤', 22, 24, 20, '#ef4444');
-    const lw = Math.max(14, Math.min(24, W * .045));
-    for (let i = 0; i < LIFE_MAX; i++) barra(40 + i * (lw + 4), 16, lw, 10, S.vida - i, '#22c55e');
+    // ---- Vida del topo: corazones pixel art (cada corazón = 1 de vida, y se rompen por mitades) ----
+    const hpx = Math.max(4, Math.round(W * .0115)), hw = 9 * hpx, hgap = hpx * 2, hh = 8 * hpx;
+    const hx0 = Math.round(mx - (MOLE_HP * hw + (MOLE_HP - 1) * hgap) / 2), hy0 = Math.round(myy - 31 * s * (1 + .1 * L) + H * .04 * L - hh - 6);
+    if (S.hpPrev == null) S.hpPrev = S.hp;
+    if (S.hp < S.hpPrev) {                           // se perdió vida: romper las mitades perdidas
+      for (let k = Math.round(S.hp * 2); k < Math.round(S.hpPrev * 2); k++) {
+        const hi = Math.floor(k / 2), der = k % 2 === 1, x0 = hx0 + hi * (hw + hgap);
+        S.hshake[hi] = t;
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
+          if (!HEART[r][c] || (der ? c < 5 : c > 4)) continue;
+          S.frag.push({ x: x0 + c * hpx, y: hy0 + r * hpx, vx: (c - 4) * 22 + (Math.random() - .5) * 70 + (der ? 25 : -25), vy: -90 - Math.random() * 130, col: heartCol(r, c), t0: t, sz: hpx });
+        }
+      }
+    }
+    S.hpPrev = S.hp;
+    for (let i = 0; i < MOLE_HP; i++) {
+      const v = S.hp - i, sh = t - (S.hshake[i] || -9) < .35 ? (Math.random() - .5) * 5 * (1 - (t - S.hshake[i]) / .35) : 0;
+      dibujaCorazon(hx0 + i * (hw + hgap) + sh, hy0, hpx, v >= 1 ? 2 : v >= .5 ? 1 : 0);
+    }
+    S.frag = S.frag.filter(f => t - f.t0 < .75);
+    for (const f of S.frag) { const u = t - f.t0; ctx.globalAlpha = Math.max(0, 1 - u / .75); ctx.fillStyle = u < .07 ? '#fff' : f.col; ctx.fillRect(Math.round(f.x + f.vx * u), Math.round(f.y + f.vy * u + 620 * u * u), f.sz, f.sz); }
+    ctx.globalAlpha = 1;
 
-    // ---- arco de precisión ----
-    const acx = W / 2, acy = H * 0.085, arx = Math.min(W * .44, 420), ary = Math.min(H * .18, arx * .36);
-    const arc = (a, b, lw2, col) => { ctx.beginPath(); ctx.ellipse(acx, acy + 34, arx, ary, 0, a, b, false); ctx.lineWidth = lw2; ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.stroke(); };
+    // ---- barra de precisión (pixel art), arriba del todo para no tapar al topo ni sus corazones ----
+    const apx = hpx, arx = Math.min(W * .44, 420);
+    const hyBase = Math.round(myy - 31 * s - hh - 6);
+    const ary = Math.max(18, Math.min(H * .2, arx * .45, (hyBase - 18 - 3 * apx - 30) / .52));
+    const acx = W / 2, acy = 18 - .48 * ary;
+    const celda = (v) => Math.round(v / apx) * apx;
+    const brocha = (set, x, y, r) => { const cx0 = Math.round(x / apx), cy0 = Math.round(y / apx); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + .6) set.set((cx0 + dx) + ',' + (cy0 + dy), [cx0 + dx, cy0 + dy]); };
+    const pintar = (set, col) => { ctx.fillStyle = col; for (const [cx1, cy1] of set.values()) ctx.fillRect(cx1 * apx, cy1 * apx, apx, apx); };
+    const trazo = (a0, a1, r, tipo) => { const st = new Map(); for (let an = a0; an <= a1 + 1e-6; an += .004) brocha(st, acx + arx * Math.cos(an), acy + ary * Math.sin(an), r); return st; };
+    const clave = W + 'x' + H + 'x' + Math.round(ary);
+    if (S.trackKey !== clave) {               // la pista (madera) no cambia: se dibuja una vez en un lienzo aparte
+      S.trackKey = clave;
+      const tc = document.createElement('canvas'); tc.width = W; tc.height = Math.ceil(acy + ary + 6 * apx); S.track = tc;
+      const prev = ctx; ctx = tc.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      pintar(trazo(ARC_MIN, ARC_MAX, 3), '#1a0f06');
+      const mad = trazo(ARC_MIN, ARC_MAX, 2);
+      for (const [cx1, cy1] of mad.values()) { ctx.fillStyle = (cy1 * apx + apx / 2 < acy + ary * Math.sin(Math.atan2((cy1 * apx - acy) / ary, (cx1 * apx - acx) / arx)) - apx * .9) ? '#8a5a2b' : '#6b4423'; ctx.fillRect(cx1 * apx, cy1 * apx, apx, apx); }
+      pintar(trazo(ARC_MIN, ARC_MAX, 1), '#3a2410');
+      ctx = prev;
+    }
     const act = S.fase === 'apuntar' || S.fase === 'anim';
     ctx.save(); ctx.globalAlpha = S.fase === 'fin' ? .25 : 1;
-    arc(ARC_MIN, ARC_MAX, 26, '#1a0f06'); arc(ARC_MIN, ARC_MAX, 20, '#6b4423'); arc(ARC_MIN, ARC_MAX, 12, '#3a2410');
-    if (S.ancho > 0.0005 && act) { const hh = S.ancho / 2; arc(S.centro - hh, S.centro + hh, 12, S.res === 'mal' ? '#ef4444' : '#84e04a'); arc(S.centro - hh, S.centro + hh, 4, 'rgba(255,255,255,.45)'); }
-    if (act) {
-      const bx = acx + arx * Math.cos(S.ang), by = acy + 34 + ary * Math.sin(S.ang);
-      ctx.beginPath(); ctx.arc(bx, by, 19, 0, 6.283); ctx.fillStyle = S.res === 'ok' ? 'rgba(52,211,153,.4)' : S.res === 'mal' ? 'rgba(251,113,133,.4)' : 'rgba(255,255,255,.22)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(bx, by, 10, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.drawImage(S.track, 0, 0);
+    if (S.ancho > 0.0005 && act) {            // zona verde (o roja si falló)
+      const z = trazo(S.centro - S.ancho / 2, S.centro + S.ancho / 2, 1), mal = S.res === 'mal';
+      pintar(z, mal ? '#dc2626' : '#65a30d');
+      const luz = new Map(); for (const [k, v] of z) if (!z.has(v[0] + ',' + (v[1] + 1))) luz.set(k, v);    // borde superior más claro
+      pintar(luz, mal ? '#f87171' : '#bef264');
+    }
+    if (act) {                                // bola pixelada
+      const bx = acx + arx * Math.cos(S.ang), by = acy + ary * Math.sin(S.ang), bs = new Map();
+      if (S.res) { const ha = new Map(); brocha(ha, bx, by, 4); ctx.globalAlpha = .45; pintar(ha, S.res === 'ok' ? '#34d399' : '#fb7185'); ctx.globalAlpha = S.fase === 'fin' ? .25 : 1; }
+      pintar((brocha(bs, bx, by, 3), bs), '#1a0f06');
+      const b2 = new Map(); brocha(b2, bx, by, 2); pintar(b2, '#e2e8f0');
+      const b3 = new Map(); for (const [k, v] of b2) if ((v[0] - Math.round(bx / apx)) + (v[1] - Math.round(by / apx)) <= 0) b3.set(k, v); pintar(b3, '#ffffff');
     }
     ctx.restore();
-    if (!S.tocado && S.fase === 'apuntar') texto('TOCA CUANDO LA BOLA ESTÉ EN LO VERDE', W / 2, acy + 34 + ary + 40, Math.max(11, W * .033), '#fde68a');
+    if (!S.tocado && S.fase === 'apuntar') texto('TOCA CUANDO LA BOLA ESTÉ EN LO VERDE', W / 2, acy + ary + 4 * apx + 12, Math.max(11, W * .033), '#fde68a');
 
     // mensajes flotantes
     S.msgs = S.msgs.filter(m => t - m.t0 < m.dur);
