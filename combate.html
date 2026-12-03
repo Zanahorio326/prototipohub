@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Combate</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0603; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script>
+/* combate.html — escena de combate (por ahora solo la escena: minero de espaldas frente a un hombre topo).
+   Colores del minero: ?c1=%23ef4444&c2=%233b82f6 (opcional) o, si no hay, los del perfil guardado ('minero-perfil'). */
+(() => {
+  'use strict';
+  const PIX = 4;
+  const cv = document.getElementById('cv'), ctx0 = cv.getContext('2d');
+  let ctx = ctx0;
+  const mc = document.createElement('canvas'), mctx = mc.getContext('2d');   // topo aparte, solo para el destello blanco
+  const lo = document.createElement('canvas'), g = lo.getContext('2d');
+  const lb = document.createElement('canvas'), gB = lb.getContext('2d');   // fondo + haz de luz (detrás del topo)
+  let W = 0, H = 0, LW = 0, LH = 0, bg = null;
+  const lo2 = document.createElement('canvas'), g2 = lo2.getContext('2d');   // capa del puño (se dibuja encima del topo)
+
+  // ---------- Colores del minero (los de "Personalizar") ----------
+  const okHex = c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+  function leerColores() {
+    const q = new URLSearchParams(location.search);
+    let c1 = q.get('c1'), c2 = q.get('c2');
+    if (!okHex(c1)) {
+      try {
+        const p = JSON.parse(localStorage.getItem('minero-perfil') || 'null');
+        if (p && okHex(p.color)) { c1 = p.color; c2 = okHex(p.color2) && p.color2.toLowerCase() !== p.color.toLowerCase() ? p.color2 : null; }
+      } catch (e) {}
+    }
+    if (!okHex(c1)) c1 = '#1d4ed8';
+    if (!okHex(c2)) c2 = null;
+    return { c1: c1.toLowerCase(), c2: c2 ? c2.toLowerCase() : null };
+  }
+  const COL = leerColores();
+  const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return hex(A.map((v, i) => v + (B[i] - v) * t)); };
+  const shade = (c, k) => hex(rgb(c).map(v => v * k));
+  // Degradé del traje: de arriba (color 1) a abajo (color 2), en franjas para que se vea pixelado
+  const trajeEn = (t) => COL.c2 ? mix(COL.c1, COL.c2, Math.min(1, Math.round(t * 5) / 5)) : COL.c1;
+
+  // ---------- Dibujo pixelado ----------
+  let T = g;
+  const R = (x, y, w, h, c) => { T.fillStyle = c; T.fillRect(Math.round(x), Math.round(y), w, h); };
+  function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+  function buildBg() {
+    bg = document.createElement('canvas'); bg.width = LW; bg.height = LH;
+    const b = bg.getContext('2d'), r = rnd(5);
+    const horizon = Math.round(LH * 0.30);
+    // pared de la cueva: bloques de tierra y piedra, más oscuros arriba
+    for (let y = 0; y < horizon; y += 8) for (let x = -((y / 8) % 2) * 5; x < LW; x += 10) {
+      const stone = r() < 0.28, k = 0.55 + 0.45 * (y / horizon);
+      const base = stone ? [74, 62, 56] : [92, 52, 24];
+      const v = 0.88 + r() * 0.24;
+      b.fillStyle = hex(base.map(c => c * k * v)); b.fillRect(x, y, 9, 7);
+      b.fillStyle = 'rgba(255,230,190,.07)'; b.fillRect(x, y, 9, 1);
+      b.fillStyle = 'rgba(0,0,0,.28)'; b.fillRect(x, y + 6, 9, 1);
+    }
+    // suelo de tierra apisonada, con líneas de perspectiva
+    for (let y = horizon; y < LH; y++) {
+      const t = (y - horizon) / (LH - horizon);
+      const k = 0.42 + 0.5 * t;
+      for (let x = 0; x < LW; x += 2) {
+        const v = 0.9 + r() * 0.2;
+        b.fillStyle = hex([96 * k * v, 58 * k * v, 30 * k * v]); b.fillRect(x, y, 2, 1);
+      }
+    }
+    for (let i = 0; i < 34; i++) {          // piedritas
+      const y = horizon + 3 + Math.floor(r() * (LH - horizon - 5)), x = Math.floor(r() * LW);
+      b.fillStyle = 'rgba(0,0,0,.35)'; b.fillRect(x, y + 1, 3, 1);
+      b.fillStyle = '#8a7a6c'; b.fillRect(x, y, 3, 1); b.fillStyle = '#a89a8c'; b.fillRect(x, y, 1, 1);
+    }
+    b.fillStyle = 'rgba(0,0,0,.5)'; b.fillRect(0, horizon, LW, 2);                // línea de la base de la pared
+    b.fillStyle = 'rgba(255,225,170,.12)'; b.fillRect(0, horizon + 2, LW, 1);
+    // oscurecido hacia los bordes
+    const vg = b.createRadialGradient(LW / 2, LH * 0.6, LH * 0.12, LW / 2, LH * 0.6, Math.max(LW, LH) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.72)');
+    b.fillStyle = vg; b.fillRect(0, 0, LW, LH);
+  }
+
+  // Minero de espaldas, cortado a la cintura. (cx, wy) = centro y línea de la cintura (en píxeles de la capa pixelada).
+  function drawMinero(cx, wy, bob, golpeando) {
+    const SK = '#f0b020', SKl = '#ffd24d', SKd = '#c98a10', SKdd = '#9a6508';
+    const HEL = '#eab308', HELl = '#fde047', HELd = '#b8860b', HELdd = '#7a5a06';
+    const top = wy - 36 + bob;                         // línea de los hombros
+    const TH = 36;
+    // --- torso: hombros redondeados que se ensanchan hacia abajo, con el degradé del traje ---
+    for (let i = 0; i < TH; i++) {
+      const t = i / (TH - 1), c = trajeEn(t);
+      const half = i < 3 ? 14 + i * 2 : (i < 7 ? 19 + (i - 3) * 0.5 : 21 + Math.min(1, (i - 7) / 12));
+      const x0 = Math.round(cx - half), w = Math.round(half * 2);
+      R(x0, top + i, w, 1, c);
+      R(x0, top + i, 2, 1, shade(c, 1.2)); R(x0 + w - 3, top + i, 3, 1, shade(c, .72));       // luz izquierda, sombra derecha
+    }
+    // omóplatos y columna
+    for (const sd of [-1, 1]) {
+      R(cx + sd * 8 - 4, top + 7, 8, 1, shade(trajeEn(.2), 1.12)); R(cx + sd * 8 - 4, top + 8, 8, 5, shade(trajeEn(.25), sd < 0 ? 1.08 : .9)); R(cx + sd * 8 - 3, top + 13, 6, 1, shade(trajeEn(.4), .78));
+    }
+    R(cx - 1, top + 4, 2, 28, shade(trajeEn(.5), .72));
+    // arrugas del traje
+    for (let k = 0; k < 4; k++) { const yy = top + 18 + k * 4, c = trajeEn((yy - top) / TH); R(cx - 17 + k * 3, yy, 6, 1, shade(c, .74)); R(cx + 6 - k * 2, yy + 1, 7, 1, shade(c, .8)); }
+    // tirantes de cuero con remaches y mango del pico cruzado a la espalda
+    for (const sd of [-1, 1]) {
+      const sx = cx + sd * 10;
+      for (let i = 0; i < TH - 1; i++) { const dx = Math.round(sd * i * 0.05); R(sx - 2 + dx, top + 1 + i, 4, 1, '#5a3a1e'); R(sx - 2 + dx, top + 1 + i, 1, 1, '#8a5a2b'); R(sx + 1 + dx, top + 1 + i, 1, 1, '#3a2410'); }
+      R(sx - 2, top + 12, 4, 1, '#c9963e'); R(sx - 2, top + 26, 4, 1, '#c9963e');
+    }
+    for (let i = 0; i < 38; i++) {                                                  // mango diagonal
+      const x = cx - 15 + Math.round(i * 0.8), y = top + 31 - Math.round(i * 0.82);
+      if (y < top - 14) break;
+      R(x, y, 3, 2, '#7a4a22'); R(x, y, 3, 1, '#a8682e'); R(x + 1, y + 1, 2, 1, '#4f2c10');
+    }
+    // cinturón y bolsillo
+    R(cx - 21, wy - 4, 42, 4, '#3a2410'); R(cx - 21, wy - 4, 42, 1, '#6b4423'); R(cx - 21, wy - 1, 42, 1, '#1d1008');
+    R(cx + 6, wy - 12, 11, 9, '#5a3a1e'); R(cx + 6, wy - 12, 11, 2, '#8a5a2b'); R(cx + 11, wy - 10, 2, 3, '#c9963e'); R(cx + 16, wy - 12, 1, 9, '#3a2410');
+    // cadera y piernas (asoman cuando el minero se aleja de la cámara)
+    const PN = '#4a3524';
+    R(cx - 20, wy, 40, 7, PN); R(cx - 20, wy, 3, 7, shade(PN, 1.25)); R(cx + 17, wy, 3, 7, shade(PN, .7));
+    for (const sd of [-1, 1]) { const lx = sd < 0 ? cx - 20 : cx + 1; R(lx, wy + 7, 19, 44, PN); R(lx, wy + 7, 3, 44, shade(PN, 1.25)); R(lx + 16, wy + 7, 3, 44, shade(PN, .7)); R(lx, wy + 30, 19, 1, shade(PN, .6)); }
+    R(cx - 1, wy + 7, 2, 44, shade(PN, .55));
+    // --- brazos a los costados, con codo y antebrazo ---
+    for (const sd of [-1, 1]) {
+      if (golpeando === sd) continue;
+      const bx = sd < 0 ? cx - 26 : cx + 20;
+      for (let i = 0; i < 31; i++) {
+        const c = trajeEn((i + 2) / (TH - 1)), flare = i < 8 ? 0 : (i < 18 ? Math.round((i - 8) / 5) * sd : 2 * sd);
+        const x = bx + (sd > 0 ? flare : flare), w = 7 - (i > 22 ? 1 : 0);
+        R(x, top + 4 + i, w, 1, c);
+        R(sd < 0 ? x : x + w - 2, top + 4 + i, 2, 1, shade(c, sd < 0 ? 1.18 : .7));
+        if (i === 20) R(x, top + 4 + i, w, 1, shade(c, .66));                        // pliegue del codo
+      }
+    }
+    // --- cuello y cuello de la camisa ---
+    R(cx - 6, top - 5, 12, 6, SKd); R(cx - 6, top - 5, 2, 6, SK); R(cx + 3, top - 5, 3, 6, SKdd);
+    R(cx - 8, top - 1, 16, 3, shade(trajeEn(0), .6)); R(cx - 8, top - 1, 16, 1, shade(trajeEn(0), .85));
+    // --- cabeza: nuca con orejas ---
+    const hy = top - 24;
+    R(cx - 10, hy + 7, 20, 18, SK); R(cx - 10, hy + 7, 3, 18, SKl); R(cx + 5, hy + 7, 5, 18, SKd); R(cx + 8, hy + 7, 2, 18, SKdd);
+    R(cx - 10, hy + 20, 20, 5, SKd); R(cx - 6, hy + 22, 12, 3, SKdd);               // sombra bajo el casco / nuca
+    R(cx - 13, hy + 12, 3, 7, SK); R(cx - 13, hy + 13, 1, 5, SKl); R(cx - 12, hy + 14, 1, 3, SKd);       // oreja izquierda
+    R(cx + 10, hy + 12, 3, 7, SKd); R(cx + 11, hy + 14, 1, 3, SKdd);                                    // oreja derecha
+    // --- casco visto desde atrás: cúpula en 4 tonos, cresta, ala trasera y remaches ---
+    R(cx - 12, hy - 1, 24, 12, HEL); R(cx - 10, hy - 4, 20, 4, HEL); R(cx - 7, hy - 6, 14, 3, HEL); R(cx - 4, hy - 7, 8, 1, HEL);
+    R(cx - 12, hy - 1, 4, 12, HELl); R(cx - 10, hy - 4, 3, 3, HELl); R(cx - 7, hy - 6, 3, 2, HELl);
+    R(cx + 6, hy - 3, 6, 14, HELd); R(cx + 9, hy - 1, 3, 12, HELdd); R(cx + 3, hy - 5, 4, 3, HELd);
+    R(cx - 2, hy - 7, 4, 17, '#ca8a04'); R(cx - 2, hy - 7, 1, 17, HELl); R(cx + 1, hy - 7, 1, 17, HELdd);            // cresta central
+    R(cx - 14, hy + 10, 28, 4, HELd); R(cx - 14, hy + 10, 28, 1, '#ca8a04'); R(cx - 14, hy + 13, 28, 1, HELdd);    // ala trasera
+    R(cx - 9, hy + 11, 1, 1, '#fde68a'); R(cx + 8, hy + 11, 1, 1, '#fde68a');                                       // remaches
+    R(cx - 5, hy - 10, 10, 4, '#fef9c3'); R(cx - 4, hy - 11, 8, 1, '#fff'); R(cx - 5, hy - 7, 10, 1, '#cbb23a'); R(cx - 3, hy - 9, 2, 1, '#fff');   // linterna sobre el casco
+    return { lampX: cx, lampY: hy - 10 };
+  }
+
+  // ---------- Hombre topo, más realista: pelaje con textura, brazos con zarpas, hocico con bigotes ----------
+  function drawTopo(x, y, s, t, P) {
+    P = P || {};
+    const breath = Math.sin(t * 2.2) * 0.03, sway = Math.sin(t * 1.3) * 0.025;
+    const fur = (cx, cy, rx, ry, a, n, seed) => {          // trazos cortos de pelo dentro de una elipse
+      const r = rnd(seed);
+      for (let i = 0; i < n; i++) {
+        const ang = r() * 6.283, d = Math.sqrt(r()), px = cx + Math.cos(ang) * rx * d, py = cy + Math.sin(ang) * ry * d;
+        const dark = r() < 0.5, len = 2 + r() * 2.5, dir = -1.2 + (px - cx) / rx * 0.9;
+        ctx.strokeStyle = dark ? 'rgba(20,16,14,' + a + ')' : 'rgba(210,200,190,' + a * 0.8 + ')';
+        ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(dir) * len, py + Math.sin(dir) * len); ctx.stroke();
+      }
+    };
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s * (1 + breath * 0.5), s * (1 - breath)); ctx.rotate(sway);
+    if (P.rot) { ctx.translate(0, 30); ctx.rotate(P.rot); ctx.translate(0, -30); }
+    if (P.alpha != null) ctx.globalAlpha = P.alpha;
+    ctx.lineCap = 'round';
+    // sombra en el suelo
+    ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(0, 29, 20, 4.5, 0, 0, 6.283); ctx.fill();
+    // piernas con pies grandes de topo
+    for (const sd of [-1, 1]) {
+      let lg = ctx.createLinearGradient(sd * 4, 12, sd * 10, 12);
+      lg.addColorStop(0, '#6a655f'); lg.addColorStop(1, '#2f2b29');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.roundRect(sd * 7 - 4.5, 12, 9, 15, 4); ctx.fill();
+      fur(sd * 7, 20, 4, 7, 0.5, 14, 90 + sd);
+      ctx.fillStyle = '#e88fb2'; ctx.beginPath(); ctx.ellipse(sd * 8, 27.5, 6.5, 2.8, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#f7b9d1'; ctx.beginPath(); ctx.ellipse(sd * 8, 26.8, 4.6, 1.5, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#efe6cc'; ctx.lineWidth = 1.1;
+      for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(sd * 8 + k * 2.6, 29); ctx.lineTo(sd * 8 + k * 3, 30.6); ctx.stroke(); }
+    }
+    // torso erguido (más humano)
+    let gr = ctx.createRadialGradient(-6, -4, 3, 0, 6, 26);
+    gr.addColorStop(0, '#8d8782'); gr.addColorStop(0.55, '#5a5551'); gr.addColorStop(1, '#2f2b29');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, 3, 14.5, 19, 0, 0, 6.283); ctx.fill();
+    gr = ctx.createRadialGradient(0, 8, 2, 0, 8, 11);
+    gr.addColorStop(0, 'rgba(176,166,156,.55)'); gr.addColorStop(1, 'rgba(176,166,156,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, 8, 9, 13, 0, 0, 6.283); ctx.fill();
+    fur(0, 3, 14, 18, 0.5, 170, 11);
+    // chaleco de cuero con botones y cinturón
+    ctx.fillStyle = '#6b4423'; ctx.beginPath(); ctx.moveTo(-12, -9); ctx.quadraticCurveTo(-14, 8, -10, 17); ctx.lineTo(-1.2, 17); ctx.lineTo(-1.2, -8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(12, -9); ctx.quadraticCurveTo(14, 8, 10, 17); ctx.lineTo(1.2, 17); ctx.lineTo(1.2, -8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,200,130,.22)'; ctx.beginPath(); ctx.moveTo(-12, -9); ctx.quadraticCurveTo(-14, 6, -11, 14); ctx.lineTo(-9, 14); ctx.quadraticCurveTo(-11, 4, -9, -8); ctx.fill();
+    ctx.fillStyle = '#c9963e'; for (const yy of [-3, 3, 9]) { ctx.beginPath(); ctx.arc(-3.5, yy, 1, 0, 6.283); ctx.fill(); }
+    ctx.fillStyle = '#2a1a0c'; ctx.fillRect(-13, 14, 26, 3.2); ctx.fillStyle = '#c9963e'; ctx.fillRect(-2.2, 13.8, 4.4, 3.6);
+    // brazos: hombro, antebrazo y mano con garras. pass 0 = detrás de la cabeza, pass 1 = delante (guardia cruzada / zarpazo)
+    const arm = (sd, pass) => {
+      const bl = P.block || 0, at = P.atk || 0;
+      let hx = sd * 22, hy = -4.5;
+      if (bl > 0) { hx = sd * (22 - 19 * bl); hy = -4.5 - 9 * bl; }
+      if (sd === (P.atkSd || -1) && at > 0) {
+        if (at <= 1) { hx = sd * (22 + 5 * at); hy = -4.5 - 15.5 * at; }
+        else { const u = Math.min(1, at - 1); hx = sd * (27 - 19 * u); hy = -20 + 32 * u; }
+      }
+      const front = bl > 0.5 || (sd === (P.atkSd || -1) && at > 1);
+      if (front !== (pass === 1)) return;
+      const ex = sd * (17 - 3 * bl), ey = 9;
+      let ag = ctx.createLinearGradient(sd * 12, -2, sd * 22, 12);
+      ag.addColorStop(0, '#6f6963'); ag.addColorStop(1, '#3a3532');
+      ctx.fillStyle = ag; ctx.beginPath(); ctx.ellipse(sd * 14.5, 3, 6, 10, sd * 0.35, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#4b4642'; ctx.lineWidth = 7.5; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx, hy + 1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(190,180,170,.28)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(ex - sd * 2, ey - 1); ctx.lineTo(hx - sd * 2, hy + 2); ctx.stroke();
+      fur((ex + hx) / 2, (ey + hy) / 2, 5, 8, 0.5, 26, 40 + sd);
+      const th = Math.atan2(hy - ey, hx - ex) + Math.PI / 2;
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(th);
+      ctx.fillStyle = '#e07aa3'; ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 5.6, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#f6b3cf'; ctx.beginPath(); ctx.ellipse(-0.4, -1.3, 4.4, 3.2, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#f2e9cf'; ctx.lineWidth = 1.5;
+      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 2.6, -4); ctx.quadraticCurveTo(k * 3.2, -8.5, k * 3.8, -10.4); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(120,60,80,.45)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3, 0.5); ctx.lineTo(3, 1.6); ctx.stroke();
+      ctx.restore();
+    };
+    arm(-1, 0); arm(1, 0);
+    // cabeza
+    gr = ctx.createRadialGradient(-4, -17, 2, 0, -11, 15);
+    gr.addColorStop(0, '#9b958f'); gr.addColorStop(0.6, '#686360'); gr.addColorStop(1, '#3a3532');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, -11, 13, 11.5, 0, 0, 6.283); ctx.fill();
+    fur(0, -12, 12, 10, 0.5, 90, 77);
+    // hocico alargado rosado con nariz, fosas y boca
+    gr = ctx.createLinearGradient(0, -9, 0, 0);
+    gr.addColorStop(0, '#fbc9df'); gr.addColorStop(1, '#e27aa5');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(-6.5, -9); ctx.quadraticCurveTo(-8, -1, 0, 0.5); ctx.quadraticCurveTo(8, -1, 6.5, -9); ctx.quadraticCurveTo(0, -12, -6.5, -9); ctx.fill();
+    ctx.fillStyle = '#be185d'; ctx.beginPath(); ctx.ellipse(0, -1.8, 3.6, 2.6, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-1, -2.8, 1.3, 0.7, -0.3, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#4a0d27'; ctx.beginPath(); ctx.ellipse(-1.5, -1.2, 0.7, 0.5, 0, 0, 6.283); ctx.ellipse(1.5, -1.2, 0.7, 0.5, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = '#8a2a52'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(0, 0.6); ctx.lineTo(0, 2); ctx.moveTo(-3, 2.4); ctx.quadraticCurveTo(0, 4, 3, 2.4); ctx.stroke();
+    // bigotes
+    ctx.strokeStyle = 'rgba(236,228,218,.75)'; ctx.lineWidth = 0.55;
+    for (const sd of [-1, 1]) for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(sd * 4.5, -3 + k * 1.4); ctx.quadraticCurveTo(sd * 11, -4 + k * 3.2, sd * 17, -2 + k * 5.5); ctx.stroke(); }
+    // ojitos con brillo (parpadean)
+    const blink = (t % 3.4) > 3.28;
+    for (const sd of [-1, 1]) {
+      if (blink) { ctx.strokeStyle = '#0b0b0d'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(sd * 6.8 - 1.5, -15); ctx.lineTo(sd * 6.8 + 1.5, -15); ctx.stroke(); continue; }
+      ctx.fillStyle = '#0b0b0d'; ctx.beginPath(); ctx.ellipse(sd * 6.8, -15, 1.9, 2.2, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sd * 6.8 - 0.5, -15.8, 0.6, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(sd * 6.8, -15, 3, 3.6, 5.6); ctx.stroke();
+    }
+    arm(-1, 1); arm(1, 1);
+    // luz cálida de la linterna del minero (viene de abajo a la izquierda)
+    ctx.strokeStyle = 'rgba(255,226,160,.42)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 6, 17.5, 1.9, 3.3); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -11, 13.5, 2.3, 3.5); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Reglas (las mismas del juego) ----------
+  const MOLE_HP = 3, MOLE_DAMAGE = 1, LIFE_MAX = 6;
+  // Arma: ?arma=puno (por defecto) | espada | pico   y   ?bono=0.5 (bonus de la herramienta, como toolBonus() del juego)
+  // Daño base del juego: manos 0,5 · pico 1 · espada 1,5 (la espada y el pico suman el bonus)
+  const QA = new URLSearchParams(location.search).get('arma');
+  let ARMA = QA === 'espada' || QA === 'pico' ? QA : 'puno';
+  let BONO = ARMA === 'puno' ? 0 : (parseFloat(new URLSearchParams(location.search).get('bono')) || 0);
+  const DANOS = { puno: 0.5, pico: 1, espada: 1.5 };
+  let DANO = DANOS[ARMA] + BONO;
+  // Modo incrustado (?emb=1): dentro del mapa. Avisa al mapa de cada golpe / daño / final y recibe el estado real (vida, vida del topo, arma).
+  const EMB = new URLSearchParams(location.search).get('emb') === '1';
+  const avisar = (t, extra) => { if (EMB) { try { parent.postMessage(Object.assign({ juego: 'combate', t }, extra || {}), '*'); } catch (e) {} } };
+  const HP_INI = Math.min(MOLE_HP, Math.max(0.5, parseFloat(new URLSearchParams(location.search).get('hp')) || MOLE_HP));
+  const fmt = v => String(v).replace('.', ',');
+  const QS = new URLSearchParams(location.search);
+  const VIDA_INI = Math.min(LIFE_MAX, Math.max(0.5, parseFloat(QS.get('vida')) || LIFE_MAX));
+  // ---------- Minijuego de precisión ----------
+  const ARC_MIN = 0.16 * Math.PI, ARC_MAX = 0.84 * Math.PI, ANCHO0 = 0.15 * Math.PI;
+  const SHRINK_MS = 3000, ANG_SPEED = 4.10, TOL = 0.015, DEBOUNCE = 80;
+  const S = { hp: HP_INI, vida: VIDA_INI, fase: 'apuntar', ang: ARC_MAX, dir: -1, centro: 0, ancho: ANCHO0, ms: 0, anim: null, last: 0, lastIn: 0, fin: null, res: null, msgs: [], sparks: [], shake: -9, golpeado: -9, tocado: false, mano: 1, zarpa: -1 };
+  window.__combate = S;
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+
+
+  // ---------- Sonido (sintetizado con WebAudio, sin archivos) ----------
+  let AC = null, NB = null;
+  const aud = () => { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; };
+  function tono(f0, f1, dur, tipo, vol, delay) {
+    const a = aud(); if (!a) return; const t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), gn = a.createGain(); o.type = tipo || 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(gn); gn.connect(a.destination); o.start(t); o.stop(t + dur + .03);
+  }
+  function ruido(dur, f0, f1, vol, delay, q) {
+    const a = aud(); if (!a) return; const t = a.currentTime + (delay || 0);
+    if (!NB) { NB = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const src = a.createBufferSource(); src.buffer = NB; src.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q || 1.2;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    const gn = a.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+    src.connect(f); f.connect(gn); gn.connect(a.destination); src.start(t); src.stop(t + dur + .03);
+  }
+  const SND = {
+    swing:   () => ARMA === 'espada' ? (ruido(.16, 2500, 6000, .3, 0, 2.5), tono(1400, 2600, .12, 'sine', .05)) : ARMA === 'pico' ? (ruido(.28, 220, 700, .4, 0, .8), tono(120, 70, .25, 'sine', .15)) : ruido(.2, 500, 2000, .28),
+    golpe:   () => {
+      if (ARMA === 'espada') { ruido(.12, 5000, 1500, .45, 0, 2); tono(2200, 1200, .22, 'triangle', .1); tono(220, 90, .14, 'sine', .5); }
+      else if (ARMA === 'pico') { tono(110, 32, .35, 'sine', 1); ruido(.16, 1400, 150, .6); tono(90, 40, .28, 'square', .12); tono(2400, 1800, .1, 'triangle', .06); }
+      else { tono(160, 45, .2, 'sine', .8); ruido(.1, 1800, 300, .45); }
+    },
+    chillido:() => { tono(900, 1600, .1, 'square', .07); tono(1600, 700, .16, 'square', .06, .1); },
+    bloqueo: () => { if (ARMA !== 'puno') { tono(1250, 1200, .45, 'triangle', .16); tono(1870, 1830, .3, 'sine', .09); ruido(.06, 4500, 4500, .3); } tono(520, 360, .1, 'square', .13); tono(800, 600, .08, 'triangle', .12, .02); ruido(.05, 3500, 3500, .2); },
+    // tres garras: tres cortes secos y agudos, uno tras otro, más un raspón grave
+    zarpazo: () => { [0, .05, .1].forEach((d, i) => { ruido(.11, 6500 - i * 700, 2600, .3, d, 6); tono(2400 - i * 300, 900, .08, 'sawtooth', .035, d); }); ruido(.22, 900, 250, .22, .08, 1.5); },
+    dano:    () => { tono(120, 40, .32, 'sine', .9); ruido(.14, 1000, 200, .45); tono(300, 150, .18, 'square', .06, .02); },
+    muerte:  () => { tono(700, 90, .6, 'square', .1); ruido(.4, 900, 120, .2, .1); },
+    victoria:() => [392, 494, 587, 784].forEach((f, i) => tono(f, f, .22, 'triangle', .22, i * .12)),
+    derrota: () => { tono(300, 70, .9, 'sawtooth', .22); tono(220, 50, 1, 'square', .1, .15); }
+  };
+
+  function nuevaRonda() {
+    const h = ANCHO0 / 2;
+    S.centro = ARC_MIN + h + Math.random() * (ARC_MAX - ARC_MIN - ANCHO0);
+    S.ancho = ANCHO0; S.ms = 0; S.fase = 'apuntar'; S.anim = null; S.res = null;
+  }
+  function reiniciar() { S.hp = HP_INI; S.vida = VIDA_INI; S.fin = null; S.msgs = []; S.sparks = []; nuevaRonda(); }
+  function golpear(tSeg) {
+    if (S.fase !== 'apuntar') return;
+    const h = S.ancho / 2;
+    const ok = S.ancho > 0 && S.ang >= S.centro - h - TOL && S.ang <= S.centro + h + TOL;
+    S.res = ok ? 'ok' : 'mal';
+    avisar('golpe');
+    S.fase = 'anim'; S.anim = { tipo: ok ? 'acierto' : 'fallo', t0: tSeg, mano: S.mano, zarpa: S.zarpa }; S.mano = -S.mano; S.zarpa = -S.zarpa;   // alterna mano derecha / izquierda
+  }
+  function entrada(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const n = performance.now(); if (n - S.lastIn < DEBOUNCE) return; S.lastIn = n;
+    S.tocado = true; aud();
+    if (S.fin) { if (!EMB && n - S.fin.t > 700) reiniciar(); return; }
+    golpear(n / 1000);
+  }
+  addEventListener('pointerdown', entrada);
+  addEventListener('keydown', e => { if ((e.code === 'Space' || e.key === ' ') && !e.repeat) entrada(e); });
+  const msg = (txt, color, x, y, dur) => S.msgs.push({ txt, color, x, y, t0: performance.now() / 1000, dur: dur || 1.1 });
+  function chispas(x, y, n, col) { const t0 = performance.now() / 1000; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 90 + Math.random() * 190; S.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t0, col }); } }
+  function terminar(tipo) { avisar('fin', { gano: tipo === 'victoria' }); SND[tipo](); S.fase = 'fin'; S.fin = { tipo, t: performance.now() }; }
+
+  // Puño del minero (capa aparte, se dibuja por encima del topo). q: 0 = reposo, 1 = golpe completo, <0 = tomar impulso.
+  function drawPuno(cx, wy, bob, q, tx, ty, sd) {
+    T = g2;
+    const SK = '#f0b020', SKl = '#ffd24d', SKd = '#c98a10';
+    const top = wy - 36 + bob, sx = cx + sd * 17, sy = top + 9, rx = cx + sd * 27, ry = wy - 6;
+    const qq = Math.max(0, q), f = 1 - .5 * qq;                    // al alejarse de la cámara, el puño se encoge
+    const hx = rx + (tx - rx) * q, hy = ry + (ty - ry) * q;
+    const n = Math.max(2, Math.ceil(Math.hypot(hx - sx, hy - sy)));
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, px = sx + (hx - sx) * u, py = sy + (hy - sy) * u, w = Math.max(4, Math.round(12 * (1 - .45 * u * qq)));
+      const c = u > 0.88 ? SK : trajeEn(0.15 + 0.5 * u);
+      R(px - w / 2, py - w / 2, w, w, c);
+      const e2 = Math.max(1, Math.round(w / 6));
+      R(px - w / 2, py - w / 2, e2, w, shade(c, 1.2)); R(px + w / 2 - e2, py - w / 2, e2, w, shade(c, .72));
+    }
+    if (ARMA !== 'puno') {                                  // herramienta en la mano: gira desde atrás hacia el topo mientras el brazo avanza
+      const sw = Math.max(0, Math.min(1, (q + .12) / .95)), ang = (1 - sw) * 1.3 * sd, vx = Math.sin(ang), vy = -Math.cos(ang);
+      const Lt = (ARMA === 'espada' ? 34 : 28) * f, put = (d, w, c, off) => { const o = off || 0; R(hx + vx * d - w / 2 - vy * o, hy + vy * d - w / 2 + vx * o, w, w, c); };
+      const mw = Math.max(2, Math.round(3 * f));
+      if (ARMA === 'espada') {
+        for (let d = 2; d < 9 * f; d += 1) put(d, mw, '#6b4423');                            // empuñadura
+        for (let o = -5; o <= 5; o++) put(9 * f, Math.max(2, mw - 1), o % 3 ? '#c9963e' : '#fde68a', o * f);   // guarda
+        for (let d = 10 * f; d < Lt; d += 1) { const u = (d - 10 * f) / (Lt - 10 * f), w = Math.max(2, Math.round(6 * f * (1 - u * .7))); put(d, w, u > .1 ? '#d1d5db' : '#9ca3af'); put(d, Math.max(1, Math.round(w / 3)), '#f8fafc', -w * .25); }
+      } else {
+        for (let d = 2; d < Lt; d += 1) { put(d, mw, '#7a4a22'); put(d, 1, '#a8682e', -1); }                // mango
+        for (let o = -9; o <= 9; o++) { const cur = Math.abs(o) * Math.abs(o) / 40; put(Lt - cur * f, Math.max(3, Math.round(5 * f)), Math.abs(o) > 6 ? '#e5e7eb' : '#9ca3af', o * f); }   // cabeza de pico
+        put(Lt, Math.round(6 * f), '#6b7280', 0);
+      }
+    }
+    const fw = Math.round(16 * f), fh = Math.round(14 * f), t3 = Math.max(1, Math.round(3 * f));
+    R(hx - fw / 2, hy - fh / 2, fw, fh, SK); R(hx - fw / 2, hy - fh / 2, fw, t3, SKl); R(hx - fw / 2, hy + fh / 2 - t3, fw, t3, SKd); R(hx + fw / 2 - t3, hy - fh / 2, t3, fh, SKd);
+    for (let k = 0; k < 3; k++) R(hx - fw / 2 + Math.round((3 + k * 5) * f), hy - fh / 2 + Math.round(f), 1, Math.max(2, Math.round(5 * f)), SKd);
+    R(hx - fw / 2, hy - fh / 2, fw, 1, '#7a4a10'); R(hx - fw / 2, hy + fh / 2, fw, 1, '#7a4a10');
+    T = g;
+  }
+
+  function resize() {
+    W = cv.width = innerWidth; H = cv.height = innerHeight; mc.width = W; mc.height = H;
+    LW = Math.ceil(W / PIX); LH = Math.ceil(H / PIX);
+    lo.width = LW; lo.height = LH + 48; lb.width = LW; lb.height = LH; lo2.width = LW; lo2.height = LH + 48; buildBg();
+  }
+
+  const FONT = 'ui-monospace, Menlo, Consolas, monospace';
+  function texto(txt, x, y, px, col, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.font = '900 ' + px + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, px * 0.22); ctx.strokeStyle = '#1a0f06'; ctx.strokeText(txt, x, y);
+    ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.restore();
+  }
+  function barra(x, y, w, h, frac, col) {
+    ctx.fillStyle = '#1a0f06'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    ctx.fillStyle = '#4a2f18'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = col; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), h);
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), Math.max(1, h * 0.28));
+  }
+
+  function frame(now) {
+    const t = now / 1000, dt = Math.min(0.05, Math.max(0, (now - (S.last || now)) / 1000)); S.last = now;
+    const horizon = Math.round(LH * 0.30), moleFoot = Math.round(LH * 0.64);
+    const s = Math.min(W / 160, H / 300) * 1.75;
+    const mx = W * 0.64, myy = moleFoot * PIX - 27 * s;
+
+    // ---- lógica ----
+    let fxE = -1, fxSd = 1, atkSd = -1, q = 0, Lm = 0, block = 0, atk = 0, L = 0, hurt = 0, dead = 0, sp = -1, mhit = 0;
+    if (S.fase === 'apuntar') {
+      S.ang += S.dir * ANG_SPEED * dt;
+      if (S.ang <= ARC_MIN) { S.ang = ARC_MIN; S.dir = 1; } else if (S.ang >= ARC_MAX) { S.ang = ARC_MAX; S.dir = -1; }
+      S.ms += dt * 1000; S.ancho = ANCHO0 * Math.max(0, 1 - S.ms / SHRINK_MS);
+      if (S.ancho <= 0) golpear(t);
+    } else if (S.fase === 'anim') {
+      const A = S.anim, e = S.fijo != null ? S.fijo : t - A.t0;
+      atkSd = A.zarpa;
+      if (A.tipo === 'acierto') {
+        q = e < .12 ? -.12 * ease(e / .12) : e < .30 ? -.12 + 1.07 * ease((e - .12) / .18) : e < .42 ? .95 : .95 * (1 - ease((e - .42) / .3));
+        Lm = e < .30 ? ease((e - .02) / .28) : e < .42 ? 1 : 1 - ease((e - .42) / .38);
+        if (e >= .14 && !A.sw) { A.sw = true; SND.swing(); }
+        if (e >= .55 && S.hp <= 0 && !A.mu) { A.mu = true; SND.muerte(); }
+        if (e >= .30 && !A.ap) { A.ap = true; SND.golpe(); SND.chillido(); S.hp = Math.max(0, S.hp - DANO); avisar('acierto', { dano: DANO }); S.shake = t; chispas(mx, myy - 10 * s, ARMA === 'pico' ? 26 : 14, ARMA === 'espada' ? '#e5e7eb' : '#fde047'); if (ARMA === 'pico') chispas(mx, myy + 8 * s, 10, '#a8a29e'); msg('-' + fmt(DANO), '#fde047', mx + 28 * s * 0.5, myy - 22 * s); }
+        fxE = e; fxSd = A.mano;
+        hurt = e > .3 ? Math.max(0, 1 - (e - .3) / .5) : 0;
+        if (S.hp <= 0) dead = ease((e - .55) / .9);
+        if (e >= (S.hp <= 0 ? 1.7 : 1.0)) { if (S.hp <= 0) terminar('victoria'); else nuevaRonda(); }
+      } else {
+        q = e < .12 ? -.12 * ease(e / .12) : e < .30 ? -.12 + .92 * ease((e - .12) / .18) : e < .5 ? .8 : e < .8 ? .8 * (1 - ease((e - .5) / .3)) : 0;
+        Lm = e < .30 ? ease((e - .02) / .28) : e < .5 ? 1 : e < .85 ? 1 - ease((e - .5) / .35) : 0;
+        block = e < .1 ? 0 : e < .25 ? ease((e - .1) / .15) : e < .9 ? 1 : e < 1.05 ? 1 - ease((e - .9) / .15) : 0;
+        if (e >= .14 && !A.sw) { A.sw = true; SND.swing(); }
+        if (e >= .3 && !A.m1) { A.m1 = true; SND.bloqueo(); S.shake = t - .05; chispas(mx, myy - 10 * s, 8, '#bfdbfe'); msg('¡BLOQUEADO!', '#bfdbfe', W / 2, H * 0.30, 1.3); }
+        atk = e < .95 ? 0 : e < 1.25 ? (e - .95) / .3 : e < 1.4 ? 1 + (e - 1.25) / .15 : e < 1.8 ? 2 : e < 2.1 ? 2 * (1 - ease((e - 1.8) / .3)) : 0;
+        L = e < 1.25 ? 0 : e < 1.4 ? ease((e - 1.25) / .15) : e < 1.8 ? 1 : e < 2.1 ? 1 - ease((e - 1.8) / .3) : 0;
+        if (e >= 1.25 && !A.sz) { A.sz = true; SND.zarpazo(); }
+        if (e >= 1.4 && !A.d) { A.d = true; SND.dano(); S.vida = Math.max(0, S.vida - MOLE_DAMAGE); avisar('dano'); S.shake = t; S.golpeado = t; msg('-1', '#f87171', W * 0.28, H * 0.62, 1.2); }
+        sp = (e - 1.38) / .35;
+        mhit = e >= 1.4 && e < 1.85 ? 1 - (e - 1.4) / .45 : 0;
+        if (e >= 2.15) { if (S.vida <= 0) terminar('derrota'); else nuevaRonda(); }
+      }
+    }
+    const shk = t - S.shake < .3 ? (1 - (t - S.shake) / .3) : 0;
+    const amp = ARMA === 'pico' ? 18 : 10, sx = (Math.random() - .5) * amp * shk, sy = (Math.random() - .5) * amp * shk;
+    const mShake = Math.round((Math.random() - .5) * 3 * mhit);
+
+    // ---- capa pixelada: pared, suelo, minero ----
+    const cx0 = Math.round(LW * 0.31), cx = cx0 + mShake, wy = LH + 3;
+    // al acercarse al topo el minero avanza en diagonal (arriba y un poco a la derecha), se achica y deja ver más cuerpo
+    const K = 1 - .17 * Lm, DX = 20 * Lm, DY = -100 * Lm, PVX = cx0 * PIX;
+    const aPant = (lx, ly) => [PVX + DX + (lx - PVX) * K, H + DY + (ly - H) * K];
+    g.clearRect(0, 0, LW, LH + 48); g2.clearRect(0, 0, LW, LH + 48); gB.drawImage(bg, 0, 0);
+    const lp = aPant(cx0 * PIX, ((LH + 3) - 36 - 24 - 10) * PIX), lampY0 = lp[1] / PIX, lampX0 = lp[0] / PIX, mxL = Math.round(LW * 0.7), myL = moleFoot - 14;
+    const gb = gB.createLinearGradient(lampX0, lampY0, mxL, myL);
+    gb.addColorStop(0, 'rgba(255,244,170,.34)'); gb.addColorStop(1, 'rgba(255,244,170,.06)');
+    gB.fillStyle = gb; gB.beginPath(); gB.moveTo(lampX0 - 3, lampY0); gB.lineTo(lampX0 + 3, lampY0 + 1);
+    gB.lineTo(mxL + 20, myL + 16); gB.lineTo(mxL - 18, myL - 18); gB.closePath(); gB.fill();
+    const bob = Math.sin(t * 2.2) > 0.2 ? 1 : 0;
+    const mano = S.anim ? S.anim.mano : 1;
+    drawMinero(cx, wy, bob, q !== 0 ? mano : 0);
+    if (q !== 0) { const tl = [(PVX + ((mx - 4) - PVX - DX) / K) / PIX, (H + ((myy - 9 * s) - H - DY) / K) / PIX]; drawPuno(cx, wy, bob, q, tl[0], tl[1], mano); }
+
+    // ---- escena principal ----
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0b0603'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(sx, sy);
+    ctx.drawImage(lb, 0, 0, LW * PIX, LH * PIX);
+    const halo = ctx.createRadialGradient(mx, myy, 6, mx, myy, 60 * s);
+    halo.addColorStop(0, 'rgba(255,240,170,.20)'); halo.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = halo; ctx.fillRect(mx - 70 * s, myy - 70 * s, 140 * s, 140 * s);
+    // topo
+    const px = mx - W * .09 * L + hurt * 12, py = myy + H * .04 * L + dead * 8 * s;
+    ctx.save();
+    const pose = { block, atk, atkSd, rot: hurt * .1 + dead * 1.5, alpha: 1 - dead * dead };
+    if (hurt > .05) {
+      // destello: el topo se dibuja en un lienzo aparte y se tiñe de blanco (sin ctx.filter, que causaba tirones)
+      const sc = s * (1 + .1 * L), x0 = Math.max(0, Math.floor(px - 70 * sc)), y0 = Math.max(0, Math.floor(py - 50 * sc)), w0 = Math.min(W - x0, Math.ceil(140 * sc)), h0 = Math.min(H - y0, Math.ceil(100 * sc));
+      mctx.clearRect(x0, y0, w0, h0);
+      ctx = mctx; drawTopo(px, py, sc, t, pose); ctx = ctx0;
+      mctx.save(); mctx.globalCompositeOperation = 'source-atop'; mctx.fillStyle = 'rgba(255,255,255,' + Math.min(.8, hurt * 1.1).toFixed(3) + ')'; mctx.fillRect(x0, y0, w0, h0); mctx.restore();
+      ctx.drawImage(mc, x0, y0, w0, h0, x0, y0, w0, h0);
+    } else drawTopo(px, py, s * (1 + .1 * L), t, pose);
+    ctx.restore();
+    ctx.save(); ctx.translate(PVX + DX, H + DY); ctx.scale(K, K); ctx.translate(-PVX, -H);
+    ctx.drawImage(lo2, 0, 0, LW * PIX, (LH + 48) * PIX);   // el brazo que golpea queda detrás del cuerpo del minero
+    ctx.drawImage(lo, 0, 0, LW * PIX, (LH + 48) * PIX);    // el minero va por delante del topo
+    ctx.restore();
+    // tajo de la espada sobre el topo
+    if (ARMA === 'espada' && fxE >= .26 && fxE < .6) {
+      const p = Math.min(1, (fxE - .26) / .14), al = fxE > .4 ? Math.max(0, 1 - (fxE - .4) / .2) : 1;
+      ctx.save(); ctx.globalAlpha = al; ctx.lineCap = 'round'; ctx.setLineDash([700, 1400]); ctx.lineDashOffset = 700 * (1 - p);
+      ctx.beginPath(); ctx.moveTo(mx + fxSd * 62 * s * .8, myy - 40 * s); ctx.quadraticCurveTo(mx + fxSd * 8 * s, myy - 6 * s, mx - fxSd * 58 * s * .8, myy + 20 * s);
+      ctx.strokeStyle = 'rgba(200,230,255,.5)'; ctx.lineWidth = 16; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+    }
+    // zarpazo
+    if (sp > 0 && sp < 1.6) {
+      const p = Math.min(1, sp), al = sp > 1 ? Math.max(0, 1 - (sp - 1) / .6) : 1;
+      ctx.save(); ctx.globalAlpha = al; ctx.lineCap = 'round'; ctx.setLineDash([900, 1800]); ctx.lineDashOffset = 900 * (1 - p);
+      for (let i = -1; i <= 1; i++) {
+        const flip = atkSd < 0, fx = v => flip ? W - v : v;      // mano izquierda del topo (la de la izquierda de la pantalla): corta de arriba-izquierda a abajo-derecha; la derecha, al revés
+        const x0 = fx(W * .86 + i * 30), y0 = H * .36 + i * 12, x1 = fx(W * .22 + i * 30), y1 = H * .88 + i * 12;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2 + (flip ? -40 : 40), (y0 + y1) / 2 - 50, x1, y1);
+        ctx.strokeStyle = 'rgba(220,30,30,.55)'; ctx.lineWidth = 14; ctx.stroke();
+        ctx.strokeStyle = '#fff1e0'; ctx.lineWidth = 4; ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+    if (mhit > 0) { ctx.fillStyle = 'rgba(200,20,20,' + (0.38 * mhit).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    // chispas
+    S.sparks = S.sparks.filter(p => t - p.t0 < .55);
+    for (const p of S.sparks) { const u = t - p.t0; ctx.globalAlpha = 1 - u / .55; ctx.fillStyle = p.col; ctx.fillRect(p.x + p.vx * u, p.y + p.vy * u + 300 * u * u, 5, 5); }
+    ctx.globalAlpha = 1;
+
+    // ---- HUD ----
+    const bw = Math.max(18, Math.min(30, W * .06));
+    for (let i = 0; i < MOLE_HP; i++) barra(mx - (MOLE_HP * (bw + 4)) / 2 + i * (bw + 4), myy - 31 * s * (1 + .1 * L) + H * .04 * L, bw, 8, S.hp - i, '#ef4444');
+    texto('❤', 22, 24, 20, '#ef4444');
+    const lw = Math.max(14, Math.min(24, W * .045));
+    for (let i = 0; i < LIFE_MAX; i++) barra(40 + i * (lw + 4), 16, lw, 10, S.vida - i, '#22c55e');
+
+    // ---- arco de precisión ----
+    const acx = W / 2, acy = H * 0.085, arx = Math.min(W * .44, 420), ary = Math.min(H * .18, arx * .36);
+    const arc = (a, b, lw2, col) => { ctx.beginPath(); ctx.ellipse(acx, acy + 34, arx, ary, 0, a, b, false); ctx.lineWidth = lw2; ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.stroke(); };
+    const act = S.fase === 'apuntar' || S.fase === 'anim';
+    ctx.save(); ctx.globalAlpha = S.fase === 'fin' ? .25 : 1;
+    arc(ARC_MIN, ARC_MAX, 26, '#1a0f06'); arc(ARC_MIN, ARC_MAX, 20, '#6b4423'); arc(ARC_MIN, ARC_MAX, 12, '#3a2410');
+    if (S.ancho > 0.0005 && act) { const hh = S.ancho / 2; arc(S.centro - hh, S.centro + hh, 12, S.res === 'mal' ? '#ef4444' : '#84e04a'); arc(S.centro - hh, S.centro + hh, 4, 'rgba(255,255,255,.45)'); }
+    if (act) {
+      const bx = acx + arx * Math.cos(S.ang), by = acy + 34 + ary * Math.sin(S.ang);
+      ctx.beginPath(); ctx.arc(bx, by, 19, 0, 6.283); ctx.fillStyle = S.res === 'ok' ? 'rgba(52,211,153,.4)' : S.res === 'mal' ? 'rgba(251,113,133,.4)' : 'rgba(255,255,255,.22)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, 10, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
+    }
+    ctx.restore();
+    if (!S.tocado && S.fase === 'apuntar') texto('TOCA CUANDO LA BOLA ESTÉ EN LO VERDE', W / 2, acy + 34 + ary + 40, Math.max(11, W * .033), '#fde68a');
+
+    // mensajes flotantes
+    S.msgs = S.msgs.filter(m => t - m.t0 < m.dur);
+    for (const m of S.msgs) { const u = (t - m.t0) / m.dur; texto(m.txt, m.x, m.y - u * 34, Math.max(16, W * .06), m.color, 1 - u * u); }
+
+    // fin
+    if (S.fin) {
+      ctx.fillStyle = S.fin.tipo === 'victoria' ? 'rgba(0,0,0,.45)' : 'rgba(40,0,0,.6)'; ctx.fillRect(0, 0, W, H);
+      texto(S.fin.tipo === 'victoria' ? '¡TOPO DERROTADO!' : 'TE DERROTARON', W / 2, H * .42, Math.max(20, W * .075), S.fin.tipo === 'victoria' ? '#fde047' : '#f87171');
+      if (!EMB) texto('Toca para repetir', W / 2, H * .5, Math.max(13, W * .042), '#fff');
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // El mapa manda el estado real (por si otro jugador golpea al topo o se rompe la herramienta)
+  addEventListener('message', e => {
+    const d = e.data; if (!EMB || !d || d.juego !== 'combate' || e.source !== parent || d.t !== 'estado') return;
+    if (d.arma === 'espada' || d.arma === 'pico' || d.arma === 'puno') { ARMA = d.arma; BONO = ARMA === 'puno' ? 0 : (+d.bono || 0); DANO = DANOS[ARMA] + BONO; }
+    if (S.fase === 'apuntar') { if (typeof d.vida === 'number') S.vida = Math.min(LIFE_MAX, d.vida); if (typeof d.hp === 'number') S.hp = Math.min(MOLE_HP, d.hp); }
+  });
+  addEventListener('resize', resize);
+  resize(); nuevaRonda(); avisar('listo');
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

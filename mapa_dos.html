@@ -242,6 +242,14 @@
     #park-game { position: fixed; z-index: 30; display: none; overflow: hidden; border-radius: 12px; border: 2px solid #c9963e; background: #070504; }
     #park-game.open { display: block; }
     #park-game iframe { width: 100%; height: 100%; border: 0; display: block; }
+    /* Combate contra el hombre topo: ocupa el lugar del mapa, igual que los minijuegos */
+    #combat-game { position: fixed; z-index: 30; display: none; overflow: hidden; border-radius: 12px; border: 2px solid #c9963e; background: #070504; }
+    #combat-game.open { display: block; }
+    #combat-game iframe { width: 100%; height: 100%; border: 0; display: block; }
+    body.combat-open .footer-btns { display: none; }
+    body.combat-open .footer-btns.park-btns { display: flex; }
+    body.combat-open #btn-park-play { display: none; }
+    body.combat-open .quick-btns { visibility: hidden; }
 
     button:disabled {
       opacity: 0.4;
@@ -804,7 +812,7 @@
       <button type="button" class="qs" id="qs-2" disabled><span class="q-ico"></span><span class="q-bar"><i></i></span></button>
     </div>
     <div class="footer-btns">
-      <button id="btn-attack" disabled>👊 Golpear topo</button>
+      <button id="btn-attack" disabled>Hombre Topo</button>
       <button id="btn-inv">🎒 Inventario</button>
     </div>
     <div class="footer-btns park-btns">
@@ -815,6 +823,7 @@
   <!-- Minijuego del parque: ocupa el lugar del mapa -->
   <div id="park-toast"></div>
   <div id="park-game"><iframe id="park-frame" title="Juego del parque"></iframe></div>
+  <div id="combat-game"><iframe id="combat-frame" title="Combate"></iframe></div>
 
   <!-- Inventario: hasta 3 picos, toca uno para ponerlo en la mano -->
   <div id="inv-panel">
@@ -1808,12 +1817,12 @@
     }
 
     // amount: 1 por defecto (topo); 0,5 al golpear sin pico
-    function hurtMiner(amount) {
+    function hurtMiner(amount, silent) {
       amount = amount || 1;
       life = Math.max(0, life - amount);
       hurtFlash = amount >= 1 ? 1 : 0.5;
       shake = amount >= 1 ? 6 : 3;
-      playHurt();
+      if (!silent) playHurt();
       floaters.push({ x: miner.x, y: miner.y - TILE * 0.5, life: 1, text: '-' + fmtNum(amount) + ' ❤', color: '#f87171' });
       updateUI();
       if (life <= 0) endGame('Te quedaste sin vida');
@@ -1835,21 +1844,84 @@
       return best;
     }
 
+    // Al pulsar "Hombre Topo" se abre combate.html en el mismo recuadro del mapa (como los minijuegos).
+    // El mapa manda la verdad: aplica el daño al topo, el daño al minero y el desgaste de la herramienta según los avisos del combate.
+    let combatOpen = false, combatMole = null, combatEnding = false, combatDmg = 0, combatTimer = null;
+    const combatBox = document.getElementById('combat-game'), combatFrame = document.getElementById('combat-frame');
+    // Espada: 1,5 · pico: 1 · manos vacías: 0,5 (más el bonus de 2 estrellas en espada y pico)
+    function combatArma() {
+      const type = heldType();
+      if (type === 'sword') return { arma: 'espada', bono: toolBonus(heldTool()), dano: MOLE_SWORD_DAMAGE + toolBonus(heldTool()) };
+      if (type === 'pick') return { arma: 'pico', bono: toolBonus(heldTool()), dano: MOLE_PICK_DAMAGE + toolBonus(heldTool()) };
+      return { arma: 'puno', bono: 0, dano: MOLE_FIST_DAMAGE };
+    }
+    function combatPlace() {
+      const r = canvas.getBoundingClientRect();
+      combatBox.style.left = r.left + 'px'; combatBox.style.top = r.top + 'px';
+      combatBox.style.width = r.width + 'px'; combatBox.style.height = r.height + 'px';
+    }
+    function combatSeguir() { if (!combatOpen) return; combatPlace(); requestAnimationFrame(combatSeguir); }
+    function combatSend(m) { try { combatFrame.contentWindow.postMessage(Object.assign({ juego: 'combate' }, m), '*'); } catch (e) {} }
+    function combatEstado() {
+      const a = combatArma();
+      combatSend({ t: 'estado', vida: life, hp: combatMole ? combatMole.hp : 0, arma: a.arma, bono: a.bono });
+    }
+    function combatVigilar() {
+      if (!combatOpen) return;
+      if (!combatEnding) {
+        if (moles.indexOf(combatMole) < 0) { closeCombat(); flashHint('El hombre topo ya no está'); return; }
+        const mc = minerCell();
+        if (Math.abs(combatMole.col - mc[0]) + Math.abs(combatMole.row - mc[1]) > 1) { closeCombat(); flashHint('Te alejaste del hombre topo'); return; }
+      }
+      combatEstado();
+    }
     function attackMole() {
-      if (gameOver) return;
+      if (gameOver || combatOpen || parkOpen) return;
       const m = nearestMoleInReach();
       if (!m) return;
-
-      // Espada: 1,5 · pico: 1 · manos vacías: 0,5. Pelear no le cuesta vida al minero.
-      // La espada y el pico se desgastan al pelear (1 uso por golpe); los puños no.
-      const type = heldType();
-      let dmg = type === 'sword' ? MOLE_SWORD_DAMAGE : (type === 'pick' ? MOLE_PICK_DAMAGE : MOLE_FIST_DAMAGE);
-      startSwing();
-      if (type === 'sword' || type === 'pick') { dmg += toolBonus(heldTool()); wearHeldTool(); }
-      playHit();
-      damageMole(m, dmg);
-      updateAttackBtn();
+      const a = combatArma();
+      combatOpen = true; combatMole = m; combatEnding = false; combatDmg = a.dano;
+      document.body.classList.add('park-open', 'combat-open');
+      document.getElementById('btn-park-exit').textContent = '🏃 Huir';
+      combatPlace(); combatBox.classList.add('open'); combatSeguir();
+      let q = 'emb=1&vida=' + life + '&hp=' + m.hp + '&arma=' + a.arma + '&bono=' + a.bono;
+      if (PERFIL) { q += '&c1=' + encodeURIComponent(PERFIL.color); if (PERFIL.color2 && PERFIL.ncol === 2) q += '&c2=' + encodeURIComponent(PERFIL.color2); }
+      combatFrame.src = 'combate.html?' + q;
+      clearInterval(combatTimer); combatTimer = setInterval(combatVigilar, 250);
     }
+    function closeCombat() {
+      if (!combatOpen) return;
+      combatOpen = false; combatMole = null; combatEnding = false;
+      clearInterval(combatTimer);
+      combatBox.classList.remove('open');
+      document.body.classList.remove('park-open', 'combat-open');
+      document.getElementById('btn-park-exit').textContent = '⬅ Salir';
+      combatFrame.src = 'about:blank';
+      updateUI();
+    }
+    document.getElementById('btn-park-exit').addEventListener('click', closeCombat);
+    window.addEventListener('resize', function() { if (combatOpen) combatPlace(); });
+    window.addEventListener('message', function(e) {
+      const d = e.data;
+      if (!combatOpen || !d || d.juego !== 'combate' || e.source !== combatFrame.contentWindow) return;
+      if (d.t === 'listo') { combatEstado(); }
+      else if (d.t === 'golpe') {            // cada intento de golpe gasta 1 uso de la espada o el pico
+        const a = combatArma();
+        combatDmg = a.dano;
+        if (a.arma !== 'puno') { wearHeldTool(); updateUI(); }
+        combatEstado();
+      } else if (d.t === 'acierto') {
+        if (combatMole && moles.indexOf(combatMole) >= 0) {
+          damageMole(combatMole, combatDmg);
+          if (combatMole.hp <= 0) combatEnding = true;
+        }
+      } else if (d.t === 'dano') {
+        hurtMiner(1, true);   // el zarpazo quita 1 de vida
+      } else if (d.t === 'fin') {
+        combatEnding = true;
+        setTimeout(closeCombat, 1700);
+      }
+    });
 
     // ===== COMERCIANTE (superficie) =====
     // Cerca = en su casilla o en una adyacente (1 bloque o menos)
@@ -2566,7 +2638,7 @@
         b.classList.toggle('social', mode === 'social');
         b.classList.toggle('explore', mode === 'explore');
         b.classList.toggle('play', mode === 'play');
-        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : '👊 Golpear topo'))));
+        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : 'Hombre Topo'))));
         b.disabled = (mode === null);
         if (mode === 'explore' && exploreLeft() <= 0) {
           flashHint('¿Qué habrá más allá? Toca Explorar');
@@ -2662,7 +2734,7 @@
 
     // --- Abrir / cerrar ---
     async function openPark(idx) {
-      if (parkOpen || parkLock || gameOver) return;
+      if (parkOpen || parkLock || gameOver || combatOpen) return;
       if (idx == null || idx < 0) return;
       const juego = PARK_JUEGOS[idx] || 'uno';
       if (juego === 'dos' && !parkOnline()) { parkToast('Los duelos necesitan conexión'); return; }
@@ -3678,7 +3750,7 @@
 
         // Cada 2 s: 1 bloque en dirección aleatoria (solo casillas vacías, no te persigue).
         // En multijugador solo lo decide el anfitrión; los demás reciben la posición.
-        if (now >= m.nextMoveAt && isHost()) {
+        if (now >= m.nextMoveAt && isHost() && m !== combatMole) {
           m.nextMoveAt = now + MOLE_MOVE_MS;
           const opts = [];
           for (let d = 0; d < dirs.length; d++) {
@@ -3717,11 +3789,13 @@
         }
 
         // Daño: si comparte bloque con el minero, -1 vida (máx. 1 cada 2 s por topo)
-        if (m.col === mc[0] && m.row === mc[1] && now >= m.nextDamageAt) {
+        if (m.col === mc[0] && m.row === mc[1] && now >= m.nextDamageAt && !combatOpen) {
           m.nextDamageAt = now + MOLE_DAMAGE_MS;
           m.attackT = 1;   // se lanza sobre el minero
           spawnParticles(m.x, m.y - TILE * 0.2, '#f87171', 6);
           hurtMiner();
+          // Estar en la misma casilla que un hombre topo da asco: texto rojo junto al número de vida perdida
+          floaters.push({ x: miner.x + (miner.x < COLS * TILE / 2 ? 1 : -1) * TILE * 1.05, y: miner.y - TILE * 0.5, life: 1, text: 'asco', color: '#ef4444' });
           if (gameOver) break;
         }
       }
