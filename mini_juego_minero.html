@@ -92,6 +92,70 @@
     #panelColores.abierto { display: block; }
     button.sec2 { display: block; width: 100%; margin-top: 14px; padding: 10px; font: 700 0.9rem system-ui, sans-serif; border: 0; border-radius: 4px; background: #5a3a1e; color: #fff3da; cursor: pointer; box-shadow: inset 0 3px 0 rgba(255,220,160,.25), inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 0 #1a0f07; }
     button.sec2:active { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(0,0,0,.2), 0 1px 0 #1a0f07; }
+
+    /* ===== Todo en píxeles: fuente bitmap propia (5x7), botones con 9-slice pixelado y maniquí en canvas ===== */
+    @font-face { font-family: 'PixelCod'; src: url(data:font/woff;base64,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) format('woff'); font-display: block; }
+    #perfil, #perfil button, #perfil input, #viaje { font-family: 'PixelCod', monospace; -webkit-font-smoothing: none; font-smooth: never; text-rendering: optimizeSpeed; text-transform: uppercase; font-weight: 400; }
+    .sub { font-size: 16px; line-height: 24px; }
+    label { font-size: 16px; line-height: 24px; font-weight: 400; }
+    .opc { font-size: 16px; font-weight: 400; }
+    .estado { font-size: 16px; line-height: 24px; min-height: 24px; }
+    #quienNombre { font-size: 16px; }
+    #viaje { font-size: 24px; }
+    #nombre { font-size: 32px; letter-spacing: 8px; padding: 6px 6px 6px 14px; border: 0; border-radius: 0; box-shadow: none; background: none; border-style: solid; border-width: 12px; border-color: transparent; border-image: var(--sp-in) 3 fill / 12px; image-rendering: pixelated; }
+    #nombre:focus { border-image: var(--sp-in-f) 3 fill / 12px; }
+    #nombre.mal { border-image: var(--sp-in-m) 3 fill / 12px; }
+    #nombre.bien { border-image: var(--sp-in-b) 3 fill / 12px; }
+    #nombre::placeholder { color: #6b4423; opacity: 1; }
+    button.principal, button.sec, button.sec2 { font-size: 24px; line-height: 24px; font-weight: 400; border-radius: 0; border-style: solid; border-width: 12px; border-color: transparent; box-shadow: none; padding: 4px 4px 8px; width: 100%; box-sizing: border-box; image-rendering: pixelated; letter-spacing: 0; }
+    button.principal { margin-top: 18px; background: none; color: #2a1608; border-image: var(--sp-prin) 3 fill / 12px; }
+    button.sec, button.sec2 { background: none; color: #fff3da; border-image: var(--sp-sec) 3 fill / 12px; }
+    button.sec { margin-top: 8px; font-size: 16px; }
+    button.sec2 { margin-top: 14px; }
+    button.principal:active, button.sec:active, button.sec2:active { transform: translateY(4px); box-shadow: none; }
+    button.principal:active { border-image: var(--sp-prin-p) 3 fill / 12px; }
+    button.sec2:active, button.sec:active { border-image: var(--sp-sec-p) 3 fill / 12px; }
+    button.principal:disabled { opacity: 1; border-image: var(--sp-off) 3 fill / 12px; color: #7d6a52; transform: none; }
+    #quienNombre button { border: 0; border-style: solid; border-width: 6px; border-color: transparent; border-radius: 0; background: none; box-shadow: none; border-image: var(--sp-in) 3 fill / 6px; image-rendering: pixelated; font-size: 16px; line-height: 16px; font-weight: 400; padding: 2px 4px; }
+    #quienNombre button.sel { border-image: var(--sp-in-f) 3 fill / 6px; }
+    #quienNombre i { border-radius: 0; width: 16px; height: 16px; }
+    .col { border-radius: 0; border-width: 4px; font-family: 'PixelCod', monospace; }
+    .col.sel { border-color: #fff; box-shadow: 0 0 0 4px #fbbf24; }
+    .col.nada { border: 4px dashed #6b4423; font-size: 16px; text-transform: uppercase; }
+    .col.nada.sel { border: 4px solid #fff; }
+    .col.ocupado::after { content: 'X'; font-family: 'PixelCod', monospace; font-size: 24px; font-weight: 400; }
+    #colores, #colores2 { gap: 10px; }
+    #vista { margin: 14px 0 0; gap: 0; }
+    #vista .tag { font-family: 'PixelCod', monospace; font-size: 24px; letter-spacing: 6px; font-weight: 400; margin-bottom: 8px; line-height: 24px; min-height: 24px; text-transform: uppercase; }
+    #vistaManiqui { image-rendering: pixelated; display: block; }
+    #panelCreditos { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: #1a0f07; z-index: 5; }
+    #panelCreditos.abierto { display: flex; }
+    #panelCreditos .tarjeta { min-height: 320px; display: flex; flex-direction: column; }
+    #panelCreditos .vacio { flex: 1; min-height: 200px; }
+    #panelCreditos h2 { margin: 0 0 8px; text-align: center; font-size: 32px; line-height: 32px; font-weight: 400; color: #fde047; text-shadow: 4px 4px 0 #3b1204; }
+
+    /* ===== Compacto: sin textos redundantes y sin scroll ===== */
+    #perfil .tarjeta { padding: 14px 16px; }
+    h1 { margin: 0 0 4px; }
+    label { margin: 8px 0 4px; text-align: center; }
+    #nombre { padding: 2px 2px 2px 10px; }
+    #estadoNombre { min-height: 24px; margin-top: 0; }
+    button.sec2 { margin-top: 4px; }
+    button.principal { margin-top: 10px; }
+    button.sec { margin-top: 6px; }
+    #vista { margin: 6px 0 0; }
+    #vista .tag { margin-bottom: 4px; }
+    #msg { margin-top: 4px; min-height: 0; font-size: 16px; line-height: 24px; }
+    #panelColores { display: none; }
+    #panelColores.abierto { display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: #1a0f07; z-index: 4; overflow-y: auto; }
+    #colores, #colores2 { grid-template-columns: repeat(8, 1fr); gap: 6px; }
+    .col { border-width: 3px; }
+    .col.sel { box-shadow: 0 0 0 3px #fbbf24; }
+    .col.ocupado::after { font-size: 16px; }
+    .col.nada { font-size: 8px; border-width: 3px; }
+    #quienNombre { margin-top: 8px; }
+    #vistaManiqui2 { display: block; margin: 8px auto 0; image-rendering: pixelated; }
+    #panelColores button.principal { margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -120,31 +184,39 @@
         };
       </script>
       <script>tituloPx(document.getElementById('tituloPx'), 4);</script>
-      <p class="sub">Elige tu nombre y el color de tu minero. Así te verán los demás.</p>
-
-      <label for="nombre">Nombre (hasta 4 letras o números)</label>
+      <label for="nombre">Elige tu nombre, ciudadano</label>
       <input id="nombre" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
       <div id="estadoNombre" class="estado"></div>
 
-      <div id="panelColores">
+      <div id="panelColores"><div class="tarjeta">
       <label>Color 1</label>
       <div id="colores"></div>
 
-      <label>Color 2 <span class="opc">(opcional: tu traje será un degradé de arriba hacia abajo)</span></label>
+      <label>Color 2 (degradé)</label>
       <div id="colores2"></div>
 
-      <div id="quienNombre">Color del nombre:
-        <button type="button" id="nom1"><i id="nom1c"></i>Color 1</button>
-        <button type="button" id="nom2"><i id="nom2c"></i>Color 2</button>
+      <div id="quienNombre">Nombre en:
+        <button type="button" id="nom1"><i id="nom1c"></i>1</button>
+        <button type="button" id="nom2"><i id="nom2c"></i>2</button>
       </div>
-      </div>
+      <canvas id="vistaManiqui2" class="mini"></canvas>
+      <button type="button" class="principal" id="coloresListo">Listo</button>
+      </div></div>
 
-      <button type="button" class="sec2" id="personalizar">🎨 Personalizar</button>
-      <div id="vista"><span class="tag" id="vistaTag"></span><div class="cuerpo" id="vistaCuerpo"></div></div>
+      <button type="button" class="sec2" id="personalizar">Personalizar</button>
+      <div id="vista"><span class="tag" id="vistaTag"></span><canvas id="vistaManiqui"></canvas></div>
 
       <button class="principal" id="entrar" disabled>Cargando…</button>
       <button class="sec" id="sinConexion">Entrar sin registrar (sin conexión)</button>
       <div id="msg"></div>
+      <button type="button" class="sec" id="creditos" style="display:block">Créditos</button>
+    </div>
+    <div id="panelCreditos">
+      <div class="tarjeta">
+        <h2>Créditos</h2>
+        <div class="vacio"></div>
+        <button type="button" class="sec2" id="creditosVolver">Volver</button>
+      </div>
     </div>
   </div>
 
@@ -194,7 +266,8 @@
       const f = function(v) { return Math.round(v + (255 - v) * t); };
       return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
     }
-    function libre(a, b) { return !ocupados[claveAspecto(a, b)]; }
+    const ROJO = '#ef4444';   // color base: liso y siempre disponible para todos (puede repetirse)
+    function libre(a, b) { if (!b && a === ROJO) return true; return !ocupados[claveAspecto(a, b)]; }
 
     // ----- Pantalla -----
     function dibujarColores() {
@@ -235,19 +308,105 @@
     // Los colores se muestran solo al pulsar "Personalizar" (o si todavía no hay un color elegido)
     function panelColores(abrir) {
       $('panelColores').classList.toggle('abierto', abrir);
-      $('personalizar').textContent = abrir ? '✔ Listo' : '🎨 Personalizar';
+      
     }
     $('personalizar').addEventListener('click', function() {
-      const abierto = $('panelColores').classList.contains('abierto');
-      if (abierto && !c1) { setMsg('Elige al menos un color.'); return; }
-      panelColores(!abierto);
+      panelColores(true);
     });
+    $('coloresListo').addEventListener('click', function() { if (!c1) { setMsg('Elige al menos un color.'); return; } panelColores(false); });
+
+    // ----- Sprites 9-slice pixelados para botones y campo de texto -----
+    (function() {
+      function sprite(face, hi, lo, edge) {
+        const N = 9, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          if ((x === 0 || x === N - 1) && (y === 0 || y === N - 1)) continue;
+          const d = Math.min(x, y, N - 1 - x, N - 1 - y);
+          g.fillStyle = d === 0 ? edge : (y === 1 ? hi : (y >= N - 3 ? lo : face));
+          if (d === 1 && (x === 1 || x === N - 2) && y > 1 && y < N - 3) g.fillStyle = face;
+          g.fillRect(x, y, 1, 1);
+        }
+        return 'url(' + c.toDataURL() + ')';
+      }
+      const R = document.documentElement.style;
+      R.setProperty('--sp-prin',   sprite('#e0a31c', '#fde68a', '#a8730d', '#1a0f07'));
+      R.setProperty('--sp-prin-p', sprite('#c98f12', '#e0a31c', '#c98f12', '#1a0f07'));
+      R.setProperty('--sp-sec',    sprite('#5a3a1e', '#8a6030', '#3d2511', '#1a0f07'));
+      R.setProperty('--sp-sec-p',  sprite('#4a2f18', '#5a3a1e', '#4a2f18', '#1a0f07'));
+      R.setProperty('--sp-off',    sprite('#3a2a1a', '#4a3a28', '#2a1c10', '#1a0f07'));
+      R.setProperty('--sp-in',     sprite('#1d120a', '#0f0804', '#3d2511', '#5a3a1e'));
+      R.setProperty('--sp-in-f',   sprite('#1d120a', '#0f0804', '#3d2511', '#fbbf24'));
+      R.setProperty('--sp-in-m',   sprite('#1d120a', '#0f0804', '#3d2511', '#ef4444'));
+      R.setProperty('--sp-in-b',   sprite('#1d120a', '#0f0804', '#3d2511', '#22c55e'));
+    })();
+
+    // ----- Maniquí de minero en píxeles (sin bordes redondeados) -----
+    let manA = null, manB = null;
+    function dibujarManiqui(a, b) { manA = a; manB = b; pintarManiqui(); }
+    function pintarManiqui() {
+      const a = manA, b = manB, t = performance.now() / 1000, W = 16, H = 23, grid = [];
+      // ----- Animación de reposo: respira, parpadea, mira a los lados, hace saltos de tijera y saluda -----
+      const ciclo = t % 18, resp = (t % 1.8) < 0.9 ? 0 : 1;
+      let mirar = 0, brazos = 'abajo', piernas = 0, salto = 0, parpadeo = ((t % 3.4) > 3.25);
+      if (ciclo >= 3 && ciclo < 4.6) mirar = ciclo < 3.8 ? -1 : 1;
+      else if (ciclo >= 7 && ciclo < 11) { const f = Math.floor((ciclo - 7) / 0.3) % 2; if (f) { brazos = 'arriba'; piernas = 1; salto = 1; } }
+      else if (ciclo >= 13 && ciclo < 15.4) { brazos = (Math.floor((ciclo - 13) / 0.3) % 2) ? 'saludo1' : 'saludo2'; mirar = 1; }
+      const oy = 1 - salto, by = resp && !salto ? 1 : 0;   // oy: base (salto la sube), by: respiración (baja torso y cabeza)
+      for (let y = 0; y < H; y++) grid.push(new Array(W).fill(null));
+      const P = (x, y, c) => { y += oy; if (x >= 0 && x < W && y >= 0 && y < H) grid[y][x] = c; };
+      const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+      const mez = (c1, c2, k) => { const A = hex(c1), B = hex(c2); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',') + ')'; };
+      const t1 = a || '#475569', t2 = b || t1;
+      // casco
+      for (let x = 5; x <= 10; x++) P(x, 0 + by, '#eab308');
+      for (let x = 4; x <= 11; x++) P(x, 1 + by, '#eab308');
+      for (let x = 3; x <= 12; x++) { P(x, 2 + by, '#eab308'); P(x, 3 + by, '#ca8a04'); }
+      P(7, 0 + by, '#fff7b0'); P(8, 0 + by, '#fff7b0'); P(7, 1 + by, '#fde047'); P(8, 1 + by, '#fde047'); P(5, 1 + by, '#fde047'); P(4, 2 + by, '#fde047');
+      // cara
+      for (let y = 4; y <= 7; y++) for (let x = 4; x <= 11; x++) P(x, y + by, '#fcd9b0');
+      for (let y = 4; y <= 7; y++) P(4, y + by, '#e8bf90');
+      if (parpadeo) { P(5 + mirar, 5 + by, '#c08a5a'); P(10 + mirar, 5 + by, '#c08a5a'); }
+      else { P(5 + mirar, 5 + by, '#2a1608'); P(10 + mirar, 5 + by, '#2a1608'); }
+      P(7 + (mirar > 0 ? 1 : 0), 7 + by, '#c08a5a'); P(8 + (mirar > 0 ? 1 : 0) - (mirar < 0 ? 1 : 0), 7 + by, '#c08a5a');
+      // torso con degradé de arriba abajo
+      const n = 7, arm = k => mez(t1, t2, k);
+      for (let i = 0; i < n; i++) {
+        const y = 8 + i, col = arm(i / (n - 1));
+        for (let x = 4; x <= 11; x++) P(x, y + by * (i < 5 ? 1 : 0), col);
+      }
+      for (let x = 4; x <= 11; x++) P(x, 13 + by, '#5a3a1e');
+      P(7, 13 + by, '#fde047'); P(8, 13 + by, '#fde047');
+      // brazos
+      const sleeve = k => arm(k), piel = '#fcd9b0';
+      const bajo = (xs, yb) => { for (let i = 0; i < 6; i++) { P(xs, 8 + i + by, sleeve(i / 6)); P(xs + (xs < 8 ? 1 : -1), 8 + i + by, sleeve(i / 6)); } P(xs, 14 + by, piel); P(xs + (xs < 8 ? 1 : -1), 14 + by, piel); };
+      const alto = xs => { const d = xs < 8 ? -1 : 1; P(xs, 8 + by, sleeve(0)); P(xs + d, 8 + by, sleeve(0)); P(xs + d, 7 + by, sleeve(.1)); P(xs + d * 2, 7 + by, sleeve(.1)); P(xs + d * 2, 6 + by, sleeve(.2)); P(xs + d * 3, 5 + by, piel); P(xs + d * 3, 4 + by, piel); P(xs + d * 2, 5 + by, piel); };
+      const L = 3, Rr = 12;
+      if (brazos === 'abajo') { bajo(L); bajo(Rr); }
+      else if (brazos === 'arriba') { alto(L); alto(Rr); }
+      else { bajo(L); alto(Rr); if (brazos === 'saludo2') { P(Rr + 3, 3 + by, piel); P(Rr + 3, 4 + by, piel); P(Rr + 2, 4 + by, piel); } }
+      // piernas y botas
+      const lx = piernas ? [3, 4, 5] : [4, 5, 6], rx = piernas ? [10, 11, 12] : [9, 10, 11];
+      for (let y = 15; y <= 19; y++) for (const x of lx.concat(rx)) P(x, y, '#3a2412');
+      for (const x of [lx[0] - 1].concat(lx, rx, [rx[2] + 1])) P(x, 20, '#2a1608');
+      // contorno
+      const out = grid.map(r => r.slice());
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!grid[y][x]) {
+        if ((y > 0 && grid[y - 1][x]) || (y < H - 1 && grid[y + 1][x]) || (x > 0 && grid[y][x - 1]) || (x < W - 1 && grid[y][x + 1])) out[y][x] = '#1a0f07';
+      }
+      [['vistaManiqui', 4], ['vistaManiqui2', 3]].forEach(function(q) {
+        const cv = $(q[0]); if (cv.width !== W) { cv.width = W; cv.height = H; cv.style.width = (W * q[1]) + 'px'; cv.style.height = (H * q[1]) + 'px'; }
+        const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (out[y][x]) { g.fillStyle = out[y][x]; g.fillRect(x, y, 1, 1); }
+      });
+    }
+    setInterval(function() { if (!$('perfil').classList.contains('oculto') && !document.hidden) pintarManiqui(); }, 100);
+    $('creditos').addEventListener('click', function() { $('panelCreditos').classList.add('abierto'); });
+    $('creditosVolver').addEventListener('click', function() { $('panelCreditos').classList.remove('abierto'); });
     function actualizar() {
-      if (!c1 && !$('panelColores').classList.contains('abierto')) panelColores(true);
       const base = ncol === 2 && c2 ? c2 : c1;
       $('vistaTag').textContent = inNombre.value || '····';
       $('vistaTag').style.color = base ? aclarar(base, 0.45) : '#94a3b8';
-      $('vistaCuerpo').style.background = c1 ? (c2 ? 'linear-gradient(to bottom, ' + c1 + ', ' + c2 + ')' : c1) : '#475569';
+      dibujarManiqui(c1, c2);
       const q = $('quienNombre');
       q.style.display = c1 && c2 ? 'flex' : 'none';
       if (c1 && c2) {
@@ -285,7 +444,7 @@
       await runTransaction(db, async function(tx) {
         const now = Date.now();
         const sn = await tx.get(refN(nombre));
-        const sc = await tx.get(refC(k));
+        const sc = k === 'ef4444' ? null : await tx.get(refC(k));
         const sp = await tx.get(refP(uid));
         let oldN = null, oldC = null, oldNombre = null, oldK = null;
         if (sp.exists()) {   // lo que tenía antes se libera, pero solo si todavía es mío
@@ -296,11 +455,11 @@
           if (oldK && oldK !== k) oldC = await tx.get(refC(oldK));
         }
         if (sn.exists() && sn.data().uid !== uid && vigente(sn.data())) throw new Error('NOMBRE');
-        if (sc.exists() && sc.data().uid !== uid && vigente(sc.data())) throw new Error('COLOR');
+        if (sc && sc.exists() && sc.data().uid !== uid && vigente(sc.data())) throw new Error('COLOR');
         if (oldN && oldN.exists() && oldN.data().uid === uid) tx.delete(refN(oldNombre));
         if (oldC && oldC.exists() && oldC.data().uid === uid) tx.delete(refC(oldK));
         tx.set(refN(nombre), { uid: uid, ts: now });
-        tx.set(refC(k), { uid: uid, ts: now });
+        if (sc) tx.set(refC(k), { uid: uid, ts: now });
         tx.set(refP(uid), { nombre: nombre, color: kc(a), color2: b ? kc(b) : '', ncol: b ? nc : 1, ts: now });
       });
     }
@@ -352,6 +511,7 @@
         c2 = /^#[0-9a-fA-F]{6}$/.test(guardado.color2 || '') && guardado.color2.toLowerCase() !== c1 ? guardado.color2.toLowerCase() : null;
         ncol = c2 && guardado.ncol === 2 ? 2 : 1;
       }
+      if (!c1) c1 = ROJO;   // por defecto rojo: así el panel de colores no hace falta la primera vez
       dibujarColores(); actualizar();
 
       try {
@@ -1201,9 +1361,114 @@
             colores: ['#fef08a', '#fde047', '#fde047', '#fbbf24', '#fbbf24', '#f59e0b', '#d97706'] }, 1);
         }
       
+        try { document.fonts.load('16px PixelCod'); } catch (e) {}
         let t0 = performance.now(), logoInit = false, notified = false, skipAt = null;
+
+        // ================= MÚSICA (WebAudio, sintetizada, original) =================
+        let ac = null, mg = null, fg = null, started = false, muted = false;
+        try { muted = localStorage.getItem('codderland-mute') === '1'; } catch (e) {}
+        function compose(a, out, T) {
+          const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = nb.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          function nota(f, st, dur, tipo, vol, f2) {
+            const o = a.createOscillator(), gn = a.createGain();
+            o.type = tipo; o.frequency.setValueAtTime(f, T + st);
+            if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + st + dur);
+            gn.gain.setValueAtTime(0.0001, T + st);
+            gn.gain.exponentialRampToValueAtTime(vol, T + st + 0.012);
+            gn.gain.exponentialRampToValueAtTime(0.0001, T + st + dur);
+            o.connect(gn); gn.connect(out); o.start(T + st); o.stop(T + st + dur + 0.05);
+          }
+          function ruido(st, dur, vol, f0, f1, tipo) {
+            const n = a.createBufferSource(); n.buffer = nb;
+            const fl = a.createBiquadFilter(), gn = a.createGain();
+            fl.type = tipo || 'bandpass'; fl.frequency.setValueAtTime(f0, T + st);
+            if (f1) fl.frequency.exponentialRampToValueAtTime(f1, T + st + dur);
+            gn.gain.setValueAtTime(0.0001, T + st);
+            gn.gain.exponentialRampToValueAtTime(vol, T + st + Math.min(0.02, dur / 2));
+            gn.gain.exponentialRampToValueAtTime(0.0001, T + st + dur);
+            n.connect(fl); fl.connect(gn); gn.connect(out); n.start(T + st); n.stop(T + st + dur + 0.05);
+          }
+          const kick = st => nota(150, st, 0.18, 'sine', 0.55, 40);
+          const snare = (st, v) => { ruido(st, 0.14, v || 0.3, 1800, 900); nota(220, st, 0.08, 'triangle', 0.15, 120); };
+          const hat = (st, v) => ruido(st, 0.04, v || 0.07, 7000, 0, 'highpass');
+          const crash = st => ruido(st, 1.6, 0.28, 5000, 2500, 'highpass');
+          const campana = (f, st, v) => { nota(f, st, 1.6, 'sine', v); nota(f * 2.01, st, 0.9, 'sine', v * 0.4); nota(f * 3.5, st, 0.4, 'sine', v * 0.15); };
+          const H = f => f;
+          // --- máquina de arcade ---
+          nota(110, 0.9, 0.35, 'sine', 0.6, 38); ruido(0.9, 0.2, 0.2, 400, 100, 'lowpass');
+          nota(55, 1.7, 1.9, 'sawtooth', 0.09, 110); ruido(1.7, 1.9, 0.12, 200, 3000);
+          nota(880, 4.0, 0.12, 'square', 0.09); nota(1320, 4.12, 0.14, 'square', 0.09);
+          // --- tema (la menor) ---
+          const L0 = 4.3, bar = 2, raiz = [55, 43.65, 65.41, 49];
+          const acorde = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]];
+          for (let i = 0; i < 3; i++) {
+            const b0 = L0 + i * bar, r = raiz[i], ac_ = acorde[i];
+            for (let k = 0; k < 8; k++) nota(k % 2 ? r * 2 : r, b0 + k * 0.25, 0.2, 'square', 0.1);
+            if (i >= 1) for (let k = 0; k < 8; k++) nota(ac_[[0, 1, 2, 1][k % 4]] * 2, b0 + k * 0.25, 0.18, 'square', 0.045);
+            if (i >= 2) {
+              for (const k of [0, 1, 2, 3]) { if (k % 2 === 0) kick(b0 + k * .5); else snare(b0 + k * .5); }
+              for (let k = 0; k < 8; k++) hat(b0 + k * .25 + .125, 0.06);
+            }
+          }
+          // --- caída y redoble ---
+          campana(880, 10.1, 0.14);
+          for (const [f, st] of [[82.41, 10.3], [123.47, 10.3], [164.81, 10.3]]) nota(f, st, 0.95, 'triangle', 0.12);
+          let tt = 10.3, gap = 0.2, v = 0.08;
+          while (tt < 11.18) { snare(tt, v); tt += gap; gap = Math.max(0.045, gap * 0.82); v = Math.min(0.32, v + 0.02); }
+          // --- golpe del título (la mayor) ---
+          crash(11.2); kick(11.2);
+          for (const f of [110, 220, 277.18, 329.63, 440]) nota(f, 11.2, 1.3, 'square', 0.07);
+          nota(55, 11.2, 1.8, 'sawtooth', 0.14);
+          const arp = [440, 554.37, 659.25, 880, 659.25, 554.37, 440, 554.37];
+          for (let k = 0; k < 16; k++) nota(arp[k % 8] * (k > 7 ? 2 : 1), 11.2 + k * 0.0625, 0.12, 'square', 0.05);
+          for (const [f, st, d] of [[220, 12.2, 5.2], [277.18, 12.2, 5.2], [329.63, 12.2, 5.2]]) { nota(f, st, d, 'triangle', 0.1); }
+          nota(110, 12.2, 5.2, 'triangle', 0.14);
+          for (let k = 0; k < 14; k++) nota([659.25, 880, 1108.7, 1318.5][k % 4], 12.2 + k * 0.25, 0.3, 'sine', 0.045 * (1 - k / 18));
+          campana(1318.5, 15.8, 0.1); campana(880, 15.8, 0.1);
+        }
+        window.__compose = compose;
+        function aplicarMute() {
+          if (!mg) return;
+          const now = ac.currentTime; mg.gain.cancelScheduledValues(now); mg.gain.setTargetAtTime(muted ? 0 : 0.9, now, 0.03);
+        }
+        function iniciarAudio() {
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+            ac = new AC(); if (ac.state === 'suspended') ac.resume();
+            mg = ac.createGain(); fg = ac.createGain(); const cp = ac.createDynamicsCompressor();
+            mg.gain.value = muted ? 0 : 0.9; fg.gain.value = 1;
+            const bus = ac.createGain(); bus.gain.value = 0.7;
+            bus.connect(fg); fg.connect(cp); cp.connect(mg); mg.connect(ac.destination);
+            compose(ac, bus, ac.currentTime + 0.15);
+            fg.gain.setValueAtTime(1, ac.currentTime + 0.15 + 17.4);
+            fg.gain.linearRampToValueAtTime(0, ac.currentTime + 0.15 + 18.3);
+          } catch (e) { ac = null; }
+        }
+        function cortarAudio() {
+          if (!ac) return;
+          try { const n = ac.currentTime; fg.gain.cancelScheduledValues(n); fg.gain.setValueAtTime(fg.gain.value, n); fg.gain.linearRampToValueAtTime(0, n + 0.4); setTimeout(() => { try { ac.close(); } catch (e) {} }, 600); } catch (e) {}
+        }
+        function dibujarMute() {
+          const p = 4, x0 = W - 14 - 12 * p, y0 = 14;
+          ctx.save(); ctx.globalAlpha = .75; ctx.fillStyle = '#fde8b8';
+          const R = (x, y, w, h) => ctx.fillRect(x0 + x * p, y0 + y * p, w * p, h * p);
+          R(0, 3, 2, 3); R(2, 2, 1, 5); R(3, 1, 1, 7); R(4, 0, 1, 9);
+          if (!muted) { R(6, 3, 1, 3); R(8, 2, 1, 5); R(10, 1, 1, 7); }
+          else { ctx.fillStyle = '#ef4444'; R(6, 2, 1, 1); R(7, 3, 1, 1); R(8, 4, 1, 1); R(9, 5, 1, 1); R(10, 6, 1, 1); R(10, 2, 1, 1); R(9, 3, 1, 1); R(7, 5, 1, 1); R(6, 6, 1, 1); }
+          ctx.restore();
+        }
+        function enMute(e) { const r = canvas.getBoundingClientRect(); return (e.clientX - r.left) > r.width - 80 && (e.clientY - r.top) < 70; }
       
         function frame(now) {
+          if (!started) {
+            ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, W, H);
+            if (Math.floor(now / 500) % 2 === 0) {
+              ctx.font = Math.max(16, Math.round(W * .045 / 8) * 8) + 'px PixelCod, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde8b8';
+              ctx.fillText('TOCA PARA COMENZAR', W / 2, H / 2);
+            }
+            dibujarMute(); requestAnimationFrame(frame); return;
+          }
           let t = now - t0 + (window.__off || 0);
           let fade = 0;                                       // 0..1 de negro por encima
           if (skipAt !== null) fade = clamp01((now - skipAt) / 450);
@@ -1234,16 +1499,21 @@
           }
           if (t > 1500 && t < 7000 && skipAt === null) {
             ctx.save(); ctx.globalAlpha = .55 * Math.min(1, (t - 1500) / 400) * (t > 6400 ? (7000 - t) / 600 : 1);
-            ctx.font = '700 ' + Math.max(11, Math.round(W * .03)) + 'px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde8b8';
+            ctx.font = Math.max(16, Math.round(W * .03 / 8) * 8) + 'px PixelCod, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde8b8';
             ctx.fillText('TOCA PARA SALTAR', W / 2, H - 22); ctx.restore();
           }
+          dibujarMute();
           if (fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
           if (skipAt !== null && fade >= 1) end();
           if (!notified) requestAnimationFrame(frame);
         }
-        function end() { if (notified) return; notified = true; removeEventListener('resize', resize); cerrarIntro(); }
+        function end() { if (notified) return; notified = true; cortarAudio(); removeEventListener('resize', resize); cerrarIntro(); }
       
-        canvas.addEventListener('pointerdown', () => { if (skipAt === null && performance.now() - t0 > 600) skipAt = performance.now(); });
+        canvas.addEventListener('pointerdown', e => {
+          if (enMute(e)) { muted = !muted; try { localStorage.setItem('codderland-mute', muted ? '1' : '0'); } catch (x) {} aplicarMute(); return; }
+          if (!started) { started = true; iniciarAudio(); t0 = performance.now() + 150; return; }
+          if (skipAt === null && performance.now() - t0 > 600) { skipAt = performance.now(); cortarAudio(); }
+        });
         addEventListener('resize', resize);
         window.__off = 0;
         resize();
