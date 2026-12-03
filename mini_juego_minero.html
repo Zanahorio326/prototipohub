@@ -1432,18 +1432,29 @@
           if (!mg) return;
           const now = ac.currentTime; mg.gain.cancelScheduledValues(now); mg.gain.setTargetAtTime(muted ? 0 : 0.9, now, 0.03);
         }
-        function iniciarAudio() {
+        function iniciarAudio(cb) {
+          let listo = false;
+          function seguir(ok) { if (listo) return; listo = true; if (ok && ac && ac.state === 'running') { try { programar(); } catch (e) {} } cb(); }
+          function programar() {
+            const T = ac.currentTime + 0.15;
+            compose(ac, bus, T);
+            fg.gain.setValueAtTime(1, T + 17.4);
+            fg.gain.linearRampToValueAtTime(0, T + 18.3);
+          }
+          let bus;
           try {
-            const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-            ac = new AC(); if (ac.state === 'suspended') ac.resume();
+            const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { cb(); return; }
+            ac = new AC();
             mg = ac.createGain(); fg = ac.createGain(); const cp = ac.createDynamicsCompressor();
             mg.gain.value = muted ? 0 : 0.9; fg.gain.value = 1;
-            const bus = ac.createGain(); bus.gain.value = 0.7;
+            bus = ac.createGain(); bus.gain.value = 0.7;
             bus.connect(fg); fg.connect(cp); cp.connect(mg); mg.connect(ac.destination);
-            compose(ac, bus, ac.currentTime + 0.15);
-            fg.gain.setValueAtTime(1, ac.currentTime + 0.15 + 17.4);
-            fg.gain.linearRampToValueAtTime(0, ac.currentTime + 0.15 + 18.3);
-          } catch (e) { ac = null; }
+            // desbloqueo: un buffer mudo dentro del gesto del usuario (iOS/Safari) y resume() antes de arrancar
+            try { const sb = ac.createBuffer(1, 1, 22050), sn = ac.createBufferSource(); sn.buffer = sb; sn.connect(ac.destination); sn.start(0); } catch (e) {}
+            const rp = ac.resume ? ac.resume() : null;
+            if (rp && rp.then) rp.then(function() { seguir(true); }, function() { seguir(false); }); else seguir(true);
+            setTimeout(function() { seguir(ac && ac.state === 'running'); }, 700);
+          } catch (e) { ac = null; cb(); }
         }
         function cortarAudio() {
           if (!ac) return;
@@ -1509,11 +1520,22 @@
         }
         function end() { if (notified) return; notified = true; cortarAudio(); removeEventListener('resize', resize); cerrarIntro(); }
       
+        function desbloquear() { try { if (ac && ac.state !== 'running') ac.resume(); } catch (e) {} }
         canvas.addEventListener('pointerdown', e => {
-          if (enMute(e)) { muted = !muted; try { localStorage.setItem('codderland-mute', muted ? '1' : '0'); } catch (x) {} aplicarMute(); return; }
-          if (!started) { started = true; iniciarAudio(); t0 = performance.now() + 150; return; }
-          if (skipAt === null && performance.now() - t0 > 600) { skipAt = performance.now(); cortarAudio(); }
+          if (enMute(e)) { muted = !muted; try { localStorage.setItem('codderland-mute', muted ? '1' : '0'); } catch (x) {} aplicarMute(); desbloquear(); return; }
+          desbloquear();
+          if (started && skipAt === null && performance.now() - t0 > 600) { skipAt = performance.now(); cortarAudio(); }
         });
+        // El arranque va en "click"/tecla: es el gesto que todos los navegadores aceptan para activar el audio
+        function comenzar(e) {
+          if (started || notified) return;
+          if (e && e.clientX !== undefined && enMute(e)) return;
+          started = true;
+          iniciarAudio(function() { t0 = performance.now() + 150; });
+          t0 = performance.now() + 100000;   // la animación espera a que el audio esté listo (máx. 0,7 s)
+        }
+        canvas.addEventListener('click', comenzar);
+        addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') comenzar(); });
         addEventListener('resize', resize);
         window.__off = 0;
         resize();
