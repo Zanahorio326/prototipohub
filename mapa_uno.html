@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Minero de Bloques</title>
+  <title>Codderland</title>
   <style>
     * {
       margin: 0;
@@ -737,7 +737,7 @@
     footer { background: #4b2f15 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAB3UlEQVR42tVYvWrDMBBWzA0mweClhVAMzZCle6cO7hww9AXydH2BQqBzM3TqI3RoiymlFEpA2O0UOogqQj9nyZbU+tAQm9Pdd6fT+btMzo5TMmaBq4vT3ptv7p+HbPcTwCf9Ep9puyeEZNME2cN0uLy8N5FBi/BAQqOFiOxnj7i+dxHdJTbhssXfXJ6f0HbPrbAfVVnsmm/TClhC/JfJza4hhJB8drjrm22tqm22taijGNEbR7Y4BzDcFiJOxrU30FSlgF/Z3sWtTbllGE5OYQhKXyl3PQ0xTpBS1c+xaMRvKarJlQCDyR/XswEU9P7gvhJEjy0eD1+8Y4r6VVnwhqt23oBtVL1t2nRKbfT3keK9NUYAMU8/hCRk5DIZO50e/QnAnxP6gfMGxGfzroIjhE4CUxxNfRGksHTa9AWwh+uLFFZlcffwKqV1vVpe3z6qaMEjWfd1MtI3kcGQ0DPY+SyFQEyGn0b90T690cU8s/GCzG6m7RBhbF3Ms74knLrdgc502hSJRGNDUxVwTWfnPy4iYidO7j8AQ0Wm8ecyBzotusxnqRrD8KSKFrQ5Wq+WKjmvykJ6yfZ20OkQKZRy1NlGTS8P3wGb+ok8Noje8TOH/zDmmr3TTiSjnwd+AJOz/ekrus6HAAAAAElFTkSuQmCC) 0 0 / 192px 96px; border-top: 4px solid #1a0f07; box-shadow: inset 0 3px 0 #9a6a3a; }
     .hint { color: #c8ad86; }
     #loading { background: #1a0f07 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABwUlEQVR42tVYPU/DMBCN0bVWCrRZWKJuVVgY+P8/gxXEhhg6JRBSuY1UBkuWa+fsS5xPb3Xt83vnu3fnsKd7iJY8IEuTzps/vvOQ7f0QKP7OgSbCLQQRoCyKOQs8xm3hJK7DElAHSBzP+8f3r19jzeth+/b548CNoYw5oyzDBntJt/pvcbmJB75aOzYfiypLk3mFkI5YXM6Kj5vJTHPADVrdux3fITEdSsBGk5eikY9COSZcPwEbzWjBY6RfUdW7DfDV2pg3gEGjwIU4tXPaGOm324DXTswZqAih50CjYqpJIm6sMkjfEY3kpTBltPE2MVZKRmPOMEcMHYGAnao8RAmnk7hOpbMwRHkfc7Clt9N30cIHTN7QB7434JiXHeSCKFO9DKxZlBigWx+K/av3f4NyU6cAxaiUeVnbkwc+tJi6C6XhixYPGlnbQ+TVqL6YKRs9Nkkl0NftY4gdUeftPsBtzou71eL23qm9/CHQ2fTFjne9jUz3i30/+qHjleFWySObsaKqoyjSZcM2AmN+AulG2H0iTAXRoUgUGUU/q0wy9NZdj/iiqrM0Ub1CY9bNohXV3X+Lr/bqxOK70cW/B/4BF2PwgyPhHCIAAAAASUVORK5CYII=) 0 0 / 192px 96px; }
-    .load-title { color: #fde8b8; text-shadow: 3px 3px 0 #1a0f07; }
+    .load-title { line-height: 0; margin-bottom: 10px; }
     #load-text { color: #e8d3ad; }
     .load-spinner { border-color: #5a3a1e; border-top-color: #eab308; }
     button { background: #8a5226; color: #fff3da; text-shadow: 1px 2px 0 rgba(0,0,0,.45); border-radius: 4px; box-shadow: inset 0 3px 0 rgba(255,220,160,.28), inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 0 #1a0f07; }
@@ -793,7 +793,26 @@
   <!-- Pantalla de carga: se oculta cuando la partida y el mundo compartido están listos -->
   <div id="loading">
     <div class="load-box">
-      <div class="load-title">⛏️ Minero de Bloques</div>
+      <div class="load-title" aria-label="Codderland"><canvas id="tituloPx"></canvas></div>
+      <script>
+        /* Título "CODDERLAND" siempre en píxeles: se dibuja letra a letra con la fuente bitmap del juego (1 celda = 1 píxel del lienzo, ampliado sin suavizar) */
+        window.tituloPx = function(cv, px) {
+          var G = {
+            C: ['01110','10001','10000','10000','10000','10001','01110'], O: ['01110','10001','10001','10001','10001','10001','01110'],
+            D: ['11110','10001','10001','10001','10001','10001','11110'], E: ['11111','10000','10000','11110','10000','10000','11111'],
+            R: ['11110','10001','10001','11110','10100','10010','10001'], L: ['10000','10000','10000','10000','10000','10000','11111'],
+            A: ['01110','10001','10001','11111','10001','10001','10001'], N: ['10001','11001','10101','10011','10001','10001','10001']
+          };
+          var COL = ['#fef08a','#fde047','#fde047','#fbbf24','#fbbf24','#f59e0b','#d97706'], word = 'CODDERLAND', M = 3;
+          var cols = word.length * 6 - 1, Wc = cols + M * 2, Hc = 7 + M * 2, g = cv.getContext('2d');
+          cv.width = Wc; cv.height = Hc; cv.style.width = (Wc * px) + 'px'; cv.style.height = (Hc * px) + 'px'; cv.style.imageRendering = 'pixelated';
+          function cells(fn) { for (var i = 0; i < word.length; i++) for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (G[word[i]][r][c] === '1') fn(M + i * 6 + c, M + r, r); }
+          g.fillStyle = '#3b1204'; cells(function(x, y) { g.fillRect(x + 1, y + 2, 1, 1); });
+          g.fillStyle = '#2a1608'; cells(function(x, y) { for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) g.fillRect(x + dx, y + dy, 1, 1); });
+          cells(function(x, y, r) { g.fillStyle = COL[r]; g.fillRect(x, y, 1, 1); });
+        };
+      </script>
+      <script>tituloPx(document.getElementById('tituloPx'), 4);</script>
       <div class="load-spinner"></div>
       <div id="load-text">Conectando…</div>
     </div>
@@ -1047,7 +1066,7 @@
     const COLS = MAP.cols || VIEW_COLS;    // ancho del mapa en columnas
     const WORLD_ID = MAP.mundo || MAP_ID;  // nombre del mundo en Firebase (los mapas reordenados conservan el suyo)
     const NPCS = MAP.npcs || (MAP.npc ? [{ tipo: MAP.npc, col: MAP.npcCol }] : []);
-    document.title = 'Minero de Bloques';
+    document.title = 'Codderland';
     document.body.classList.add('map-' + MAP_ID);
     // Por qué lado llegaste (lo manda el mapa anterior en la dirección): define dónde apareces
     const ARRIVE_SIDE = new URLSearchParams(location.search).get('desde');

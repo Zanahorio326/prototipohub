@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Minero de Bloques</title>
+  <title>Codderland</title>
   <style>
     html, body { margin: 0; height: 100%; background: #0b1220; overflow: hidden; font-family: system-ui, sans-serif; color: #e2e8f0; }
     iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -71,7 +71,7 @@
     #viaje { background: #1a0f07 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABwUlEQVR42tVYPU/DMBCN0bVWCrRZWKJuVVgY+P8/gxXEhhg6JRBSuY1UBkuWa+fsS5xPb3Xt83vnu3fnsKd7iJY8IEuTzps/vvOQ7f0QKP7OgSbCLQQRoCyKOQs8xm3hJK7DElAHSBzP+8f3r19jzeth+/b548CNoYw5oyzDBntJt/pvcbmJB75aOzYfiypLk3mFkI5YXM6Kj5vJTHPADVrdux3fITEdSsBGk5eikY9COSZcPwEbzWjBY6RfUdW7DfDV2pg3gEGjwIU4tXPaGOm324DXTswZqAih50CjYqpJIm6sMkjfEY3kpTBltPE2MVZKRmPOMEcMHYGAnao8RAmnk7hOpbMwRHkfc7Clt9N30cIHTN7QB7434JiXHeSCKFO9DKxZlBigWx+K/av3f4NyU6cAxaiUeVnbkwc+tJi6C6XhixYPGlnbQ+TVqL6YKRs9Nkkl0NftY4gdUeftPsBtzou71eL23qm9/CHQ2fTFjne9jUz3i30/+qHjleFWySObsaKqoyjSZcM2AmN+AulG2H0iTAXRoUgUGUU/q0wy9NZdj/iiqrM0Ub1CY9bNohXV3X+Lr/bqxOK70cW/B/4BF2PwgyPhHCIAAAAASUVORK5CYII=) 0 0 / 192px 96px; color: #fde8b8; text-shadow: 2px 2px 0 #1a0f07; }
     #perfil { background: #1a0f07 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABwUlEQVR42tVYPU/DMBCN0bVWCrRZWKJuVVgY+P8/gxXEhhg6JRBSuY1UBkuWa+fsS5xPb3Xt83vnu3fnsKd7iJY8IEuTzps/vvOQ7f0QKP7OgSbCLQQRoCyKOQs8xm3hJK7DElAHSBzP+8f3r19jzeth+/b548CNoYw5oyzDBntJt/pvcbmJB75aOzYfiypLk3mFkI5YXM6Kj5vJTHPADVrdux3fITEdSsBGk5eikY9COSZcPwEbzWjBY6RfUdW7DfDV2pg3gEGjwIU4tXPaGOm324DXTswZqAih50CjYqpJIm6sMkjfEY3kpTBltPE2MVZKRmPOMEcMHYGAnao8RAmnk7hOpbMwRHkfc7Clt9N30cIHTN7QB7434JiXHeSCKFO9DKxZlBigWx+K/av3f4NyU6cAxaiUeVnbkwc+tJi6C6XhixYPGlnbQ+TVqL6YKRs9Nkkl0NftY4gdUeftPsBtzou71eL23qm9/CHQ2fTFjne9jUz3i30/+qHjleFWySObsaKqoyjSZcM2AmN+AulG2H0iTAXRoUgUGUU/q0wy9NZdj/iiqrM0Ub1CY9bNohXV3X+Lr/bqxOK70cW/B/4BF2PwgyPhHCIAAAAASUVORK5CYII=) 0 0 / 192px 96px; }
     .tarjeta { background: #2b1a0e; border: 4px solid #1a0f07; border-radius: 3px; box-shadow: inset 0 0 0 3px #7a5128, inset 0 0 0 5px #3d2511, 0 6px 0 #0f0804; }
-    h1 { color: #fde8b8; text-shadow: 2px 2px 0 #1a0f07; }
+    h1 { margin: 0 0 10px; line-height: 0; text-align: center; }
     .sub, label, .opc, #quienNombre, .estado { color: #c8ad86; }
     .estado.mal { color: #f87171; } .estado.bien { color: #4ade80; }
     #nombre { background: #1d120a; border: 3px solid #5a3a1e; border-radius: 3px; box-shadow: inset 0 3px 0 rgba(0,0,0,.45); color: #fff3da; }
@@ -85,6 +85,9 @@
     button.principal { border-radius: 4px; background: #e0a31c; color: #2a1608; box-shadow: inset 0 3px 0 rgba(255,240,180,.45), inset 0 -4px 0 rgba(0,0,0,.3), 0 3px 0 #1a0f07; }
     button.principal:active { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(0,0,0,.2), 0 1px 0 #1a0f07; }
     button.sec { background: #5a3a1e; border: 0; border-radius: 4px; color: #fff3da; box-shadow: inset 0 3px 0 rgba(255,220,160,.25), inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 0 #1a0f07; }
+    /* Intro de Zanahorio Studios: pantalla completa por encima de todo hasta que termina o se salta */
+    #introCv { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 100; display: block; background: #05080f; image-rendering: pixelated; transition: opacity .6s; touch-action: manipulation; }
+    #introCv.fuera { opacity: 0; pointer-events: none; }
     #panelColores { display: none; }
     #panelColores.abierto { display: block; }
     button.sec2 { display: block; width: 100%; margin-top: 14px; padding: 10px; font: 700 0.9rem system-ui, sans-serif; border: 0; border-radius: 4px; background: #5a3a1e; color: #fff3da; cursor: pointer; box-shadow: inset 0 3px 0 rgba(255,220,160,.25), inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 0 #1a0f07; }
@@ -92,12 +95,31 @@
   </style>
 </head>
 <body>
-  <iframe id="juego" title="Minero de Bloques" allow="fullscreen"></iframe>
+  <iframe id="juego" title="Codderland" allow="fullscreen"></iframe>
   <div id="viaje"></div>
 
   <div id="perfil">
     <div class="tarjeta">
-      <h1>⛏️ Minero de Bloques</h1>
+      <h1 aria-label="Codderland"><canvas id="tituloPx"></canvas></h1>
+      <script>
+        /* Título "CODDERLAND" siempre en píxeles: se dibuja letra a letra con la fuente bitmap del juego (1 celda = 1 píxel del lienzo, ampliado sin suavizar) */
+        window.tituloPx = function(cv, px) {
+          var G = {
+            C: ['01110','10001','10000','10000','10000','10001','01110'], O: ['01110','10001','10001','10001','10001','10001','01110'],
+            D: ['11110','10001','10001','10001','10001','10001','11110'], E: ['11111','10000','10000','11110','10000','10000','11111'],
+            R: ['11110','10001','10001','11110','10100','10010','10001'], L: ['10000','10000','10000','10000','10000','10000','11111'],
+            A: ['01110','10001','10001','11111','10001','10001','10001'], N: ['10001','11001','10101','10011','10001','10001','10001']
+          };
+          var COL = ['#fef08a','#fde047','#fde047','#fbbf24','#fbbf24','#f59e0b','#d97706'], word = 'CODDERLAND', M = 3;
+          var cols = word.length * 6 - 1, Wc = cols + M * 2, Hc = 7 + M * 2, g = cv.getContext('2d');
+          cv.width = Wc; cv.height = Hc; cv.style.width = (Wc * px) + 'px'; cv.style.height = (Hc * px) + 'px'; cv.style.imageRendering = 'pixelated';
+          function cells(fn) { for (var i = 0; i < word.length; i++) for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (G[word[i]][r][c] === '1') fn(M + i * 6 + c, M + r, r); }
+          g.fillStyle = '#3b1204'; cells(function(x, y) { g.fillRect(x + 1, y + 2, 1, 1); });
+          g.fillStyle = '#2a1608'; cells(function(x, y) { for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) g.fillRect(x + dx, y + dy, 1, 1); });
+          cells(function(x, y, r) { g.fillStyle = COL[r]; g.fillRect(x, y, 1, 1); });
+        };
+      </script>
+      <script>tituloPx(document.getElementById('tituloPx'), 4);</script>
       <p class="sub">Elige tu nombre y el color de tu minero. Así te verán los demás.</p>
 
       <label for="nombre">Nombre (hasta 4 letras o números)</label>
@@ -379,6 +401,856 @@
       viaje.style.display = 'flex';
     });
     juego.addEventListener('load', function() { viaje.style.display = 'none'; });
+  </script>
+  <canvas id="introCv"></canvas>
+  <script>
+    /* INTRO — se ve una vez por sesión del navegador (con ?intro=1 se fuerza). Máquina de arcade → se enciende → zoom a la pantalla →
+       logo de Zanahorio Studios (sube despacio) → "PRESENTA" → "CODDERLAND". Se salta tocando la pantalla. */
+    (function () {
+      var cv = document.getElementById('introCv');
+      var visto = false;
+      try { visto = sessionStorage.getItem('intro-vista') === '1' && !/[?&]intro=1/.test(location.search); } catch (e) {}
+      if (visto) { cv.remove(); return; }
+      function cerrarIntro() {
+        try { sessionStorage.setItem('intro-vista', '1'); } catch (e) {}
+        cv.classList.add('fuera');
+        setTimeout(function() { cv.remove(); }, 700);
+      }
+
+      (() => {
+        const canvas = document.getElementById('introCv'), ctx = canvas.getContext('2d');
+        const lo = document.createElement('canvas'); const g = lo.getContext('2d');
+        let W = 0, H = 0, LW = 0, LH = 0, CX = 0, CY = 0, PIX = 6, bgCanvas = null;
+        const CRT = '#0e1713';                       // color de la pantalla del arcade ya encendida
+        let scanA = 0.16;
+      
+        // Cronograma (ms): entra la máquina → pausa → zoom con encendido → logo en pantalla
+        const T_ZOOM0 = 1700, T_LOGO0 = 4300;
+      
+        // Fuente bitmap 5x7 (la del logo + las letras que faltaban para "PRESENTA..." y "CODDERLAND")
+        const FONT_RAW = {
+          Z: ['11111','00001','00010','00100','01000','10000','11111'],
+          A: ['01110','10001','10001','11111','10001','10001','10001'],
+          N: ['10001','11001','10101','10011','10001','10001','10001'],
+          H: ['10001','10001','10001','11111','10001','10001','10001'],
+          O: ['01110','10001','10001','10001','10001','10001','01110'],
+          R: ['11110','10001','10001','11110','10100','10010','10001'],
+          I: ['11111','00100','00100','00100','00100','00100','11111'],
+          S: ['01111','10000','10000','01110','00001','00001','11110'],
+          T: ['11111','00100','00100','00100','00100','00100','00100'],
+          U: ['10001','10001','10001','10001','10001','10001','01110'],
+          D: ['11110','10001','10001','10001','10001','10001','11110'],
+          P: ['11110','10001','10001','11110','10000','10000','10000'],
+          E: ['11111','10000','10000','11110','10000','10000','11111'],
+          C: ['01110','10001','10000','10000','10000','10001','01110'],
+          L: ['10000','10000','10000','10000','10000','10000','11111'],
+          '.': ['00000','00000','00000','00000','00000','01100','01100']
+        };
+        const FONT_5X7 = FONT_RAW;
+      
+          // Matriz pixel art del logo SZ (S desplazada 3 bloques a la izquierda respecto a la Z)
+          const LOGO_GRID = [
+            '....GGGGGG..........',
+            '...GGGGGGGG.........',
+            '..GGG....GGG........',
+            '..GG......GGG.......',
+            '..GG......GGG.......',
+            '..GGG......G........',
+            '...GGGG.............',
+            '....GGGGG...........',
+            '......GGGG..........',
+            '.......GGGG.........',
+            '........GGG.........',
+            '..GGGGGGGGG.........',
+            '.GGGGGGGGGG.........',
+            'GGGG....GGGG........',
+            '....................',
+            '....OOOOOOOOOOOO....',
+            '...OOOOOOOOOOOOOO...',
+            '..OOOOO......OOOOO..',
+            '..OOOO........OOOO..',
+            '..OOO........OOOOO..',
+            '............OOOOO...',
+            '..........OOOOOO....',
+            '........OOOOOO......',
+            '......OOOOOO........',
+            '.....OOOOO..........',
+            '....OOOOO...........',
+            '....OOOOOOOOOOOO....',
+            '....OOOOOOOOOOOO....',
+            '....OOOOOOOOOOOO....',
+            '.....OOOOOOOOOO.....',
+            '.....OOOOOOOOOO.....',
+            '......OOOOOOOO......',
+            '......OOOOOOOO......',
+            '.......OOOOOO.......',
+            '.......OOOOOO.......',
+            '........OOOO........',
+            '........OOOO........',
+            '.........OO.........',
+            '.........OO.........',
+            '..........O.........',
+            '..........O.........'
+          ];
+      
+          // Matriz coherente de hojas para la zanahoria (parte de la misma estructura S con volutas/rizo)
+          const LEAF_CARROT_GRID = [
+            '......GGG....GGG....',
+            '.....GGGGG..GGGGG...',
+            '....GGG..GGGG..GGG..',
+            '....GG....GG....GG..',
+            '....GGG........GGG..',
+            '.....GGGG....GGGG...',
+            '......GGGG..GGGG....',
+            '.......GGGGGGGG.....',
+            '........GGGGGG......',
+            '.........GGGG.......',
+            '........GGGGGG......',
+            '.....GGGGGGGGGGGG...',
+            '....GGGGGGGGGGGGGG..',
+            '...GGGG........GGGG.'
+          ];
+      
+          const ORANGE = { r: 255, g: 107, b: 0 };
+          const ORANGE_LIGHT = { r: 255, g: 158, b: 64 };
+          const ORANGE_DARK = { r: 198, g: 66, b: 0 };
+          const GREEN = { r: 20, g: 150, b: 34 };
+          const GREEN_LIGHT = { r: 42, g: 204, b: 58 };
+          const GREEN_DARK = { r: 12, g: 105, b: 22 };
+      
+      
+          let particles = [];
+          let voxels3D = [];
+          let elapsed = 0;
+          let lastTime = 0;
+          let width = 800;
+          let height = 600;
+          let logoPixelSize = 10;
+          let logoCenter = { x: 400, y: 300 };
+      
+          // Cronograma compartido para mantener continuidad exacta entre fases
+          const T_TEXT_IN = 1.0;
+          const T_TEXT_HOLD = 1.7;
+          const T_PRE_ORBIT_END = 3.6;
+          const T_PRE_HOLD_END = 4.3;
+          const T_MORPH_DURATION = 3.0;
+          const T_TILT_START = 7.6;
+          const T_TILT_DURATION = 1.1;
+          const T_3D_START = 8.9;
+          const T_3D_DURATION = 2.6;
+      
+      
+          function easeInOutCubic(t) {
+            return t < 0.5
+              ? 4 * t * t * t
+              : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          }
+      
+          function easeOutBack(t) {
+            const c1 = 1.70158;
+            const c3 = c1 + 1;
+            return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+          }
+      
+          function lerp(a, b, t) {
+            return a + (b - a) * t;
+          }
+      
+          function lerpColor(c1, c2, t) {
+            return {
+              r: Math.round(lerp(c1.r, c2.r, t)),
+              g: Math.round(lerp(c1.g, c2.g, t)),
+              b: Math.round(lerp(c1.b, c2.b, t))
+            };
+          }
+      
+          function rgbStr(c, alpha = 1) {
+            return `rgba(${c.r}, ${c.g}, ${c.b}, ${alpha})`;
+          }
+      
+          function buildTextPoints(word, centerX, centerY, pxSize, color, xOffsetIndex = 0, isLeadingS = false, isInitialZ = false) {
+            const charW = 5;
+            const charH = 7;
+            const gap = 1;
+            const totalCols = word.length * (charW + gap) - gap;
+            const totalW = totalCols * pxSize;
+            const totalH = charH * pxSize;
+            const startX = centerX - totalW / 2;
+            const startY = centerY - totalH / 2;
+            const pts = [];
+      
+            for (let i = 0; i < word.length; i++) {
+              const ch = word[i];
+              const glyph = FONT_5X7[ch];
+              if (!glyph) continue;
+              const isCharLeadingS = isLeadingS && i === 0;
+              const isCharInitialZ = isInitialZ && i === 0;
+              const role = isCharLeadingS ? 'S_TOP' : (isCharInitialZ ? 'Z_BOT' : 'OTHER');
+      
+              for (let r = 0; r < charH; r++) {
+                for (let c = 0; c < charW; c++) {
+                  if (glyph[r][c] === '1') {
+                    const colGlobal = i * (charW + gap) + c;
+                    pts.push({
+                      x: startX + colGlobal * pxSize,
+                      y: startY + r * pxSize,
+                      localX: (c - (charW - 1) / 2) * pxSize,
+                      localY: (r - (charH - 1) / 2) * pxSize,
+                      size: pxSize,
+                      color: { ...color },
+                      role: role,
+                      order: xOffsetIndex + colGlobal / totalCols
+                    });
+                  }
+                }
+              }
+            }
+            return pts;
+          }
+      
+          function buildLogoPoints(centerX, centerY, pxSize) {
+            const rows = LOGO_GRID.length;
+            const cols = LOGO_GRID[0].length;
+            const totalW = cols * pxSize;
+            const totalH = rows * pxSize;
+            const startX = centerX - totalW / 2;
+            const startY = centerY - totalH / 2;
+            const pts = [];
+      
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const cell = LOGO_GRID[r][c];
+                if (cell === 'G' || cell === 'O') {
+                  pts.push({
+                    x: startX + c * pxSize,
+                    y: startY + r * pxSize,
+                    gridX: c - (cols - 1) / 2,
+                    gridY: r - (rows - 1) / 2,
+                    row: r,
+                    col: c,
+                    size: pxSize,
+                    type: cell,
+                    color: cell === 'G' ? { ...GREEN } : { ...ORANGE }
+                  });
+                }
+              }
+            }
+            return pts;
+          }
+      
+          function buildMorphVoxels3D(logoPts, pxSize) {
+            const rows = LOGO_GRID.length;
+            const cols = LOGO_GRID[0].length;
+            const centerGridY = (rows - 1) / 2;
+            const centerGridX = (cols - 1) / 2;
+            const result = [];
+      
+            const leafCells = [];
+            for (let r = 0; r < LEAF_CARROT_GRID.length; r++) {
+              for (let c = 0; c < cols; c++) {
+                if (LEAF_CARROT_GRID[r][c] === 'G') {
+                  leafCells.push({
+                    gx: c - centerGridX,
+                    gy: r - centerGridY
+                  });
+                }
+              }
+            }
+      
+            const greenLogoPts = logoPts.filter(p => p.type === 'G');
+            const depthLayers = [-2, -1, 0, 1, 2];
+            const layerSpacing = pxSize * 0.85;
+      
+            const orangePts = logoPts.filter(p => p.type === 'O');
+            for (let idx = 0; idx < orangePts.length; idx++) {
+              const p = orangePts[idx];
+              let minC = cols, maxC = 0;
+              for (let c = 0; c < cols; c++) {
+                if (LOGO_GRID[p.row][c] === 'O') {
+                  if (c < minC) minC = c;
+                  if (c > maxC) maxC = c;
+                }
+              }
+              const rowSpan = Math.max(1, maxC - minC);
+              const u = rowSpan > 0 ? ((p.col - minC) / rowSpan) * 2 - 1 : 0;
+      
+              const tCone = Math.max(0, Math.min(1, (p.row - 15) / (rows - 1 - 15)));
+              const baseRadius = pxSize * (5.2 * Math.pow(1 - tCone, 0.72) + 0.45);
+      
+              const hasGroove = (p.row === 19 || p.row === 24 || p.row === 29 || p.row === 34) && Math.abs(u) < 0.72;
+              const rScale = hasGroove ? 0.86 : 1.0;
+      
+              for (let li = 0; li < depthLayers.length; li++) {
+                const layer = depthLayers[li];
+                const startZ = layer * layerSpacing;
+      
+                const layerRatio = layer / 2;
+                const theta = u * 1.15 + layerRatio * 0.85;
+                const radius = baseRadius * rScale * (0.82 + 0.18 * Math.cos(layerRatio * 0.9));
+      
+                const targetX = Math.sin(theta) * radius;
+                const targetY = p.gridY * pxSize;
+                const targetZ = Math.cos(theta) * radius;
+      
+                let targetColor = { ...ORANGE };
+                if (hasGroove) {
+                  targetColor = { ...ORANGE_DARK };
+                } else if (theta > -0.35 && theta < 0.25) {
+                  targetColor = { ...ORANGE_LIGHT };
+                } else if (Math.abs(theta) > 1.1) {
+                  targetColor = { ...ORANGE_DARK };
+                }
+      
+                result.push({
+                  sx: p.gridX * pxSize,
+                  sy: p.gridY * pxSize,
+                  sz: startZ,
+                  tx: targetX,
+                  ty: targetY,
+                  tz: targetZ,
+                  startColor: { ...ORANGE },
+                  targetColor: targetColor,
+                  size: pxSize * 1.03,
+                  isLeaf: false
+                });
+              }
+            }
+      
+            for (let idx = 0; idx < greenLogoPts.length; idx++) {
+              const p = greenLogoPts[idx];
+              const mapped = leafCells[idx % leafCells.length];
+      
+              for (let li = 0; li < depthLayers.length; li++) {
+                const layer = depthLayers[li];
+                const startZ = layer * layerSpacing;
+                const layerRatio = layer / 2;
+      
+                const spreadZ = layerRatio * pxSize * 2.1 * (1 - Math.max(0, p.row / 14) * 0.55);
+                const curlX = Math.sin(layerRatio * 1.2) * pxSize * 0.55;
+      
+                const targetX = lerp(p.gridX * pxSize, mapped.gx * pxSize, 0.72) + curlX;
+                const targetY = lerp(p.gridY * pxSize, mapped.gy * pxSize, 0.72);
+                const targetZ = spreadZ;
+      
+                let targetColor = { ...GREEN };
+                if (layer === 0 || layer === -1) {
+                  targetColor = { ...GREEN_LIGHT };
+                } else if (Math.abs(layer) === 2) {
+                  targetColor = { ...GREEN_DARK };
+                }
+      
+                result.push({
+                  sx: p.gridX * pxSize,
+                  sy: p.gridY * pxSize,
+                  sz: startZ,
+                  tx: targetX,
+                  ty: targetY,
+                  tz: targetZ,
+                  startColor: { ...GREEN },
+                  targetColor: targetColor,
+                  size: pxSize * 1.02,
+                  isLeaf: true
+                });
+              }
+            }
+      
+            return result;
+          }
+      
+          // Evalúa la posición exacta de una partícula en el instante T_PRE_HOLD_END
+          // para que el inicio del morphing al logo parta exactamente donde quedó tras la órbita circular
+          function computePreHoldEndPose(p, minDim, idx) {
+            const tPre = 1; // Al final de T_PRE_ORBIT_END (antes de T_PRE_HOLD_END)
+            const easedPre = easeInOutCubic(tPre);
+      
+            const baseX = lerp(p.textX, p.preX, easedPre);
+            const baseY = lerp(p.textY, p.preY, easedPre);
+            const size = lerp(p.textSize, p.preSize, easedPre);
+      
+            let x = baseX;
+            let y = baseY;
+      
+            if (p.role === 'OTHER' && easedPre > 0.2) {
+              const orbitAngle = (easedPre - 0.2) * 1.15;
+              const dx = baseX - logoCenter.x;
+              const dy = baseY - logoCenter.y;
+              const cosA = Math.cos(orbitAngle);
+              const sinA = Math.sin(orbitAngle);
+              x = logoCenter.x + dx * cosA - dy * sinA;
+              y = logoCenter.y + dx * sinA + dy * cosA;
+            }
+      
+            const angle = ((idx * 137.5) % 360) * (Math.PI / 180);
+            const arcDist = minDim * (0.14 + (idx % 7) * 0.025);
+            const ctrlX = (x + p.logoX) / 2 + Math.cos(angle) * arcDist;
+            const ctrlY = (y + p.logoY) / 2 + Math.sin(angle) * arcDist;
+      
+            return { x, y, size, ctrlX, ctrlY };
+          }
+      
+          function initSimulation() {
+            width = window.innerWidth || 800;
+            height = window.innerHeight || 600;
+            canvas.width = width;
+            canvas.height = height;
+      
+            const minDim = Math.min(width, height);
+            const textPx = Math.max(4, Math.floor(minDim / 78));
+            logoPixelSize = Math.max(5, Math.floor(minDim / 56));
+            logoCenter = { x: width / 2, y: height / 2 };
+      
+            const line1 = buildTextPoints('ZANAHORIO', width / 2, height / 2 - textPx * 5.2, textPx, ORANGE, 0, false, true);
+            const line2 = buildTextPoints('STUDIOS', width / 2, height / 2 + textPx * 5.2, textPx, GREEN, 0.15, true, false);
+            const textPts = line1.concat(line2);
+      
+            const logoPts = buildLogoPoints(logoCenter.x, logoCenter.y, logoPixelSize);
+            voxels3D = buildMorphVoxels3D(logoPts, logoPixelSize);
+      
+            logoPts.sort((a, b) => b.y - a.y || a.x - b.x);
+      
+            const count = Math.max(textPts.length, logoPts.length);
+            particles = [];
+      
+            const otherPts = textPts.filter(p => p.role === 'OTHER');
+            const orbitRadiusX = Math.min(width * 0.34, minDim * 0.36);
+            const orbitRadiusY = Math.min(height * 0.28, minDim * 0.28);
+      
+            let otherIdx = 0;
+            for (let i = 0; i < count; i++) {
+              const src = textPts[i % textPts.length];
+              const dst = logoPts[i % logoPts.length];
+              const extra = i >= textPts.length;
+      
+              let preX = src.x;
+              let preY = src.y;
+              let preSize = src.size;
+      
+              if (src.role === 'S_TOP') {
+                const targetScale = 1.45;
+                preX = logoCenter.x - logoPixelSize * 1.5 + src.localX * targetScale;
+                preY = logoCenter.y - textPx * 6.5 + src.localY * targetScale;
+                preSize = src.size * targetScale;
+              } else if (src.role === 'Z_BOT') {
+                const targetScale = 1.45;
+                preX = logoCenter.x + src.localX * targetScale;
+                preY = logoCenter.y + textPx * 3.5 + src.localY * targetScale;
+                preSize = src.size * targetScale;
+              } else {
+                const totalOthers = Math.max(1, otherPts.length);
+                const theta = (otherIdx / totalOthers) * Math.PI * 2 - Math.PI / 2;
+                const ringJitter = (otherIdx % 3) * textPx * 1.4;
+                preX = logoCenter.x + Math.cos(theta) * (orbitRadiusX + ringJitter) + src.localX * 0.65;
+                preY = logoCenter.y + Math.sin(theta) * (orbitRadiusY + ringJitter * 0.7) + src.localY * 0.65;
+                preSize = src.size * 0.85;
+                otherIdx++;
+              }
+      
+              const morphDelay = src.order * 1.15 + (i % 5) * 0.03;
+      
+              const baseParticle = {
+                startX: src.x + (Math.random() - 0.5) * 18,
+                startY: src.y - minDim * 0.25 - (i % 12) * 14,
+                textX: src.x,
+                textY: src.y,
+                textSize: src.size,
+                textColor: src.color,
+                preX: preX,
+                preY: preY,
+                preSize: preSize,
+                role: src.role,
+                ctrlX: preX,
+                ctrlY: preY,
+                morphStartX: preX,
+                morphStartY: preY,
+                morphStartSize: preSize,
+                logoX: dst.x,
+                logoY: dst.y,
+                logoSize: dst.size,
+                logoColor: dst.color,
+                extra: extra,
+                entryDelay: (i % 18) * 0.025,
+                morphDelay: morphDelay,
+                trail: []
+              };
+      
+              const endPose = computePreHoldEndPose(baseParticle, minDim, i);
+              baseParticle.morphStartX = endPose.x;
+              baseParticle.morphStartY = endPose.y;
+              baseParticle.morphStartSize = endPose.size;
+              baseParticle.ctrlX = endPose.ctrlX;
+              baseParticle.ctrlY = endPose.ctrlY;
+      
+              particles.push(baseParticle);
+            }
+      
+            elapsed = 0;
+            lastTime = performance.now();
+          }
+      
+          function drawMorphing3DCarrot(centerX, centerY, tiltAngleRad, spinAngleRad, morphProgress, scale) {
+            const focalLength = 540;
+            const cosTilt = Math.cos(tiltAngleRad);
+            const sinTilt = Math.sin(tiltAngleRad);
+            const cosSpin = Math.cos(spinAngleRad);
+            const sinSpin = Math.sin(spinAngleRad);
+      
+            const projectedList = [];
+      
+            for (let i = 0; i < voxels3D.length; i++) {
+              const v = voxels3D[i];
+      
+              const lx = lerp(v.sx, v.tx, morphProgress);
+              const ly = lerp(v.sy, v.ty, morphProgress);
+              const lz = lerp(v.sz, v.tz, morphProgress);
+      
+              const rx = lx * cosSpin + lz * sinSpin;
+              const ry = ly;
+              const rz = -lx * sinSpin + lz * cosSpin;
+      
+              const tx = rx * cosTilt - ry * sinTilt;
+              const ty = rx * sinTilt + ry * cosTilt;
+              const tz = rz;
+      
+              const depth = focalLength + tz;
+              const perspective = focalLength / Math.max(140, depth);
+              const screenX = centerX + tx * perspective * scale;
+              const screenY = centerY + ty * perspective * scale;
+              const drawSize = v.size * perspective * scale;
+      
+              const baseCol = lerpColor(v.startColor, v.targetColor, morphProgress);
+              const shadeFactor = Math.max(0.74, Math.min(1.16, 1 - (tz / 110) * 0.28));
+              const finalColor = {
+                r: Math.min(255, Math.round(baseCol.r * shadeFactor)),
+                g: Math.min(255, Math.round(baseCol.g * shadeFactor)),
+                b: Math.min(255, Math.round(baseCol.b * shadeFactor))
+              };
+      
+              projectedList.push({
+                x: screenX - drawSize / 2,
+                y: screenY - drawSize / 2,
+                size: drawSize,
+                z: tz,
+                color: finalColor
+              });
+            }
+      
+            projectedList.sort((a, b) => b.z - a.z);
+      
+            for (let i = 0; i < projectedList.length; i++) {
+              const item = projectedList[i];
+              ctx.fillStyle = rgbStr(item.color, 1);
+              ctx.fillRect(
+                Math.round(item.x),
+                Math.round(item.y),
+                Math.ceil(item.size),
+                Math.ceil(item.size)
+              );
+            }
+          }
+      
+      
+      
+        // ---------- Máquina de arcade (la misma de pagar.html, sin bolsa ni moneda) ----------
+        function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+        function ell(cx, cy, w, h, fill, edge) {
+          for (let y = -Math.ceil(h / 2); y <= Math.ceil(h / 2); y++)
+            for (let x = -Math.ceil(w / 2); x <= Math.ceil(w / 2); x++) {
+              const d = (x * x) / ((w / 2) * (w / 2) || 1) + (y * y) / ((h / 2) * (h / 2) || 1);
+              if (d <= 1) rect(cx + x, cy + y, 1, 1, edge && d > 0.62 ? edge : fill);
+            }
+        }
+      
+        const GL = {
+          A: ['010','101','111','101','101'], R: ['110','101','110','101','101'],
+          C: ['011','100','100','100','011'], D: ['110','101','101','101','110'], E: ['111','100','110','100','111']
+        };
+        function glyph(ch, x, y, c) {
+          GL[ch].forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '1') rect(x + i, y + j, 1, 1, c); });
+        }
+      
+        function grain(x, y, w, h, base, dark) {
+          rect(x, y, w, h, base);
+          for (let j = 1; j < h; j += 3) for (let i = (j * 5) % 7; i < w; i += 7) rect(x + i, y + j, 3, 1, dark);
+        }
+      
+        const SLOT = { dx: 20, dy: 55 };   // ranura vertical, relativa a (x0,y0)
+        function drawMachine(lit, tms, power) {
+          const x0 = CX - 20, y0 = CY - 36;
+          rect(x0 - 3, y0 + 68, 46, 2, '#05080f');
+          rect(x0 + 1, y0 + 66, 4, 3, '#2a1708'); rect(x0 + 35, y0 + 66, 4, 3, '#2a1708');   // patas
+          // cuerpo de madera
+          grain(x0, y0, 40, 67, '#8a5326', '#6b3d18');
+          rect(x0, y0, 2, 67, '#a8682e'); rect(x0 + 38, y0, 2, 67, '#5c3412');
+          // marquesina
+          rect(x0 + 3, y0 + 2, 34, 11, '#2b0f0a'); rect(x0 + 4, y0 + 3, 32, 9, '#7f1d1d');
+          const bl = Math.floor(tms / 220) % 2;
+          for (let i = 0; i < 8; i++) { rect(x0 + 5 + i * 4, y0 + 3, 1, 1, (i + bl) % 2 ? '#fde68a' : '#78350f'); rect(x0 + 5 + i * 4, y0 + 11, 1, 1, (i + bl) % 2 ? '#78350f' : '#fde68a'); }
+          'ARCADE'.split('').forEach((ch, i) => { glyph(ch, x0 + 9 + i * 4 + 1, y0 + 6 + 1, '#451a03'); glyph(ch, x0 + 9 + i * 4, y0 + 6, '#fde68a'); });
+          // pantalla CRT
+          rect(x0 + 4, y0 + 15, 32, 22, '#1c1917'); rect(x0 + 5, y0 + 16, 30, 20, '#0c0a09');
+          // pantalla: apagada, y se enciende al acercarse (power 0..1)
+          const sx0 = x0 + 7, sy0 = y0 + 18;
+          rect(sx0, sy0, 26, 16, lit ? '#1a2a22' : '#080c0a');
+          if (power > 0) {
+            const p = power;
+            if (p < 0.2) {                                   // línea blanca horizontal
+              const w = Math.max(2, Math.round(26 * p / 0.2));
+              rect(sx0 + 13 - w / 2, sy0 + 7, w, 2, '#f0fff4');
+            } else if (p < 0.55) {                           // se abre en vertical
+              const h = Math.max(2, Math.round(16 * (p - 0.2) / 0.35));
+              rect(sx0, sy0 + 8 - h / 2, 26, h, '#f0fff4');
+            } else {                                         // la luz blanca se apaga hacia verde fósforo
+              const k = Math.min(1, (p - 0.55) / 0.45);
+              const m = (a, b) => Math.round(a + (b - a) * k);
+              rect(sx0, sy0, 26, 16, `rgb(${m(240,14)},${m(255,23)},${m(244,19)})`);
+            }
+            if (p > 0.2) for (let j = 0; j < 16; j += 2) rect(sx0, sy0 + j, 26, 1, 'rgba(0,0,0,' + scanA + ')');   // líneas de barrido
+          }
+          if (power < 0.2) rect(sx0 + 1, sy0 + 1, 2, 2, 'rgba(255,255,255,.14)');
+          // panel de control inclinado
+          rect(x0 - 2, y0 + 38, 44, 9, '#2b1a0e'); rect(x0 - 2, y0 + 38, 44, 1, '#8b5a2b');
+          rect(x0 - 1, y0 + 39, 42, 7, '#3b2412');
+          rect(x0 + 8, y0 + 41, 1, 4, '#d6d3d1'); ell(x0 + 8, y0 + 40, 4, 4, '#dc2626', '#7f1d1d'); rect(x0 + 7, y0 + 39, 1, 1, '#fecaca');
+          ell(x0 + 27, y0 + 43, 5, 4, '#dc2626', '#7f1d1d'); ell(x0 + 34, y0 + 43, 5, 4, '#facc15', '#a16207');
+          // puerta de monedas (placa de latón)
+          rect(x0 + 10, y0 + 48, 20, 17, '#3f3f46'); rect(x0 + 11, y0 + 49, 18, 15, '#a8854a'); rect(x0 + 11, y0 + 49, 18, 1, '#d9b873');
+          rect(x0 + 12, y0 + 50, 1, 1, '#3f3f46'); rect(x0 + 27, y0 + 50, 1, 1, '#3f3f46'); rect(x0 + 12, y0 + 62, 1, 1, '#3f3f46'); rect(x0 + 27, y0 + 62, 1, 1, '#3f3f46');
+          // recuadro iluminado de la ranura
+          rect(x0 + 16, y0 + 51, 8, 9, lit ? '#fde047' : '#b91c1c'); rect(x0 + 17, y0 + 52, 6, 7, lit ? '#fff7b0' : '#ef4444');
+          rect(x0 + 19, y0 + 53, 2, 5, '#0c0a09');                          // ranura vertical
+          rect(x0 + 15, y0 + 61, 10, 2, '#292524');                          // retorno de monedas
+          return { x0, y0 };
+        }
+      
+      
+        const ease = t => t * t * (3 - 2 * t);
+        const clamp01 = v => Math.max(0, Math.min(1, v));
+      
+        function resize() {
+          W = innerWidth; H = innerHeight;
+          PIX = Math.max(3, Math.floor(Math.min(H / 100, W / 62)));
+          LW = Math.ceil(W / PIX); LH = Math.ceil(H / PIX);
+          lo.width = LW; lo.height = LH; CX = Math.floor(LW / 2); CY = Math.floor(LH / 2);
+          bgCanvas = document.createElement('canvas'); bgCanvas.width = LW; bgCanvas.height = LH;
+          const b = bgCanvas.getContext('2d');
+          b.fillStyle = '#111a2e'; b.fillRect(0, 0, LW, LH);
+          for (let y = 0; y < LH; y += 6) for (let x = -(y / 6 % 2) * 7; x < LW; x += 14) { b.fillStyle = ((x * 7 + y * 3) & 8) ? '#16213a' : '#141d34'; b.fillRect(x, y, 13, 5); }
+          const gr = b.createRadialGradient(LW / 2, LH / 2, 8, LW / 2, LH / 2, Math.max(LW, LH) * .65);
+          gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
+          b.fillStyle = gr; b.fillRect(0, 0, LW, LH);
+          canvas.width = W; canvas.height = H;
+          if (logoInit) initSimulation();
+        }
+      
+        // ---------- Texto pixel art con entrada letra por letra ----------
+        function pixelText(str, cx, cy, px, el, t0, step, opt, A) {
+          const cw = 6 * px, total = str.length * cw - px, x0 = cx - total / 2, y0 = cy - 3.5 * px, o = Math.max(1, Math.round(px / 3));
+          const done = t0 + (str.length - 1) * step + .35;
+          for (let i = 0; i < str.length; i++) {
+            const gl = FONT_5X7[str[i]]; if (!gl) continue;
+            const u = clamp01((el - (t0 + i * step)) / .35); if (u <= 0) continue;
+            const sc = easeOutBack(u), dy = (1 - ease(u)) * -px * 5;
+            ctx.save(); ctx.globalAlpha = Math.min(1, u * 3) * A;
+            ctx.translate(Math.round(x0 + i * cw + 2.5 * px), Math.round(y0 + 3.5 * px + dy)); ctx.scale(sc, sc); ctx.translate(-2.5 * px, -3.5 * px);
+            for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r][c] === '1') {
+              if (opt.sombra) { ctx.fillStyle = opt.sombra; ctx.fillRect(c * px + px * .6, r * px + px * .9, px, px); }
+            }
+            if (opt.borde) { ctx.fillStyle = opt.borde; for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r][c] === '1') for (const [dx, dy2] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]) ctx.fillRect(c * px + dx * o, r * px + dy2 * o, px, px); }
+            const barrido = opt.brillo && el > done ? ((el - done) * W * .55) % (total + W * .5) - W * .15 : -1e9;
+            for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r][c] === '1') {
+              let col = opt.colores[r];
+              const wx = x0 + i * cw + c * px + r * px * .8;
+              if (Math.abs(wx - (x0 + barrido)) < px * 2.2) col = '#fffbe6';
+              ctx.fillStyle = col; ctx.fillRect(c * px, r * px, px, px);
+            }
+            ctx.restore();
+          }
+        }
+      
+        function crtOverlay(A) {
+          ctx.save(); ctx.globalAlpha = A;
+          ctx.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+          const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .75);
+          gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
+          ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = 'rgba(200,255,220,' + (0.012 * Math.random()).toFixed(4) + ')'; ctx.fillRect(0, 0, W, H);
+          ctx.restore();
+        }
+      
+        // ---------- Pantalla del arcade: logo → carrito 3D → Presenta... → CODDERLAND ----------
+        const T_PRES0 = 5.8, T_TIT0 = 6.9, T_END_FADE0 = 13.1, T_END = 14.0;
+        function renderLogo(le) {
+          elapsed = le;
+          ctx.fillStyle = CRT; ctx.fillRect(0, 0, W, H);
+          // el logo sube lentamente mientras dura su animación, para dejar sitio a los textos de abajo
+          const dy = clamp01(le / (T_3D_START + T_3D_DURATION)) * H * .17;
+          ctx.save(); ctx.translate(0, -dy);
+          if (le >= T_3D_START) {
+            const t3d = Math.min(1, (le - T_3D_START) / T_3D_DURATION), eased3d = easeInOutCubic(t3d);
+            drawMorphing3DCarrot(logoCenter.x, logoCenter.y, (36 * Math.PI) / 180, eased3d * Math.PI, eased3d, 0.92);
+          } else {
+              let tiltAngle = 0;
+              let groupScale = 1;
+              if (elapsed > T_TILT_START) {
+                const tTilt = Math.min(1, (elapsed - T_TILT_START) / T_TILT_DURATION);
+                const easedTilt = easeInOutCubic(tTilt);
+                tiltAngle = (36 * Math.PI / 180) * easedTilt;
+                groupScale = 1 - 0.08 * easedTilt;
+              }
+      
+              ctx.save();
+              if (tiltAngle !== 0) {
+                ctx.translate(logoCenter.x, logoCenter.y);
+                ctx.rotate(tiltAngle);
+                ctx.scale(groupScale, groupScale);
+                ctx.translate(-logoCenter.x, -logoCenter.y);
+              }
+      
+              for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                let x, y, size, color, alpha = 1;
+      
+                if (elapsed < T_TEXT_HOLD) {
+                  if (p.extra) continue;
+                  const t = Math.max(0, Math.min(1, (elapsed - p.entryDelay) / (T_TEXT_IN - 0.25)));
+                  const eased = easeOutBack(t);
+                  x = lerp(p.startX, p.textX, eased);
+                  y = lerp(p.startY, p.textY, eased);
+                  size = p.textSize;
+                  color = p.textColor;
+                  alpha = Math.min(1, t * 2);
+                } else if (elapsed < T_PRE_HOLD_END) {
+                  if (p.extra) continue;
+                  const tPre = Math.min(1, (elapsed - T_TEXT_HOLD) / (T_PRE_ORBIT_END - T_TEXT_HOLD));
+                  const easedPre = easeInOutCubic(tPre);
+      
+                  const baseX = lerp(p.textX, p.preX, easedPre);
+                  const baseY = lerp(p.textY, p.preY, easedPre);
+                  size = lerp(p.textSize, p.preSize, easedPre);
+                  color = p.textColor;
+      
+                  if (p.role === 'OTHER' && easedPre > 0.2) {
+                    const orbitAngle = (easedPre - 0.2) * 1.15;
+                    const dx = baseX - logoCenter.x;
+                    const dy = baseY - logoCenter.y;
+                    const cosA = Math.cos(orbitAngle);
+                    const sinA = Math.sin(orbitAngle);
+                    x = logoCenter.x + dx * cosA - dy * sinA;
+                    y = logoCenter.y + dx * sinA + dy * cosA;
+                  } else {
+                    x = baseX;
+                    y = baseY;
+                  }
+                } else {
+                  const localT = elapsed - T_PRE_HOLD_END - p.morphDelay;
+                  if (localT <= 0) {
+                    if (p.extra) continue;
+                    // Mantiene exactamente la última posición tras la órbita sin teletransportarse
+                    x = p.morphStartX;
+                    y = p.morphStartY;
+                    size = p.morphStartSize;
+                    color = p.textColor;
+                  } else if (localT < T_MORPH_DURATION) {
+                    const t = localT / T_MORPH_DURATION;
+                    const eased = easeInOutCubic(t);
+                    const inv = 1 - eased;
+      
+                    x = inv * inv * p.morphStartX + 2 * inv * eased * p.ctrlX + eased * eased * p.logoX;
+                    y = inv * inv * p.morphStartY + 2 * inv * eased * p.ctrlY + eased * eased * p.logoY;
+                    size = lerp(p.morphStartSize, p.logoSize, eased);
+                    color = lerpColor(p.textColor, p.logoColor, eased);
+                    alpha = p.extra ? Math.min(1, t * 3) : 1;
+      
+                    p.trail.push({ x, y, size, color });
+                    if (p.trail.length > 5) p.trail.shift();
+      
+                    for (let tr = 0; tr < p.trail.length - 1; tr++) {
+                      const item = p.trail[tr];
+                      const trAlpha = ((tr + 1) / p.trail.length) * 0.24 * alpha;
+                      ctx.fillStyle = rgbStr(item.color, trAlpha);
+                      ctx.fillRect(
+                        Math.round(item.x),
+                        Math.round(item.y),
+                        Math.ceil(item.size),
+                        Math.ceil(item.size)
+                      );
+                    }
+                  } else {
+                    x = p.logoX;
+                    y = p.logoY;
+                    size = p.logoSize;
+                    color = p.logoColor;
+                    p.trail.length = 0;
+                  }
+                }
+      
+                ctx.fillStyle = rgbStr(color, alpha);
+                ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(size), Math.ceil(size));
+              }
+      
+              ctx.restore();
+      
+          }
+          ctx.restore();
+          // "PRESENTA" a mitad de la animación y "CODDERLAND" justo después, bajo el logo
+          const tpx = Math.max(4, Math.min(14, Math.floor(W * .94 / 59), Math.floor(H / 30)));
+          const ppx = Math.max(3, Math.min(Math.floor(tpx * .6), Math.floor(W * .88 / 47)));
+          const cyP = H * .62, cyT = cyP + ppx * 5 + tpx * 6;
+          pixelText('PRESENTA', W / 2, cyP, ppx, le, T_PRES0, .09, { sombra: '#05080a', colores: Array(7).fill('#fde8b8') }, 1);
+          pixelText('CODDERLAND', W / 2, cyT, tpx, le, T_TIT0, .11, { sombra: '#3b1204', borde: '#2a1608', brillo: true,
+            colores: ['#fef08a', '#fde047', '#fde047', '#fbbf24', '#fbbf24', '#f59e0b', '#d97706'] }, 1);
+        }
+      
+        let t0 = performance.now(), logoInit = false, notified = false, skipAt = null;
+      
+        function frame(now) {
+          let t = now - t0 + (window.__off || 0);
+          let fade = 0;                                       // 0..1 de negro por encima
+          if (skipAt !== null) fade = clamp01((now - skipAt) / 450);
+          if (t < T_LOGO0) {
+            // ----- máquina de arcade -----
+            g.clearRect(0, 0, LW, LH); g.drawImage(bgCanvas, 0, 0);
+            const zp = clamp01((t - T_ZOOM0) / (T_LOGO0 - T_ZOOM0));
+            const power = Math.max(0, (zp - 0.15) / 0.85);
+            scanA = 0.16 * (1 - clamp01((zp - .6) / .3));
+            const subida = Math.max(0, (1 - easeOutBack(clamp01(t / 1100))) * LH * .8);   // la máquina sube desde abajo y rebota un poco
+            g.save(); g.translate(0, Math.round(subida)); drawMachine(false, t, power); g.restore();
+            ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, W, H);
+            const Zf = Math.max(W / (26 * PIX), H / (16 * PIX)) * 1.03;
+            const e = zp < .5 ? 4 * zp * zp * zp : 1 - Math.pow(-2 * zp + 2, 3) / 2;
+            const Z = Math.exp(Math.log(Zf) * e);
+            const scx = (CX - 20 + 7 + 13) * PIX, scy = (CY - 36 + 18 + 8) * PIX;
+            const fx = (W / 2) + (scx - W / 2) * e, fy = (H / 2) + (scy - H / 2) * e;
+            ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(Z, Z); ctx.translate(-fx, -fy);
+            ctx.drawImage(lo, 0, 0, LW * PIX, LH * PIX); ctx.restore();
+            fade = Math.max(fade, 1 - clamp01(t / 500));
+          } else {
+            if (!logoInit) { logoInit = true; initSimulation(); }
+            const le = (t - T_LOGO0) / 1000;
+            renderLogo(le);
+            crtOverlay(clamp01(le / .6));
+            if (le > T_END_FADE0) fade = Math.max(fade, clamp01((le - T_END_FADE0) / (T_END - T_END_FADE0 - .3)));
+            if (le >= T_END) end();
+          }
+          if (t > 1500 && t < 7000 && skipAt === null) {
+            ctx.save(); ctx.globalAlpha = .55 * Math.min(1, (t - 1500) / 400) * (t > 6400 ? (7000 - t) / 600 : 1);
+            ctx.font = '700 ' + Math.max(11, Math.round(W * .03)) + 'px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde8b8';
+            ctx.fillText('TOCA PARA SALTAR', W / 2, H - 22); ctx.restore();
+          }
+          if (fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fade.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+          if (skipAt !== null && fade >= 1) end();
+          if (!notified) requestAnimationFrame(frame);
+        }
+        function end() { if (notified) return; notified = true; removeEventListener('resize', resize); cerrarIntro(); }
+      
+        canvas.addEventListener('pointerdown', () => { if (skipAt === null && performance.now() - t0 > 600) skipAt = performance.now(); });
+        addEventListener('resize', resize);
+        window.__off = 0;
+        resize();
+        requestAnimationFrame(frame);
+      })();
+      
+    })();
   </script>
 </body>
 </html>
