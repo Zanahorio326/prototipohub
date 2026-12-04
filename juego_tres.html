@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Pelea</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070504; color: #f1e8da; font-family: "Courier New", ui-monospace, monospace; font-weight: 700; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: manipulation; }
+  .names { position: absolute; top: 8px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; pointer-events: none; text-shadow: 2px 2px 0 #000; }
+  .names .l { color: #f3a65c; } .names .r { color: #8fb8ee; text-align: right; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pot { position: absolute; top: 106px; left: 0; right: 0; text-align: center; font-size: 12px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; }
+  .big { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 64px; color: #fde047; text-shadow: 4px 4px 0 #7c2d12, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; pointer-events: none; display: none; }
+  .tap { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; display: none; animation: blink .7s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .overlay { position: absolute; inset: 0; display: none; align-items: flex-start; justify-content: center; padding: 12px; overflow: auto; background: rgba(5,8,14,.62); }
+  .overlay.on { display: flex; }
+  .card { margin: auto 0; width: 100%; max-width: 330px; padding: 14px; text-align: center; background: #1d120a; border: 4px solid #6b4423; box-shadow: 0 5px 0 #0a0603, inset 0 0 0 2px #150c06; }
+  .card h1 { font-size: 1.5rem; color: #fbbf24; text-shadow: 3px 3px 0 #7c2d12; letter-spacing: .08em; margin-bottom: 6px; }
+  .card p { font-size: .78rem; line-height: 1.35; color: #f0e2c8; margin: 5px 0; }
+  .card p.dim { color: #b79c76; }
+  .px { display: block; width: 100%; margin: 8px 0 0; padding: 10px 8px; font: inherit; font-size: .95rem; color: #fff; background: #7a4a1e; border: 3px solid #3d2511; border-bottom-width: 6px; cursor: pointer; }
+  .px:active { transform: translateY(2px); border-bottom-width: 4px; }
+  .px.go { background: #e0527a; border-color: #8f1f43; } .px.alt { background: #6b4423; border-color: #241609; } .px.gold { background: #d99a1c; border-color: #7c4a06; }
+  .px:disabled { opacity: .45; filter: grayscale(.6); cursor: default; }
+  .row { display: flex; gap: 6px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+  .row .px { width: auto; flex: 1 1 56px; margin: 0; padding: 8px 4px; font-size: .9rem; }
+  .row .px.sel { background: #fbbf24; border-color: #92400e; color: #3a1d02; }
+  .tag { display: inline-block; margin-top: 8px; padding: 4px 10px; font-size: .78rem; background: #150c06; border: 3px solid #6b4423; color: #fffbe6; }
+  .list { margin-top: 8px; padding: 6px 8px; font-size: .72rem; text-align: left; background: #150c06; border: 3px solid #5a3a1e; color: #dcc7a3; max-height: 90px; overflow: auto; }
+  .list b { color: #fde68a; }
+  .tbl { margin: 8px auto 4px; background: #150c06; border: 3px solid #6b4423; }
+  .tbl div { display: flex; justify-content: space-between; padding: 6px 10px; font-size: .85rem; }
+  .tbl div + div { border-top: 2px solid #5a3a1e; } .tbl .w { background: #241609; } .tbl .w b { color: #fffbe6; }
+  @media (max-height: 460px) { .card { padding: 8px 10px; } .card h1 { font-size: 1.2rem; } .px { padding: 7px 6px; margin-top: 5px; } .card p { margin: 3px 0; } }
+
+  /* ===== Contenedores en marrón del juego, con textura de píxeles sutil ===== */
+  .card, .tag, .list, .tbl, .px { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==); background-size: 48px 48px; image-rendering: pixelated; }
+  .card { background-color: #1d120a; border-color: #6b4423; box-shadow: 0 5px 0 #0a0603, inset 0 0 0 2px #120a05, inset 0 5px 0 rgba(255,225,170,.07); }
+  .tag, .list, .tbl { background-color: #150c06; box-shadow: inset 0 0 0 2px #0d0703, inset 0 3px 0 rgba(255,225,170,.05); }
+  .tbl .w { background-color: #2b1a0e; }
+  .px { background-color: #7a4a1e; box-shadow: inset 0 3px 0 rgba(255,225,170,.18); }
+  .px.go { background-color: #b3402c; border-color: #5e1c10; } .px.alt { background-color: #5a3a1e; border-color: #2b1a0e; }
+  .px.gold { background-color: #d99a1c; border-color: #7c4a06; } .row .px.sel { background-color: #fbbf24; border-color: #92400e; }
+  .px.go, .px.alt, .px.gold, .row .px.sel { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==); background-size: 48px 48px; image-rendering: pixelated; }
+  .overlay { background: rgba(10,6,3,.66); }
+
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="names"><span class="l" id="nm-l"></span><span class="r" id="nm-r"></span></div>
+<div class="pot" id="pot"></div>
+<div class="big" id="big"></div>
+<div class="tap" id="tap">¡TOCA EN LO VERDE!</div>
+<div class="overlay" id="ov"><div class="card" id="card"></div></div>
+<script>
+(() => {
+  'use strict';
+  const PIX = 4;
+  const emb = window.parent !== window;
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const lo = document.createElement('canvas'), g = lo.getContext('2d');
+  let LW = 0, LH = 0, saldo = emb ? 0 : 9;
+  const send = m => { if (emb) { try { parent.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} } };
+
+  // ---------- Reglas ----------
+  // Cada jugador pelea con su vida real (en medios corazones). Cada golpe acertado quita 0,5.
+  // Nadie puede perder toda su vida: la pelea termina cuando alguien llega a 0,5 (1 medio).
+  const MIN_VIDA = 3;                  // medios corazones para poder pelear (1,5 ❤)
+  const ZONA0 = 0.24, SHRINK_MS = 2200, BARRA_VEL = 1.9, TOL = 0.012, DEBOUNCE = 120;
+  const T_WIND = 300, T_IMPACT = 420, T_TOTAL = 1150;
+
+  const S = {
+    pantalla: 'menu', modo: 'cpu', apuesta: 1, vista: null, vistaAt: 0, online: false,
+    vida: 12, c1: '#ef4444', c2: null, rivC1: '#3b82f6',
+    shake: 0, flash: 0, parts: [], fx: null, finShown: false, duelId: '', danoEnviado: false
+  };
+  let M = null;   // partida en curso
+
+  // ---------- Sonido (sintetizado) ----------
+  let AC = null, NB = null;
+  const aud = () => { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; };
+  function tono(f0, f1, dur, tipo, vol, delay) {
+    const a = aud(); if (!a) return; const t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), gn = a.createGain(); o.type = tipo || 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(gn); gn.connect(a.destination); o.start(t); o.stop(t + dur + .03);
+  }
+  function ruido(dur, f0, f1, vol, delay) {
+    const a = aud(); if (!a) return; const t = a.currentTime + (delay || 0);
+    if (!NB) { NB = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const src = a.createBufferSource(); src.buffer = NB; src.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    const gn = a.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+    src.connect(f); f.connect(gn); gn.connect(a.destination); src.start(t); src.stop(t + dur + .03);
+  }
+  const SND = {
+    swing: () => ruido(.18, 1800, 500, .22),
+    golpe: () => { tono(140, 40, .22, 'sine', .7); ruido(.1, 1200, 200, .35); },
+    bloqueo: () => { tono(1250, 1180, .3, 'triangle', .14); tono(1870, 1830, .2, 'sine', .08); ruido(.05, 4500, 4500, .22); },
+    tic: () => tono(900, 900, .04, 'square', .05),
+    ganar: () => { [523, 659, 784, 1046].forEach((f, i) => tono(f, f, .16, 'square', .08, i * .11)); },
+    perder: () => { [392, 330, 262, 196].forEach((f, i) => tono(f, f * .98, .2, 'triangle', .1, i * .13)); }
+  };
+
+  // ---------- Dibujo pixel art ----------
+  function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+  let bg = null;
+  function buildBg() {
+    bg = document.createElement('canvas'); bg.width = LW; bg.height = LH;
+    const b = bg.getContext('2d');
+    b.fillStyle = '#120d0a'; b.fillRect(0, 0, LW, LH);
+    for (let y = 0; y < LH; y += 6) for (let x = -((y / 6) % 2) * 7; x < LW; x += 14) {
+      b.fillStyle = ((x * 7 + y * 3) & 8) ? '#1a120e' : '#17100c'; b.fillRect(x, y, 13, 5);
+    }
+    const gr = b.createLinearGradient(0, 0, 0, LH * 0.75);
+    gr.addColorStop(0, 'rgba(255,214,150,.20)'); gr.addColorStop(1, 'rgba(255,196,130,0)');
+    b.fillStyle = gr; b.beginPath(); b.moveTo(LW / 2 - 8, 0); b.lineTo(LW / 2 + 8, 0); b.lineTo(LW / 2 + 60, LH * 0.75); b.lineTo(LW / 2 - 60, LH * 0.75); b.closePath(); b.fill();
+    // suelo de la mina
+    const gy = Math.floor(LH * 0.72);
+    b.fillStyle = '#3a2412'; b.fillRect(0, gy, LW, LH - gy);
+    b.fillStyle = '#5a3a1e'; b.fillRect(0, gy, LW, 2);
+    for (let i = 0; i < LW; i += 7) { b.fillStyle = (i * 13) % 3 ? '#2d1a0c' : '#4a2f18'; b.fillRect(i, gy + 3 + (i * 5) % 9, 3, 1); }
+    b.fillStyle = '#1a0f07'; b.fillRect(0, gy + 14, LW, LH);
+    const vg = b.createRadialGradient(LW / 2, LH * 0.55, 10, LW / 2, LH * 0.55, Math.max(LW, LH) * 0.7);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)');
+    b.fillStyle = vg; b.fillRect(0, 0, LW, LH);
+  }
+  function resize() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    LW = Math.ceil(innerWidth / PIX); LH = Math.ceil(innerHeight / PIX);
+    lo.width = LW; lo.height = LH; buildBg();
+  }
+
+  // Luchador: sprite de 24x24 celdas (cuerpo en las columnas 4-11; "adelante" = +x). dir > 0 mira a la derecha.
+  const hexRGB = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const mez = (c1, c2, k) => { const A = hexRGB(c1), B = hexRGB(c2); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',') + ')'; };
+  const SW = 24, SH = 24;
+  function armarLuchador(c1, c2, p) {
+    const grid = []; for (let y = 0; y < SH; y++) grid.push(new Array(SW).fill(null));
+    const P = (x, y, c) => { if (x >= 0 && x < SW && y >= 0 && y < SH) grid[y][x] = c; };
+    const t1 = c1 || '#475569', t2 = c2 || t1, by = p.bob || 0, piel = '#fcd9b0';
+    const sl = k => mez(t1, t2, k);
+    // casco
+    for (let x = 5; x <= 10; x++) P(x, 1 + by, '#eab308');
+    for (let x = 4; x <= 11; x++) P(x, 2 + by, '#eab308');
+    for (let x = 3; x <= 12; x++) { P(x, 3 + by, '#eab308'); P(x, 4 + by, '#ca8a04'); }
+    P(7, 1 + by, '#fff7b0'); P(8, 1 + by, '#fff7b0'); P(7, 2 + by, '#fde047'); P(8, 2 + by, '#fde047'); P(5, 2 + by, '#fde047'); P(4, 3 + by, '#fde047');
+    // cara
+    for (let y = 5; y <= 8; y++) for (let x = 4; x <= 11; x++) P(x, y + by, piel);
+    for (let y = 5; y <= 8; y++) P(4, y + by, '#e8bf90');
+    const ojo = p.arma === 'golpeado' ? '#c08a5a' : '#2a1608';
+    P(8, 6 + by, ojo); P(10, 6 + by, ojo); P(5, 6 + by, ojo);
+    P(8, 8 + by, p.arma === 'golpeado' ? '#7a3a22' : '#c08a5a'); P(9, 8 + by, p.arma === 'golpeado' ? '#7a3a22' : '#c08a5a');
+    // torso
+    for (let i = 0; i < 7; i++) for (let x = 4; x <= 11; x++) P(x, 9 + i + (i < 5 ? by : 0), sl(i / 6));
+    for (let x = 4; x <= 11; x++) P(x, 14 + by, '#5a3a1e'); P(7, 14 + by, '#fde047'); P(8, 14 + by, '#fde047');
+    // brazo de atrás (siempre abajo)
+    for (let i = 0; i < 6; i++) { P(2, 9 + i + by, sl(i / 6)); P(3, 9 + i + by, sl(i / 6)); }
+    P(2, 15 + by, piel); P(3, 15 + by, piel);
+    // brazo de adelante
+    const a = p.arma;
+    if (a === 'golpe') {            // puño estirado hacia el rival
+      const L = Math.max(1, Math.round(7 * (p.ext || 1)));
+      for (let k = 0; k < L; k++) { P(12 + k, 9 + by, sl(.1)); P(12 + k, 10 + by, sl(.2)); }
+      for (let yy = 8; yy <= 11; yy++) for (let xx = 12 + L; xx <= 14 + L; xx++) P(xx, yy + by, piel);
+      P(12 + L, 8 + by, '#e8bf90'); P(12 + L, 11 + by, '#c9966a');
+    } else if (a === 'guardia') {   // antebrazos cruzados delante de la cara
+      for (let yy = 4; yy <= 11; yy++) { P(12, yy + by, sl(.1)); P(13, yy + by, sl(.2)); }
+      for (let yy = 3; yy <= 6; yy++) for (let xx = 12; xx <= 14; xx++) P(xx, yy + by, piel);
+      P(14, 7 + by, '#e8bf90');
+    } else if (a === 'victoria') {
+      for (let yy = 4; yy <= 9; yy++) { P(13, yy + by, sl(.1)); P(12, yy + 1 + by, sl(.1)); }
+      P(13, 3 + by, piel); P(13, 2 + by, piel); P(14, 3 + by, piel); P(14, 2 + by, piel);
+    } else {                        // reposo / golpeado
+      for (let i = 0; i < 6; i++) { P(12, 9 + i + by, sl(i / 6)); P(13, 9 + i + by, sl(i / 6)); }
+      P(12, 15 + by, piel); P(13, 15 + by, piel);
+    }
+    // piernas y botas
+    for (let y = 16; y <= 20; y++) for (const x of [4, 5, 6, 9, 10, 11]) P(x, y, '#3a2412');
+    for (const x of [3, 4, 5, 6, 9, 10, 11, 12]) P(x, 21, '#2a1608');
+    // contorno
+    const out = grid.map(r => r.slice());
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) if (!grid[y][x]) {
+      if ((y > 0 && grid[y - 1][x]) || (y < SH - 1 && grid[y + 1][x]) || (x > 0 && grid[y][x - 1]) || (x < SW - 1 && grid[y][x + 1])) out[y][x] = '#1a0f07';
+    }
+    return out;
+  }
+  function dibujaLuchador(cx, gy, sc, c1, c2, dir, p, blanco) {
+    const grid = armarLuchador(c1, c2, p);
+    const ox = Math.round(cx - (SW / 2) * sc + (p.dx || 0) * sc * dir), oy = Math.round(gy - 22 * sc);
+    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+      const c = grid[y][x]; if (!c) continue;
+      const xx = dir > 0 ? x : SW - 1 - x;
+      rect(ox + xx * sc, oy + y * sc, sc, sc, blanco ? '#fff4e0' : c);
+    }
+    rect(cx - 12 * sc * .55, gy + 1, 24 * sc * .55, 2, 'rgba(0,0,0,.4)');
+  }
+
+  // Corazones pequeños (5x5): lleno / medio / vacío
+  const HRT = ['01010', '11111', '11111', '01110', '00100'];
+  function dibujaCorazones(x, y, medios, total, alDerecha) {
+    const n = Math.ceil(total / 2), w = n * 6 - 1, x0 = alDerecha ? x - w : x;
+    for (let i = 0; i < n; i++) {
+      const rest = medios - i * 2, st = rest >= 2 ? 2 : (rest === 1 ? 1 : 0);
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+        if (HRT[r][c] !== '1') continue;
+        const lleno = st === 2 || (st === 1 && c <= 2);
+        rect(x0 + i * 6 + c, y + r, 1, 1, lleno ? (r === 1 && c < 2 ? '#fda4af' : (c > 2 ? '#be123c' : '#f43f5e')) : '#2f2018');
+      }
+    }
+  }
+
+  // ---------- Partida ----------
+  const colorDe = s => ['#3b82f6', '#22c55e', '#a855f7', '#f97316', '#14b8a6', '#ec4899', '#eab308'][[...String(s)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7];
+  function nuevaPartida(modo, vYo, vRiv, primero) {
+    M = { modo, hp: [vYo, vRiv], ini: [vYo, vRiv], turno: primero ? 'yo' : 'rival', seqYo: 0, seqRiv: 0, fase: 'espera', anim: null, cola: [], barra: null,
+          t0: performance.now(), tFase: performance.now(), fin: null, finEnviado: false, cpuAt: 0, rivalName: '' };
+    S.parts = []; S.fx = null; S.finShown = false; S.danoEnviado = false;
+  }
+  function iniciarTurno() {
+    if (!M || M.fin) return;
+    const now = performance.now();
+    if (M.hp[0] <= 1 || M.hp[1] <= 1) { terminar(); return; }
+    M.tFase = now;
+    if (M.turno === 'yo') {
+      const c = 0.16 + Math.random() * 0.68;
+      M.fase = 'apunta'; M.barra = { t0: now, p: Math.random(), dir: Math.random() < .5 ? -1 : 1, c, ancho: ZONA0 };
+    } else {
+      M.fase = 'espera'; M.barra = null;
+      if (M.modo === 'cpu') M.cpuAt = now + 700 + Math.random() * 600;
+    }
+  }
+  function lanzar(quien, acierto) {
+    const now = performance.now();
+    M.fase = 'anim'; M.barra = null; M.anim = { quien, hit: acierto, t0: now, aplicado: false };
+    SND.swing();
+  }
+  function aplicarImpacto() {
+    const a = M.anim; a.aplicado = true;
+    if (a.hit) {
+      const v = a.quien === 'yo' ? 1 : 0;
+      M.hp[v] = Math.max(1, M.hp[v] - 1);
+      SND.golpe(); S.shake = 9; S.flash = .35;
+      chispas(a.quien === 'yo' ? 1 : -1, 9, ['#fff3c4', '#fbbf24', '#f97316']);
+      S.fx = { txt: '¡GOLPE!', t0: performance.now(), col: '#fde047' };
+    } else {
+      SND.bloqueo(); S.shake = 3;
+      chispas(a.quien === 'yo' ? 1 : -1, 6, ['#e2e8f0', '#fff', '#94a3b8']);
+      S.fx = { txt: '¡BLOQUEADO!', t0: performance.now(), col: '#cbd5e1' };
+    }
+  }
+  function chispas(lado, n, cols) {   // lado > 0: salen hacia la derecha del centro
+    const cx = LW / 2, gy = LH * 0.72;
+    for (let i = 0; i < n; i++) S.parts.push({ x: cx + lado * 4, y: gy - 24 - Math.random() * 10, vx: lado * (6 + Math.random() * 22) + (Math.random() - .5) * 10, vy: -(6 + Math.random() * 22), s: 1 + (Math.random() < .3 ? 1 : 0), c: cols[Math.floor(Math.random() * cols.length)], life: .5 + Math.random() * .4 });
+  }
+  function terminar() {
+    if (M.fin) return;
+    const gane = M.hp[1] <= 1;
+    M.fin = { gane, t0: performance.now() };
+    S.shake = 8; S.flash = .5; (gane ? SND.ganar : SND.perder)();
+    const dano = Math.max(0, M.ini[0] - M.hp[0]) / 2;
+    if (!S.danoEnviado) { S.danoEnviado = true; send({ t: 'dano', n: dano }); }
+    if (M.modo === 'cpu') {
+      if (emb) send({ t: 'fin_cpu', gane });
+      else onMsg({ juego: 'parque', t: 'pago', apuesta: M.bet, sello: gane ? 2 : 0, ganado: gane ? M.bet * 2 : 0, saldo: saldo + (gane ? M.bet * 2 : 0) });
+    } else { send({ t: 'veredicto', gane }); }
+    send({ t: 'estado', jugando: false });
+  }
+  function toque(e) {
+    if (e && e.target && e.target.closest && e.target.closest('.overlay.on')) return;
+    if (!M || M.fase !== 'apunta' || M.fin) return;
+    const now = performance.now(), b = M.barra;
+    if (now - b.t0 < DEBOUNCE) return;
+    const ok = b.ancho > 0 && Math.abs(b.p - b.c) <= b.ancho / 2 + TOL;
+    resolverMio(ok);
+  }
+  function resolverMio(ok) {
+    M.seqYo++;
+    if (M.modo === 'online') send({ t: 'pulso', n: 10 + M.seqYo * 2 + (ok ? 1 : 0) });
+    lanzar('yo', ok);
+  }
+  addEventListener('pointerdown', toque);
+  addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toque(); } });
+
+  function pasoPartida(now, dt) {
+    if (!M) return;
+    // barra de precisión
+    if (M.fase === 'apunta' && M.barra) {
+      const b = M.barra;
+      b.p += b.dir * BARRA_VEL * dt; if (b.p <= 0) { b.p = 0; b.dir = 1; } else if (b.p >= 1) { b.p = 1; b.dir = -1; }
+      b.ancho = ZONA0 * Math.max(0, 1 - (now - b.t0) / SHRINK_MS);
+      if (now - b.t0 >= SHRINK_MS + 150) resolverMio(false);   // se consumió la barra: golpe sin acierto
+    }
+    // CPU
+    if (M.modo === 'cpu' && M.fase === 'espera' && M.turno === 'rival' && now >= M.cpuAt) lanzar('rival', Math.random() < .5);
+    // online: golpe del rival que llegó por el canal
+    if (M.modo === 'online' && M.fase === 'espera' && M.turno === 'rival' && M.cola.length) { const h = M.cola.shift(); lanzar('rival', h); M.seqRiv++; }
+    // abandono del rival (no actúa en 16 s)
+    if (M.modo === 'online' && M.fase === 'espera' && M.turno === 'rival' && !M.fin && now - M.tFase > 16000) { M.fin = { gane: true, ff: true, t0: now }; send({ t: 'dano', n: Math.max(0, M.ini[0] - M.hp[0]) / 2 }); S.danoEnviado = true; send({ t: 'veredicto', gane: true }); send({ t: 'estado', jugando: false }); }
+    // animación
+    if (M.fase === 'anim' && M.anim) {
+      const t = now - M.anim.t0;
+      if (!M.anim.aplicado && t >= T_IMPACT) aplicarImpacto();
+      if (t >= T_TOTAL) { M.anim = null; M.turno = M.turno === 'yo' ? 'rival' : 'yo'; M.fase = 'espera'; iniciarTurno(); }
+    }
+  }
+  function posesDe(now) {
+    // devuelve { yo: {...pose}, rival: {...pose} }
+    const bob = (Math.floor(now / 450) % 2) ? 1 : 0;
+    const R = { yo: { bob, arma: 'reposo', dx: 0 }, rival: { bob: (Math.floor(now / 450 + 1) % 2) ? 1 : 0, arma: 'reposo', dx: 0 } };
+    if (M && M.fin) { const gano = M.fin.gane; R.yo.arma = gano ? 'victoria' : 'golpeado'; R.rival.arma = gano ? 'golpeado' : 'victoria'; if (!gano) R.yo.dx = -2; else R.rival.dx = -2; return R; }
+    if (M && M.anim) {
+      const a = M.anim, t = now - a.t0, A = R[a.quien], D = R[a.quien === 'yo' ? 'rival' : 'yo'];
+      if (t < T_WIND) { A.dx = -2 * (t / T_WIND); }
+      else if (t < T_WIND + 130) { const k = (t - T_WIND) / 130; A.arma = 'golpe'; A.ext = .3 + .7 * k; A.dx = -2 + 7 * k; }
+      else if (t < 800) { A.arma = 'golpe'; A.ext = 1; A.dx = 5; }
+      else { const k = (t - 800) / (T_TOTAL - 800); A.arma = k < .4 ? 'golpe' : 'reposo'; A.ext = 1 - k; A.dx = 5 * (1 - k); }
+      if (t >= T_WIND - 60 && t < 850 && !a.hit) D.arma = 'guardia';
+      if (a.hit && t >= T_IMPACT && t < 900) { D.arma = 'golpeado'; D.dx = -3 * Math.min(1, (t - T_IMPACT) / 100) * (t > 700 ? 1 - (t - 700) / 200 : 1); }
+    }
+    return R;
+  }
+
+  function drawScene(now) {
+    g.clearRect(0, 0, LW, LH); g.drawImage(bg, 0, 0);
+    const cx = Math.floor(LW / 2), gy = Math.floor(LH * 0.72), sc = LW >= 110 ? 3 : 2;
+    rect(cx - 1, 0, 2, 7, '#3b2a1c'); rect(cx - 6, 7, 12, 4, '#6b4a2b'); rect(cx - 5, 7, 10, 1, '#a9794a'); rect(cx - 4, 11, 8, 2, '#fde68a');
+    const sep = Math.round(LW * 0.25);
+    const P = posesDe(now);
+    const blancoYo = M && M.anim && M.anim.hit && M.anim.quien === 'rival' && now - M.anim.t0 > T_IMPACT && now - M.anim.t0 < T_IMPACT + 90;
+    const blancoRiv = M && M.anim && M.anim.hit && M.anim.quien === 'yo' && now - M.anim.t0 > T_IMPACT && now - M.anim.t0 < T_IMPACT + 90;
+    dibujaLuchador(cx - sep, gy, sc, S.c1, S.c2, 1, P.yo, blancoYo);
+    dibujaLuchador(cx + sep, gy, sc, S.rivC1, null, -1, P.rival, blancoRiv);
+    S.parts.forEach(q => rect(q.x, q.y, q.s, q.s, q.c));
+    if (M) {
+      dibujaCorazones(3, 16, M.hp[0], M.ini[0], false);
+      dibujaCorazones(LW - 3, 16, M.hp[1], M.ini[1], true);
+      // barra de precisión (solo en mi turno)
+      if (M.fase === 'apunta' && M.barra) {
+        const b = M.barra, bw = Math.min(LW - 20, 84), bx = cx - Math.floor(bw / 2), by = Math.floor(LH * 0.30);
+        rect(bx - 2, by - 2, bw + 4, 9, '#1a0f07'); rect(bx - 1, by - 1, bw + 2, 7, '#6b4423'); rect(bx, by, bw, 5, '#2a1608');
+        rect(bx, by + 4, bw, 1, '#1a0f07');
+        if (b.ancho > 0) { const zw = Math.max(1, Math.round(bw * b.ancho)), zx = bx + Math.round(bw * b.c - zw / 2); rect(zx, by, zw, 5, '#22c55e'); rect(zx, by, zw, 1, '#86efac'); }
+        const px = bx + Math.round(bw * b.p);
+        rect(px - 1, by - 2, 3, 9, '#1a0f07'); rect(px, by - 1, 1, 7, '#fde047'); rect(px - 1, by - 2, 3, 1, '#fff7b0');
+      }
+    }
+    if (S.flash > 0) { g.fillStyle = 'rgba(255,230,180,' + (S.flash * 0.35) + ')'; g.fillRect(0, 0, LW, LH); }
+  }
+
+  // ---------- Pantallas (tarjetas) ----------
+  const card = $('card'), ov = $('ov');
+  let lastKey = '';
+  const ESP = /<b class="esp"[^>]*>.*?<\/b>/g;
+  function show(html) {
+    const key = html.replace(ESP, '<b class="esp"></b>');
+    if (key === lastKey && ov.classList.contains('on')) {
+      const m = html.match(ESP), els = card.querySelectorAll('.esp');
+      if (m) els.forEach((el, i) => { const t = m[i] && m[i].replace(/<[^>]+>/g, ''); if (t != null) el.textContent = t; });
+      return;
+    }
+    lastKey = key; card.innerHTML = html; ov.classList.add('on');
+  }
+  function hide() { ov.classList.remove('on'); lastKey = ''; }
+  const coin = n => n + ' 🪙';
+  const hearts = h => String(h / 2).replace('.', ',') + ' ❤';
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const fmt = s => s == null ? '' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const puedePelear = () => S.vida >= MIN_VIDA;
+
+  function pMenu() {
+    S.pantalla = 'menu'; S.modo = 'cpu'; M = null;
+    show(`<h1>A PUÑOS</h1>
+      <p>Acierta en lo verde para golpear. Si fallas, tu rival bloquea</p>
+      <p class="dim">Nadie cae de golpe: la pelea termina al llegar a 0,5 ❤</p>
+      <button class="px go" data-a="cpu" ${puedePelear() ? '' : 'disabled'}>🤖 Contra la CPU</button>
+      <button class="px" data-a="duelo" ${emb && S.online && puedePelear() ? '' : 'disabled'}>🥊 Pelea online</button>
+      ${puedePelear() ? '' : '<p class="dim">Necesitas al menos 1,5 ❤ para pelear</p>'}
+      <div class="tag">Tienes ${coin(saldo)} · ${hearts(S.vida)}</div>`);
+  }
+  function pCpu() {
+    S.pantalla = 'cpu';
+    show(`<h1>CONTRA LA CPU</h1>
+      <p>Pelean con tu vida: cada golpe quita 0,5 ❤. Gana quien deje al otro en 0,5</p>
+      <p style="color:#fde68a">Si ganas, recibes el doble de tu apuesta</p>
+      <div class="row" style="align-items:center"><span style="color:#fbbf24">APUESTA</span>
+        <button class="px ${S.apuesta === 1 ? 'sel' : ''}" data-a="ap1">🪙 1</button><button class="px ${S.apuesta === 2 ? 'sel' : ''}" data-a="ap2">🪙 2</button></div>
+      <div class="tag">Tienes ${coin(saldo)} · ${hearts(S.vida)}</div>
+      <button class="px go" data-a="jugarcpu" ${saldo >= S.apuesta && puedePelear() ? '' : 'disabled'}>¡A pelear!</button>
+      <button class="px alt" data-a="menu">⬅ Menú</button>`);
+  }
+  function listaCola(v) {
+    if (!v.cola.length) return '<div class="list">Nadie más en la cola</div>';
+    return '<div class="list">' + v.cola.map((c, i) => (i + 1) + '. ' + (c.yo ? '<b>' : '') + esc(c.nombre) + (c.yo ? ' (tú)</b>' : '')).join('<br>') + '</div>';
+  }
+  function pLobby() {
+    const v = S.vista;
+    S.pantalla = 'lobby'; S.modo = 'online';
+    if (!v || !v.ret) { show('<h1>PELEA</h1><p>Buscando mesa…</p><button class="px alt" data-a="menu">⬅ Menú</button>'); return; }
+    const sal = v.saldo;
+    if (v.rol === 'retador') {
+      const def = v.ret.bet != null;
+      const opts = [0, 1, 2, 3].slice(0, v.betMax + 1).map(n => `<button class="px ${def && v.ret.bet === n ? 'sel' : ''}" data-a="def${n}" ${n > sal ? 'disabled' : ''}>${n === 0 ? 'Gratis' : '🪙 ' + n}</button>`).join('');
+      show(`<h1>ERES EL RETADOR</h1>
+        <p>${def ? 'Tu reto está publicado. Esperando rival… <b class="esp" style="color:#fde68a">' + fmt(v.espera) + '</b>' : 'Define tu apuesta para que los demás puedan retarte <b class="esp" style="color:#fde68a">' + fmt(v.espera) + '</b>'}</p>
+        <div class="row">${opts}</div>
+        <p class="dim">En cola (${v.cola.length}):</p>${listaCola(v)}
+        <div class="tag">Tienes ${coin(sal)}</div>
+        <button class="px alt" data-a="menu">⬅ Salir de la mesa</button>`);
+    } else {
+      const b = v.ret.bet;
+      show(`<h1>RETADOR</h1>
+        <p style="font-size:1rem;color:#f3a65c">${esc(v.ret.nombre)}</p>
+        <p>${b == null ? 'Está definiendo su apuesta…' : (b === 0 ? 'Reta sin apuesta (por diversión)' : 'Reta con una apuesta de <b style="color:#fde68a">' + coin(b) + '</b>')}</p>
+        <button class="px go" data-a="aceptar" ${(b == null || sal < b) ? 'disabled' : ''}>🥊 Aceptar pelea</button>
+        ${b != null && sal < b ? '<p class="dim">Necesitas ' + coin(b) + ' para aceptar</p>' : ''}
+        <p class="dim">Cola de espera (${v.cola.length}):</p>${listaCola(v)}
+        <div class="tag">Tienes ${coin(sal)}</div>
+        <button class="px alt" data-a="menu">⬅ Salir de la mesa</button>`);
+    }
+  }
+  card.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const a = b.dataset.a;
+    if (a === 'cpu') { send({ t: 'modo', modo: 'cpu' }); pCpu(); }
+    else if (a === 'duelo') { S.modo = 'online'; S.vista = null; send({ t: 'modo', modo: 'duelo' }); pLobby(); }
+    else if (a === 'menu') { send({ t: 'modo', modo: 'cpu' }); S.vista = null; M = null; pMenu(); }
+    else if (a === 'ap1' || a === 'ap2') { S.apuesta = a === 'ap1' ? 1 : 2; pCpu(); }
+    else if (a === 'jugarcpu') { if (emb) send({ t: 'apostar', monto: S.apuesta }); else onMsg({ juego: 'parque', t: 'apuesta_ok', monto: S.apuesta, saldo: saldo - S.apuesta }); }
+    else if (a === 'otra') { pCpu(); }
+    else if (a === 'aceptar') send({ t: 'aceptar' });
+    else if (a && a.startsWith('def')) send({ t: 'definir', monto: Number(a.slice(3)) });
+  });
+
+  // ---------- Partida CPU ----------
+  function iniciaCpu(bet) {
+    S.modo = 'cpu'; S.pantalla = 'partida'; S.rivC1 = '#3b82f6';
+    nuevaPartida('cpu', S.vida, S.vida, true); M.bet = bet;
+    hide(); $('nm-l').textContent = 'TÚ'; $('nm-r').textContent = 'CPU'; $('pot').textContent = 'Apuesta ' + coin(bet) + ' · ganas ' + coin(bet * 2);
+    send({ t: 'estado', jugando: true });
+    M.fase = 'espera'; M.tFase = performance.now() + 1400; M.cuentaHasta = performance.now() + 1400;
+  }
+  function pFinCpu(d) {
+    const gano = d.ganado > 0 || (d.sello || 0) > 0;
+    const perdidos = M ? Math.max(0, M.ini[0] - M.hp[0]) : 0;
+    show(`<h1>${gano ? '¡GANASTE!' : 'PERDISTE'}</h1>
+      <div class="tbl"><div><span>Apostaste</span><b>${coin(d.apuesta)}</b></div><div><span>Vida perdida</span><b>${hearts(perdidos)}</b></div><div class="w"><span>Ganaste</span><b>${coin(d.ganado)}</b></div></div>
+      <div class="tag">Tienes ${coin(d.saldo)}</div>
+      <button class="px go" data-a="otra">Otra pelea</button><button class="px alt" data-a="menu">⬅ Menú</button>`);
+  }
+
+  // ---------- Mensajes del mapa ----------
+  function onMsg(d) {
+    if (!d || d.juego !== 'parque') return;
+    if (d.t === 'saldo') { saldo = d.n; if (S.pantalla === 'menu') pMenu(); else if (S.pantalla === 'cpu') pCpu(); }
+    else if (d.t === 'vida') { S.vida = Math.round(d.n * 2); if (S.pantalla === 'menu') pMenu(); else if (S.pantalla === 'cpu') pCpu(); }
+    else if (d.t === 'online') { S.online = !!d.ok; if (S.pantalla === 'menu') pMenu(); }
+    else if (d.t === 'perfil') { if (d.c1) S.c1 = d.c1; S.c2 = d.c2 || null; }
+    else if (d.t === 'apuesta_ok') { saldo = d.saldo; iniciaCpu(d.monto); }
+    else if (d.t === 'apuesta_no') { saldo = d.saldo; pCpu(); }
+    else if (d.t === 'pago') { saldo = d.saldo; setTimeout(() => { if (S.modo === 'cpu' && M && M.fin) pFinCpu(d); }, 1500); }
+    else if (d.t === 'mesa') onMesa(d);
+    else if (d.t === 'pulsos') onPulsos(d.rival);
+  }
+  addEventListener('message', e => { if (emb && e.source === parent) onMsg(e.data); });
+
+  function onPulsos(v) {
+    if (!M || M.modo !== 'online' || !v || v < 12 || v >= 1000) return;
+    const seq = Math.floor((v - 10) / 2), hit = (v - 10) % 2 === 1;
+    if (seq === M.seqRiv + M.cola.length + 1) M.cola.push(hit);   // solo se aceptan en orden
+  }
+  function onMesa(v) {
+    if (S.modo !== 'online') return;
+    saldo = v.saldo;
+    const had = S.vista && S.vista.duelo;
+    S.vista = v; S.vistaAt = performance.now();
+    if (v.duelo) {
+      const du = v.duelo;
+      if (du.id !== S.duelId) { S.duelId = du.id; M = null; S.rivC1 = colorDe(du.rivalName); }
+      if (S.pantalla !== 'partida') { S.pantalla = 'partida'; hide(); send({ t: 'estado', jugando: true }); }
+      $('nm-l').textContent = 'TÚ'; $('nm-r').textContent = du.rivalName;
+      $('pot').textContent = du.bet > 0 ? 'Pozo ' + coin(du.pozo) : 'Pelea por diversión';
+      // arranca cuando termina la cuenta atrás y ya se conocen las dos vidas
+      if (!M && du.fase === 'go' && du.vidaYo != null && du.vidaRival != null) {
+        nuevaPartida('online', du.vidaYo, du.vidaRival, !!du.primero); iniciarTurno();
+      }
+      if (du.fase === 'fin' && !S.finShown) {
+        S.finShown = true;
+        const w = du.w === 'yo';
+        if (M && !M.fin) { M.fin = { gane: w, t0: performance.now(), ff: du.ff }; (w ? SND.ganar : SND.perder)(); }
+        if (!S.danoEnviado && M) { S.danoEnviado = true; send({ t: 'dano', n: Math.max(0, M.ini[0] - M.hp[0]) / 2 }); }
+        setTimeout(() => {
+          if (!(S.vista && S.vista.duelo && S.vista.duelo.fase === 'fin')) return;
+          const d2 = S.vista.duelo;
+          const perdidos = M ? Math.max(0, M.ini[0] - M.hp[0]) : 0;
+          show(`<h1>${w ? '¡GANASTE!' : 'PERDISTE'}</h1>
+            <p>${d2.ff ? (w ? 'Tu rival abandonó la pelea' : 'Abandonaste la pelea') : ''}</p>
+            <div class="tbl"><div><span>Pozo</span><b>${coin(d2.pozo)}</b></div><div><span>Vida perdida</span><b>${hearts(perdidos)}</b></div><div class="w"><span>${w ? 'Ganaste' : 'Perdiste'}</span><b>${d2.bet > 0 ? coin(w ? d2.pozo : d2.bet) : '—'}</b></div></div>
+            <p class="dim">${w ? 'Ahora eres el retador…' : 'Saliendo de la mesa…'}</p>`);
+        }, 1600);
+      }
+    } else {
+      if (S.pantalla === 'partida') send({ t: 'estado', jugando: false });
+      M = null; S.duelId = '';
+      $('nm-l').textContent = $('nm-r').textContent = ''; $('pot').textContent = '';
+      pLobby();
+    }
+    if (!v.duelo && S.pantalla === 'lobby') pLobby();
+  }
+
+  // ---------- Bucle ----------
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (M && !M.fin) {
+      if (M.modo === 'cpu' && M.cuentaHasta && now < M.cuentaHasta) { /* pausa inicial */ }
+      else { if (M.cuentaHasta) { M.cuentaHasta = 0; iniciarTurno(); } pasoPartida(now, dt); }
+    }
+    S.shake = Math.max(0, S.shake - dt * 14); S.flash = Math.max(0, S.flash - dt * 1.6);
+    S.parts = S.parts.filter(q => { q.life -= dt; q.vy += 60 * dt; q.x += q.vx * dt; q.y += q.vy * dt; return q.life > 0; });
+    drawScene(now);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#070504'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const sx = S.shake > 0.5 ? Math.round((Math.random() - .5) * S.shake * 2) : 0, sy = S.shake > 0.5 ? Math.round((Math.random() - .5) * S.shake * 2) : 0;
+    ctx.drawImage(lo, sx, sy, LW * PIX, LH * PIX);
+    const big = $('big'), tp = $('tap');
+    let txt = '', col = '#fde047';
+    if (S.pantalla === 'partida') {
+      const d = S.vista && S.vista.duelo;
+      if (M && M.modo === 'cpu' && M.cuentaHasta && now < M.cuentaHasta) txt = '¡PELEA!';
+      else if (S.modo === 'online' && d && d.fase === 'cuenta') txt = String(Math.max(1, Math.ceil((d.ms - (now - S.vistaAt)) / 1000)));
+      else if (S.fx && now - S.fx.t0 < 900) { txt = S.fx.txt; col = S.fx.col; }
+      else if (M && M.fase === 'espera' && M.turno === 'rival' && !M.fin) { txt = 'TURNO DEL RIVAL'; col = '#fbbf24'; }
+    }
+    if (txt) { big.style.display = 'block'; big.textContent = txt; big.style.color = col; big.style.fontSize = txt.length > 4 ? '28px' : '64px'; }
+    else big.style.display = 'none';
+    tp.style.display = (M && M.fase === 'apunta' && !M.fin) ? 'block' : 'none';
+    requestAnimationFrame(loop);
+  }
+
+  addEventListener('resize', resize);
+  resize(); pMenu();
+  if (emb) send({ t: 'listo' });
+  else onMsg({ juego: 'parque', t: 'vida', n: 6 });
+  requestAnimationFrame(loop);
+  window.__d3 = { S, onMsg, get M() { return M; } };
+})();
+</script>
+</body>
+</html>

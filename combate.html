@@ -463,6 +463,7 @@
         if (e >= 2.15) { if (S.vida <= 0) terminar('derrota'); else nuevaRonda(); }
       }
     }
+    if (S.fin && S.fin.tipo === 'victoria') dead = 1;   // el hombre topo derrotado no vuelve a aparecer
     const shk = t - S.shake < .3 ? (1 - (t - S.shake) / .3) : 0;
     const amp = ARMA === 'pico' ? 18 : 10, sx = (Math.random() - .5) * amp * shk, sy = (Math.random() - .5) * amp * shk;
     const mShake = Math.round((Math.random() - .5) * 3 * mhit);
@@ -604,7 +605,7 @@
     // fin
     if (S.fin) {
       ctx.fillStyle = S.fin.tipo === 'victoria' ? 'rgba(0,0,0,.45)' : 'rgba(40,0,0,.6)'; ctx.fillRect(0, 0, W, H);
-      texto(S.fin.tipo === 'victoria' ? '¡TOPO DERROTADO!' : 'TE DERROTARON', W / 2, H * .42, Math.max(20, W * .075), S.fin.tipo === 'victoria' ? '#fde047' : '#f87171');
+      texto(S.fin.tipo === 'victoria' ? '¡HOMBRE TOPO DERROTADO!' : 'TE DERROTARON', W / 2, H * .42, Math.max(16, W * .062), S.fin.tipo === 'victoria' ? '#fde047' : '#f87171');
       if (!EMB) texto('Toca para repetir', W / 2, H * .5, Math.max(13, W * .042), '#fff');
     }
     requestAnimationFrame(frame);

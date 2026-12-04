@@ -1122,7 +1122,8 @@
       // (max = dinamitas por ranura; no hay tope total, solo el de ranuras libres)
       dynamite: { label: 'Dinamita', icon: '🧨', max: 5, cost: 2, plural: 'dinamitas' },
       // Carne cocida: también en pilas de 5; en la mano habilita el botón de comer (+0,5 de vida)
-      cooked: { label: 'Carne cocida', icon: '🍖', max: 5, plural: 'carnes cocidas' }
+      cooked: { label: 'Carne cocida', icon: '🍖', max: 5, plural: 'carnes cocidas' },
+      apple: { label: 'Manzana', icon: '🍎', max: 5, plural: 'manzanas' }   // la sueltan los árboles del parque; +0,1 de vida
     };
 
     const DYNAMITE_FUSE_MS = 4000;   // tarda 4 s en explotar desde que se coloca
@@ -1181,7 +1182,7 @@
     }
     function dynamiteStackWithRoom() { return stackWithRoom('dynamite'); }
     // Cuánto cura cada uno (regenera corazones, nunca crea nuevos). area: también cura a los que están en tu misma casilla
-    const HEAL = { bandage: { amt: 1 }, brew: { amt: 2.5 }, salve: { amt: 3.5, area: true } };
+    const HEAL = { apple: { amt: 0.1 }, bandage: { amt: 1 }, brew: { amt: 2.5 }, salve: { amt: 3.5, area: true } };
     function isStackType(ty) { return ty === 'dynamite' || ty === 'cooked' || !!HEAL[ty]; }   // herramientas que se guardan en pilas de 5
 
     // '' si se puede comprar; si no, el motivo (sin contar el oro)
@@ -1353,10 +1354,11 @@
       t.uses -= 1;
       if (t.uses > 0) return;
       const def = TOOL_DEFS[t.type];
-      const next = removeHeldTool();
+      removeHeldTool();
+      heldIdx = -1;   // la mano queda vacía
       floaters.push({
         x: miner.x, y: miner.y - TILE * 0.8, life: 1.2, color: '#f87171',
-        text: '¡' + def.label + ' rota!' + (next ? ' → ' + TOOL_DEFS[next.type].label : '')
+        text: '¡' + def.label + ' rota!'
       });
       spawnParticles(miner.x + TILE * 0.3, miner.y, '#94a3b8', 10);
     }
@@ -1487,6 +1489,7 @@
       swinging: false,
       swingTimer: 0,
       walkT: 0,
+      face: 'down', moveAt: 0,   // hacia dónde mira: down / up / left / right
       punchSide: 1,   // 1 = puño derecho, -1 = izquierdo (el que golpea ahora)
       path: []   // casillas pendientes por recorrer hasta el destino
     };
@@ -1638,7 +1641,7 @@
       const rand = rowRng(worldSeed, r);
       const row = [];
       if (MAP.plano) {   // mapa plano: filas 0 a 3 = aire y césped por donde se camina, el resto tierra fija
-        for (let c = 0; c < COLS; c++) row.push(r <= 3 ? (r === 0 && c > ROW0_LIBRE ? { type: 'empty', hitsLeft: 0, maxHits: 0, vedado: true } : { type: 'empty', hitsLeft: 0, maxHits: 0 }) : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
+        for (let c = 0; c < COLS; c++) row.push(r <= 3 ? (r <= 1 && PARK.puestos.some(function(st) { return c === st.col - 1 || c === st.col; }) ? { type: 'empty', hitsLeft: 0, maxHits: 0, vedado: true, tienda: true } : r === 0 && c > ROW0_LIBRE ? { type: 'empty', hitsLeft: 0, maxHits: 0, vedado: true } : { type: 'empty', hitsLeft: 0, maxHits: 0 }) : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
         return row;
       }
       for (let c = 0; c < COLS; c++) {
@@ -1724,9 +1727,9 @@
     function respawnMiner() {
       crossArmed = !MAP.salidas.some(function(e) { return edgeCol(e.lado) === START_COL; });   // si apareces en un borde, primero te alejas
       miner.col = START_COL;
-      miner.row = 0;
+      miner.row = MAP.plano ? 3 : 0;
       miner.targetCol = START_COL;
-      miner.targetRow = 0;
+      miner.targetRow = MAP.plano ? 3 : 0;
       miner.path = [];
       miner.x = miner.col * TILE + TILE / 2;
       miner.y = miner.row * TILE + TILE / 2;
@@ -2695,6 +2698,7 @@
         else if (nearestMoleInReach() !== null) mode = 'attack';
         else if (nearMerchant()) mode = 'trade';
         else if (nearStand()) mode = 'play';
+        else if (nearTreeIdx() >= 0) mode = 'shake';
         else if (heldType() === 'cooked') mode = 'eat';   // solo si no se puede golpear ni comerciar
         else if (HEAL[heldType()]) mode = 'heal';          // ídem para curarse
         else if (!soc.open && socNear(SOC_NEAR)) mode = 'social';   // ... ni comer
@@ -2708,8 +2712,8 @@
         b.classList.toggle('heal', mode === 'heal');
         b.classList.toggle('social', mode === 'social');
         b.classList.toggle('explore', mode === 'explore');
-        b.classList.toggle('play', mode === 'play');
-        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : 'Hombre Topo'))));
+        b.classList.toggle('play', mode === 'play' || mode === 'shake');
+        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : (mode === 'shake' ? '🌳 Agitar' : 'Hombre Topo')))));
         b.disabled = (mode === null);
         if (mode === 'explore' && exploreLeft() <= 0) {
           flashHint('¿Qué habrá más allá? Toca Explorar');
@@ -2725,6 +2729,7 @@
       }
 
       if (actionMode === 'play') updatePlayBtn(); else playTxt = '';
+      if (actionMode === 'heal') { const lb = heldType() === 'apple' ? '🍎 Comer' : 'Curar ❤️‍🩹'; const bb = document.getElementById('btn-attack'); if (bb.textContent !== lb) bb.textContent = lb; }
       updateExploreBtn();
       socPeek();
       document.getElementById('btn-attack').classList.toggle('invite', actionMode === 'social' && soc.invite);
@@ -2743,13 +2748,33 @@
       else if (actionMode === 'social') openSocial();
       else if (actionMode === 'explore') explore();
       else if (actionMode === 'play') openPark(nearStandIdx());
+      else if (actionMode === 'shake') shakeTree();
+    }
+    // ===== AGITAR ÁRBOLES (parque): en las dos casillas de césped a los lados de cada árbol =====
+    const APPLE_P = 0.05;
+    let treeShake = { k: -1, t0: 0 };
+    function nearTreeIdx() {
+      if (!MAP.plano || gameOver) return -1;
+      const mc = minerCell();
+      if (mc[1] !== 1) return -1;
+      return PARK.arboles.findIndex(function(a) { return mc[0] === a - 1 || mc[0] === a; });
+    }
+    function shakeTree() {
+      const k = nearTreeIdx();
+      if (k < 0 || performance.now() - treeShake.t0 < 450) return;
+      treeShake = { k: k, t0: performance.now() };
+      shake = Math.max(shake, 1);
+      if (Math.random() < APPLE_P) {
+        if (addToolUnits('apple', 1) > 0) { floaters.push({ x: miner.x, y: miner.y - TILE * 0.9, life: 1.2, text: '+1 🍎 Manzana', color: '#fca5a5' }); playGold(); updateUI(); }
+        else floaters.push({ x: miner.x, y: miner.y - TILE * 0.9, life: 1.2, text: 'Sin espacio: la manzana cayó al suelo', color: '#f87171' });
+      }
     }
     // ===== MINIJUEGOS DEL PARQUE =====
     // Cada puesto tiene su máquina (PARK_JUEGOS). Entrar cuesta 1 moneda.
     //  · juego_uno: una persona a la vez por puesto, máx. 4 partidas seguidas y luego 4 min de descanso.
     //  · juego_dos: duelos online con cola (retador / retados). El que pierde sale; el que gana pasa a retador.
     const PARK_ENTRY = 1, PARK_BET_MAX = 2;
-    const PARK_JUEGOS = ['uno', 'dos', 'uno', 'uno'];      // un juego por puesto (en el orden de PARK.puestos)
+    const PARK_JUEGOS = ['uno', 'dos', 'tres', 'uno'];      // un juego por puesto (en el orden de PARK.puestos)
     const UNO_MAX = 4, UNO_CD = 4 * 60 * 1000, UNO_STALE = 15 * 60 * 1000;
     const DOS_BET_MAX = 3, DOS_WAIT = 60000, DOS_DEFINE = 90000, DUEL_COUNT = 4500, DUEL_MS = 20000, DUEL_LEAD = 25, DUEL_RATE = 14;
     let parkOpen = false, parkBet = 0, parkFase = '', parkIdx = -1, parkJuego = '', parkLock = false, parkRondas = 0, parkOff = null, parkClosing = false;
@@ -2797,11 +2822,14 @@
         else if (unoCdLeft(idx) > 0) { const s = Math.ceil(unoCdLeft(idx) / 1000); txt = '⏳ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); busy = true; }
       } else if (idx >= 0 && PARK_JUEGOS[idx] === 'dos') {
         txt = '⚔️ Duelos';
+      } else if (idx >= 0 && PARK_JUEGOS[idx] === 'tres') {
+        txt = '🥊 Pelea';
       }
       if (txt !== playTxt) { playTxt = txt; b.textContent = txt; }
       b.classList.toggle('busy', busy);
     }
-    function parkOnTiendas() { if (parkOpen && parkJuego === 'dos') mesaTick(); }
+    function parkMesaJ(j) { return j === 'dos' || j === 'tres'; }
+    function parkOnTiendas() { if (parkOpen && parkMesaJ(parkJuego)) mesaTick(); }
 
     // --- Abrir / cerrar ---
     async function openPark(idx) {
@@ -2809,6 +2837,7 @@
       if (idx == null || idx < 0) return;
       const juego = PARK_JUEGOS[idx] || 'uno';
       if (juego === 'dos' && !parkOnline()) { parkToast('Los duelos necesitan conexión'); return; }
+      if (juego === 'tres' && life < 1.5) { parkToast('Necesitas al menos 1,5 ❤ para pelear'); return; }
       if (juego === 'uno') {
         const b = unoBusy(idx);
         if (b) { parkToast('El ciudadano ' + (b.name || 'otro') + ' está usando esta tienda'); return; }
@@ -2831,7 +2860,7 @@
         updateUI();
         parkOpen = true; parkBet = 0; parkIdx = idx; parkJuego = juego; parkRondas = 0; parkClosing = false;
         document.body.classList.add('park-open', 'park-pay');
-        document.body.classList.toggle('park-dos', juego === 'dos');
+        document.body.classList.toggle('park-dos', parkMesaJ(juego));
         parkPlace();
         parkBox.classList.add('open', 'pago');
         parkSeguir();
@@ -2851,7 +2880,7 @@
         parkFrame.style.opacity = 1;
         setTimeout(function() { parkBox.classList.remove('pago'); }, 400);
       };
-      parkFrame.src = parkJuego === 'dos' ? 'juego_dos.html' : 'juego_uno.html';
+      parkFrame.src = parkJuego === 'dos' ? 'juego_dos.html' : (parkJuego === 'tres' ? 'juego_tres.html' : 'juego_uno.html');
     }
     function parkSoltar(idx, juego) {
       if (juego === 'uno' && parkOnline()) {
@@ -2867,7 +2896,7 @@
       document.body.classList.remove('park-open', 'park-pay', 'park-dos');
       parkFrame.onload = null; parkFrame.style.opacity = 1;
       parkFrame.src = 'about:blank';
-      if (juego === 'dos') mesaSalir();
+      if (parkMesaJ(juego)) mesaSalir();
       else parkSoltar(idx, juego);
       parkIdx = -1; parkJuego = '';
       updateUI();
@@ -2883,7 +2912,8 @@
       if (!parkOpen || !d || d.juego !== 'parque' || e.source !== parkFrame.contentWindow) return;
       if (d.t === 'listo') {
         parkSend({ t: 'saldo', n: oreCount('coin') });
-        if (parkJuego === 'dos') { mesa.viewJson = ''; mesaTick(); }
+        if (parkJuego === 'tres') { parkSend({ t: 'vida', n: life }); parkSend({ t: 'online', ok: parkOnline() }); }
+        if (parkMesaJ(parkJuego)) { mesa.viewJson = ''; mesaTick(); }
       } else if (d.t === 'estado') {
         document.getElementById('btn-park-play').disabled = !!d.jugando;
       } else if (d.t === 'apostar') {
@@ -2917,7 +2947,7 @@
           if (parkOnline()) mp.api.tiendaSet('cd/' + mp.uid + '_' + idx, tNow() + UNO_CD).catch(function() {});
           setTimeout(function() { if (parkOpen && parkIdx === idx) closePark(); }, 3200);
         }
-      } else if (parkJuego === 'dos') {
+      } else if (parkMesaJ(parkJuego)) {
         mesaMsg(d);
       }
     });
@@ -3007,7 +3037,9 @@
           } else mesa.pagado = true;
           if (mesa.pagado) mp.api.tiendaSet('s' + mesa.idx + '/duelo/pg/' + me, 1).catch(function() {});
           if (mesa.offPulso) mesa.offPulso();
-          mesa.offPulso = mp.api.pulsoWatch(du.id, function(v) { mesa.rivalN = Number(v[rivalId]) || 0; mesaPulsosVista(); });
+          mesa.rivalLife = null; mesa.myLife = Math.round(life * 2);
+          if (parkJuego === 'tres') mp.api.pulsoSet(du.id, 1000 + mesa.myLife).catch(function() {});
+          mesa.offPulso = mp.api.pulsoWatch(du.id, function(v) { mesa.rivalN = Number(v[rivalId]) || 0; if (mesa.rivalN >= 1000 && mesa.rivalN < 1100) mesa.rivalLife = mesa.rivalN - 1000; mesaPulsosVista(); });
           mesa.retSince = 0;
         }
         if (du.cancel && !du.w) {
@@ -3018,7 +3050,7 @@
         } else {
           const fase = mesaDuelFase(du);
           // ¿Alguien ganó?
-          if (fase === 'go' && !du.w && !mesa.claiming) {
+          if (fase === 'go' && !du.w && !mesa.claiming && parkJuego !== 'tres') {
             const diff = mesa.myN - mesa.rivalN;
             let w = null;
             if (diff >= DUEL_LEAD) w = me; else if (-diff >= DUEL_LEAD) w = rivalId;
@@ -3057,7 +3089,7 @@
           }
           const nPg = Object.keys(du.pg || {}).length;
           duelObj = { fase: fase, ms: Math.max(0, du.t0 - now), dur: DUEL_MS, usado: Math.max(0, now - du.t0), bet: du.bet, pozo: du.bet * Math.max(1, nPg),
-                      lead: DUEL_LEAD, w: du.w ? (du.w === me ? 'yo' : 'rival') : null, ff: !!du.ff,
+                      lead: DUEL_LEAD, vidaYo: parkJuego === 'tres' ? mesa.myLife : null, vidaRival: parkJuego === 'tres' ? mesa.rivalLife : null, primero: du.a === me, w: du.w ? (du.w === me ? 'yo' : 'rival') : null, ff: !!du.ff,
                       rivalName: ((d.p[rivalId] && d.p[rivalId].n) || 'Rival') };
         }
       }
@@ -3085,8 +3117,21 @@
       const js = JSON.stringify(view);
       if (js !== mesa.viewJson) { mesa.viewJson = js; parkSend(view); }
     }
-    function mesaPulsosVista() { parkSend({ t: 'pulsos', yo: mesa.myN, rival: mesa.rivalN }); }
+    function mesaPulsosVista() { parkSend({ t: 'pulsos', yo: mesa.myN, rival: mesa.rivalN });
+      if (parkJuego === 'tres' && mesa.rivalLife != null && mesa.viewJson) { mesa.viewJson = ''; mesaTick(); } }
     function mesaMsg(d) {
+      if (d.t === 'dano') {
+        const n = Math.min(Math.max(0, Number(d.n) || 0), 6, Math.max(0, life - 0.5));
+        if (n > 0) { hurtMiner(n, true); updateUI(); parkSend({ t: 'vida', n: life }); }
+        return;
+      }
+      if (d.t === 'veredicto') {
+        const dd = mesaD();
+        if (!dd || !dd.duelo || dd.duelo.id !== mesa.duelId || dd.duelo.w) return;
+        const du0 = dd.duelo, w0 = d.gane ? mp.uid : (du0.a === mp.uid ? du0.b : du0.a);
+        mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du0.id && !x.duelo.w) x.duelo.w = w0; return x; }).catch(function() {});
+        return;
+      }
       if (d.t === 'modo') {
         if (d.modo === 'duelo') mesaUnirse(); else mesaSalir();
       } else if (d.t === 'definir') {
@@ -3099,6 +3144,7 @@
         const dd = mesaD();
         if (!dd || dd.ret === mp.uid || dd.bet == null || dd.duelo) return;
         if (oreCount('coin') < dd.bet) { parkToast('Necesitas ' + dd.bet + ' 🪙 para aceptar'); return; }
+        if (parkJuego === 'tres' && life < 1.5) { parkToast('Necesitas al menos 1,5 ❤ para pelear'); return; }
         mp.api.tiendaTx('s' + mesa.idx, function(x) {
           if (!x || !x.ret || x.ret === mp.uid || x.bet == null || x.duelo || !x.p || !x.p[mp.uid]) return;
           x.duelo = { id: mp.uid.slice(0, 5) + tNow(), a: x.ret, b: mp.uid, bet: x.bet, t0: tNow() + DUEL_COUNT };
@@ -3108,7 +3154,12 @@
         const dd = mesaD();
         if (!dd || !dd.duelo || dd.duelo.id !== mesa.duelId || dd.duelo.w) return;
         const t = tNow(), du = dd.duelo;
-        if (t < du.t0) return;
+        if (t < du.t0 && parkJuego !== 'tres') return;
+        if (parkJuego === 'tres') {
+          const n3 = Math.max(0, Math.min(999, Number(d.n) | 0));
+          if (n3 > mesa.myN || n3 < 10) { mesa.myN = n3; mp.api.pulsoSet(du.id, n3).catch(function() {}); }
+          return;
+        }
         const n = Math.max(0, Number(d.n) | 0);
         const tope = Math.floor((t - du.t0) / 1000 * DUEL_RATE) + 4;
         mesa.myN = Math.min(n, tope, mesa.myN + 8);
@@ -3256,8 +3307,8 @@
     // Curar: regenera corazones, nunca crea nuevos
     function healSelf(amount, from) {
       const before = life;
-      life = Math.min(LIFE_MAX, life + amount);
-      const gained = life - before;
+      life = Math.round(Math.min(LIFE_MAX, life + amount) * 10) / 10;
+      const gained = Math.round((life - before) * 10) / 10;
       if (gained <= 0) return;
       floaters.push({ x: miner.x, y: miner.y - TILE * 0.8, life: 1.2, text: '+' + String(gained).replace('.', ',') + ' ❤' + (from ? ' de ' + from : ''), color: '#86efac' });
       playGold();
@@ -3489,7 +3540,7 @@
     }
 
     // ----- objetos que se pueden dar: minerales, dinamita y carne cocida (nunca pico ni espada) -----
-    const SOC_TOOLS = ['dynamite', 'cooked', 'bandage', 'brew', 'salve'];
+    const SOC_TOOLS = ['dynamite', 'cooked', 'apple', 'bandage', 'brew', 'salve'];
     function toolUnits(type) { let n = 0; tools.forEach(function(t) { if (t.type === type) n += t.uses; }); return n; }
     function socAvailable() {
       const out = [];
@@ -4433,7 +4484,8 @@
       if (col < 0 || col >= COLS || row < 0 || row >= grid.length) return;
 
       let cell = grid[row][col];
-      if (cell.vedado) { row = 1; cell = grid[row][col]; }   // la capa 4 no se camina más allá del primer poste: se va a la capa 3
+      if (cell.tienda) { row = 2; cell = grid[row][col]; }   // las tiendas no se atraviesan: se va al paseo frente a ella
+      else if (cell.vedado) { row = 1; cell = grid[row][col]; }   // la capa 4 no se camina más allá del primer poste: se va a la capa 3
 
       // Con dinamita en la mano, tocar tu propia casilla (estando quieto) la coloca a tus pies
       if (heldType() === 'dynamite' && !isMoving() && col === miner.col && row === miner.row) {
@@ -4586,6 +4638,8 @@
         miner.x += (dx / dist) * step;
         miner.y += (dy / dist) * step;
         miner.walkT += 0.32;   // fase de la animación de caminar
+        miner.face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy < 0 ? 'up' : 'down');
+        miner.moveAt = performance.now();
       } else {
         miner.x = targetX;
         miner.y = targetY;
@@ -4600,6 +4654,7 @@
         }
       }
 
+      if (miner.face !== 'down' && !miner.path.length && dist <= step && performance.now() - miner.moveAt > 5000 && !miner.swinging) miner.face = 'down';   // quieto >5 s: vuelve a mirarnos
       if (miner.swinging) {
         miner.swingTimer--;
         if (miner.swingTimer <= 0) {
@@ -4640,36 +4695,44 @@
       // Todo lo demás rebota y se inclina un poco al caminar
       ctx.translate(0, bob);
       ctx.rotate(wsin * 0.06);
+      const face = p.face || 'down';
+      const side = face === 'left' || face === 'right';
+      const mirror = face === 'left' ? -1 : 1;
+      if (side) ctx.scale(mirror, 1);   // de perfil: se dibuja mirando a la derecha y se voltea para la izquierda
 
       // Cuerpo
       ctx.fillStyle = bodyStyle(bodyColor);
-      ctx.fillRect(-8, -1, 16, 15);
+      if (side) ctx.fillRect(-6, -1, 12, 15); else ctx.fillRect(-8, -1, 16, 15);
 
-      // Cara
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(-7, -15, 14, 13);
+      // Cara (de espaldas: se ve la nuca)
+      ctx.fillStyle = face === 'up' ? '#a16207' : '#fbbf24';
+      if (side) ctx.fillRect(-6, -15, 13, 13); else ctx.fillRect(-7, -15, 14, 13);
 
       // Casco
       ctx.fillStyle = '#eab308';
-      ctx.fillRect(-9, -19, 18, 6);
+      if (side) ctx.fillRect(-8, -19, 17, 6); else ctx.fillRect(-9, -19, 18, face === 'up' ? 9 : 6);
       ctx.fillStyle = '#ca8a04';
-      ctx.fillRect(-9, -19, 18, 2.5);
+      if (side) ctx.fillRect(-8, -19, 17, 2.5); else ctx.fillRect(-9, -19, 18, 2.5);
+      if (face === 'up') { ctx.fillStyle = '#ca8a04'; ctx.fillRect(-9, -11, 18, 1.5); }
 
-      // Luz
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(0, -16.5, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+      // Luz (de espaldas no se ve)
+      if (face !== 'up') {
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(side ? 7 : 0, -16.5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Ojos
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-4.5, -10, 2.5, 2.5);
-      ctx.fillRect(2, -10, 2.5, 2.5);
+      if (side) ctx.fillRect(3, -10, 2.5, 2.5);
+      else if (face !== 'up') { ctx.fillRect(-4.5, -10, 2.5, 2.5); ctx.fillRect(2, -10, 2.5, 2.5); }
 
       // Manos vacías: DOS puños, uno a cada lado (simétrico). Al golpear se adelanta
       // el puño del turno (derecho / izquierdo, se alternan); al caminar se balancean opuestos.
       if (!held) {
         for (let side = -1; side <= 1; side += 2) {
+          if ((face === 'left' || face === 'right') && side < 0) continue;   // de perfil, el otro puño queda tapado
           const punching = p.swinging && p.punchSide === side;
           const reach = punching ? 17 : 11;
           const fy = punching ? -4 : 3 + (walking ? wsin * 2 * side : 0);
@@ -4752,7 +4815,8 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#fff';
-        ctx.fillText(TOOL_DEFS[held].icon, 12, -8);
+        ctx.save(); ctx.translate(12, -8); if (mirror < 0 && side) ctx.scale(-1, 1);
+        ctx.fillText(TOOL_DEFS[held].icon, 0, 0); ctx.restore();
       } else if (held === 'cooked') {
         // Muslo de carne: hueso con carne dorada
         ctx.strokeStyle = '#f5f5f4';
@@ -5049,6 +5113,7 @@
     }
     function drawTree(cx, k) {
       const u = pkU(), base = 2 * TILE;
+      if (treeShake.k === k) { const ts = (performance.now() - treeShake.t0) / 450; if (ts < 1) cx += Math.round(Math.sin(ts * 28) * (1 - ts) * u * 2); }
       pkR(cx - u, base - TILE * 0.9, u * 2, TILE * 0.9, '#7c4a21'); pkR(cx + u, base - TILE * 0.9, u, TILE * 0.9, '#5b3416');
       const prof = [3, 5, 6, 7, 7, 7, 6, 5, 3], top = base - TILE * 0.85 - prof.length * u;
       for (let j = 0; j < prof.length; j++) {
