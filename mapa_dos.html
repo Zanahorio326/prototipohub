@@ -1123,7 +1123,7 @@
       dynamite: { label: 'Dinamita', icon: '🧨', max: 5, cost: 2, plural: 'dinamitas' },
       // Carne cocida: también en pilas de 5; en la mano habilita el botón de comer (+0,5 de vida)
       cooked: { label: 'Carne cocida', icon: '🍖', max: 5, plural: 'carnes cocidas' },
-      apple: { label: 'Manzana', icon: '🍎', max: 5, plural: 'manzanas' }   // la sueltan los árboles del parque; +0,1 de vida
+      apple: { label: 'Manzana', icon: '🍎', max: 5, plural: 'manzanas' }   // la sueltan los árboles del parque; +0,5 de vida
     };
 
     const DYNAMITE_FUSE_MS = 4000;   // tarda 4 s en explotar desde que se coloca
@@ -1182,7 +1182,7 @@
     }
     function dynamiteStackWithRoom() { return stackWithRoom('dynamite'); }
     // Cuánto cura cada uno (regenera corazones, nunca crea nuevos). area: también cura a los que están en tu misma casilla
-    const HEAL = { apple: { amt: 0.1 }, bandage: { amt: 1 }, brew: { amt: 2.5 }, salve: { amt: 3.5, area: true } };
+    const HEAL = { apple: { amt: 0.5 }, bandage: { amt: 1 }, brew: { amt: 2.5 }, salve: { amt: 3.5, area: true } };
     function isStackType(ty) { return ty === 'dynamite' || ty === 'cooked' || !!HEAL[ty]; }   // herramientas que se guardan en pilas de 5
 
     // '' si se puede comprar; si no, el motivo (sin contar el oro)
@@ -2763,6 +2763,7 @@
       const k = nearTreeIdx();
       if (k < 0 || performance.now() - treeShake.t0 < 450) return;
       treeShake = { k: k, t0: performance.now() };
+      miner.face = minerCell()[0] === PARK.arboles[k] - 1 ? 'right' : 'left'; miner.moveAt = performance.now() + 1200;   // mira al árbol
       shake = Math.max(shake, 1);
       if (Math.random() < APPLE_P) {
         if (addToolUnits('apple', 1) > 0) { floaters.push({ x: miner.x, y: miner.y - TILE * 0.9, life: 1.2, text: '+1 🍎 Manzana', color: '#fca5a5' }); playGold(); updateUI(); }
@@ -4727,6 +4728,20 @@
       ctx.fillStyle = '#1e293b';
       if (side) ctx.fillRect(3, -10, 2.5, 2.5);
       else if (face !== 'up') { ctx.fillRect(-4.5, -10, 2.5, 2.5); ctx.fillRect(2, -10, 2.5, 2.5); }
+
+      // Agitando el árbol: los dos brazos arriba, sacudiéndose
+      if (p === miner && performance.now() - treeShake.t0 < 450) {
+        const ts = (performance.now() - treeShake.t0) / 450, w = Math.sin(ts * 30) * 2.5;
+        ctx.fillStyle = '#fbbf24';
+        for (let sd = -1; sd <= 1; sd += 2) {
+          if (side && sd < 0) continue;
+          const ax = side ? 8 : sd * 9;
+          ctx.fillRect(ax - 1.5 + w * sd, -17, 3.5, 17);              // brazo estirado hacia arriba
+          ctx.beginPath(); ctx.arc(ax + 0.2 + w * sd, -19, 4, 0, Math.PI * 2); ctx.fill();   // puño
+        }
+        ctx.restore();
+        return;
+      }
 
       // Manos vacías: DOS puños, uno a cada lado (simétrico). Al golpear se adelanta
       // el puño del turno (derecho / izquierdo, se alternan); al caminar se balancean opuestos.
