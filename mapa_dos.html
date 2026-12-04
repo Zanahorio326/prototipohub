@@ -79,9 +79,9 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
-      line-height: 1.15;
+      line-height: 1.25;
       font-size: 0.66rem;
       font-weight: 600;
       white-space: nowrap;
@@ -200,6 +200,9 @@
       font-weight: 600;
     }
 
+    .pick.hud { justify-content: space-between; gap: 12px; padding: 10px 14px; }
+    #hearts { image-rendering: pixelated; flex: none; display: block; }
+    #depth { color: #94a3b8; }
     .pick-bar {
       flex: 1;
       height: 12px;
@@ -777,17 +780,9 @@
 </head>
 <body>
 
-  <div class="pick">
-    <span>Vida</span>
-    <span id="hearts"></span>
-    <span id="net-info"><span id="cloud-status" title="Guardado en la nube"></span><span id="players-online" title="Jugadores en línea"></span></span>
-    <span id="depth" style="color:#94a3b8">Profundidad 0</span>
-  </div>
-
-  <div class="pick">
-    <span id="pick-label">⛏️ Pico 1</span>
-    <div class="pick-bar"><div id="pick-fill"></div></div>
-    <span id="pick-text">30/30</span>
+  <div class="pick hud">
+    <canvas id="hearts" title="Vida"></canvas>
+    <span id="net-info"><span id="cloud-status" title="Guardado en la nube"></span><span id="players-online" title="Jugadores en línea"></span><span id="depth">Profundidad 0</span></span>
   </div>
 
   <!-- Pantalla de carga: se oculta cuando la partida y el mundo compartido están listos -->
@@ -1371,27 +1366,29 @@
     let nextSpawnAt = performance.now() + MOLE_SPAWN_MS;
     let hurtFlash = 0;
 
-    function updateUI() {
-      // Corazones: lleno, medio (-0,5) o vacío
-      let hearts = '';
+    // Corazones en pixel art (sprite 9x8, ampliado sin suavizar): lleno, medio o vacío
+    const HEART_PX = [[0,1,1,0,0,0,1,1,0],[1,1,1,1,0,1,1,1,1],[1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1],[0,1,1,1,1,1,1,1,0],[0,0,1,1,1,1,1,0,0],[0,0,0,1,1,1,0,0,0],[0,0,0,0,1,0,0,0,0]];
+    function heartColor(r, c) { return r === 1 && (c === 1 || c === 2) ? '#fecaca' : r === 2 && c === 1 ? '#fca5a5' : r >= 5 ? '#b91c1c' : (c >= 6 ? '#dc2626' : '#ef4444'); }
+    function drawHearts() {
+      const cv = document.getElementById('hearts'), PX = 4, GAP = 6, HW = 9 * PX + 2, HH = 8 * PX + 2;
+      const w = LIFE_MAX * HW + (LIFE_MAX - 1) * GAP;
+      if (cv.width !== w) { cv.width = w; cv.height = HH; cv.style.width = w + 'px'; cv.style.height = HH + 'px'; }
+      const g = cv.getContext('2d'); g.clearRect(0, 0, w, HH);
       for (let i = 0; i < LIFE_MAX; i++) {
-        const left = life - i;
-        hearts += '<span class="h ' + (left >= 1 ? 'f' : (left >= 0.5 ? 'half' : 'e')) + '">♥</span>';
+        const left = life - i, estado = left >= 1 ? 2 : (left >= 0.5 ? 1 : 0), x0 = i * (HW + GAP) + 1, y0 = 1;
+        g.fillStyle = '#1a0f06';
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) if (HEART_PX[r][c])
+          for (const d of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]]) g.fillRect(x0 + c * PX + d[0], y0 + r * PX + d[1], PX, PX);
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
+          if (!HEART_PX[r][c]) continue;
+          const lleno = estado === 2 || (estado === 1 && c <= 4);
+          g.fillStyle = lleno ? heartColor(r, c) : (r === 1 && c < 4 ? '#4a2a22' : '#3a1d17');
+          g.fillRect(x0 + c * PX, y0 + r * PX, PX, PX);
+        }
       }
-      document.getElementById('hearts').innerHTML =
-        hearts + ' <span class="life-num">' + fmtNum(life) + '/' + LIFE_MAX + '</span>';
-
-      const empty = handEmpty();
-      const pct = empty ? 0 : (heldUses() / heldMax()) * 100;
-      const fill = document.getElementById('pick-fill');
-      fill.style.width = pct + '%';
-      fill.style.background = pct > 50 ? '#22c55e' : (pct > 20 ? '#eab308' : '#ef4444');
-      document.getElementById('pick-text').textContent = empty
-        ? '—'
-        : (isStackType(heldType()) ? 'x' + heldUses() : heldUses() + '/' + heldMax());
-      document.getElementById('pick-label').textContent = empty
-        ? '👊 Puños'
-        : TOOL_DEFS[heldType()].icon + ' ' + TOOL_DEFS[heldType()].label;
+    }
+    function updateUI() {
+      drawHearts();
       updateTradePanel();
       updateInventory();
 
