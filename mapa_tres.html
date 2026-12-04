@@ -1002,10 +1002,16 @@
       <div class="shop-head"><div class="shop-title">🧵 Sastrería</div></div>
       <div id="tailor-grid">
         <button class="shop-tile" id="tailor-bag">
-          <span class="cost"><span class="emo">🪙</span><b>x5</b></span>
+          <span class="cost"><span class="emo">🪙</span><b>x6</b></span>
           <span class="eq">=</span>
           <span class="item"><span class="emo">🎒</span></span>
           <span class="cap">Mochila</span>
+        </button>
+        <button class="shop-tile" id="tailor-bag-fix">
+          <span class="cost"><span class="emo">🪙</span><b>x4</b></span>
+          <span class="eq">=</span>
+          <span class="item"><span class="emo">🎒</span><b>+50</b></span>
+          <span class="cap">Reparar</span>
         </button>
       </div>
       <div class="tl-sub">Cambiar los colores de tu traje (gratis)</div>
@@ -1108,7 +1114,7 @@
       pick:  { label: 'Pico',   icon: '⛏️', max: 30, cost: 3, plural: 'picos' },     // sin tope de cantidad: solo el de ranuras
       sword: { label: 'Espada', icon: '🗡️', max: 15, cost: 2, plural: 'espadas' },
       // La mochila ocupa una ranura de herramientas, no se sostiene ni se regala: suma 4 ranuras de herramientas y 4 de minerales
-      bag: { label: 'Mochila', icon: '🎒', max: 1, plural: 'mochilas' },
+      bag: { label: 'Mochila', icon: '🎒', max: 100, plural: 'mochilas' },   // durabilidad: pierde 1 cada vez que sacas algo con Organizar
       // Curación (la vende el Curandero): pilas de 5, botón "Curar" con el ítem en la mano
       bandage: { label: 'Vendaje',  icon: '🩹', max: 5, plural: 'vendajes' },
       brew:    { label: 'Brebaje',  icon: '🧪', max: 5, plural: 'brebajes' },
@@ -2252,6 +2258,17 @@
       if (k === 'ore') compactOre();
       bagReset();
       document.getElementById('inv-panel').classList.add('bag-mode');
+      // Sacar un ítem de la mochila la desgasta (1 de 100); si llega a 0 se rompe con todo lo que tenía dentro
+      const bolsa = tools.find(function(t) { return t.type === 'bag'; });
+      if (bolsa && --bolsa.uses <= 0) {
+        tools = tools.slice(0, mainN()).filter(function(t) { return t.type !== 'bag'; });
+        oreSlots = oreSlots.slice(0, ORE_SLOTS); while (oreSlots.length < ORE_SLOTS) oreSlots.push(null);
+        if (heldIdx >= tools.length) heldIdx = tools.length ? 0 : -1;
+        bagReset(); document.getElementById('inv-panel').classList.remove('bag-mode');
+        playHurt(); flashHint('🎒 ¡La mochila se rompió! Se perdió todo lo que tenía dentro');
+        updateUI();
+        return;
+      }
       playGold();
       flashHint('¡Cambiado!');
       updateUI();
@@ -2298,8 +2315,9 @@
       const def = TOOL_DEFS[t.type];
       if (t.type === 'bag') {
         title.textContent = def.icon + ' ' + def.label;
-        sub.textContent = '+4 ranuras · toca para abrir';
-        bar.style.width = '0%';
+        sub.textContent = '+4 ranuras · ' + t.uses + '/' + BAG_MAX;
+        const bp = (t.uses / BAG_MAX) * 100;
+        bar.style.width = bp + '%'; bar.style.background = bp > 50 ? '#22c55e' : (bp > 20 ? '#eab308' : '#ef4444');
         if (b.tagName === 'BUTTON') b.disabled = false;
         return;
       }
@@ -2701,7 +2719,7 @@
         } else if (mode === 'trade' && MAP.npc === 'curandero') {
           flashHint('Curandero: todo con monedas 🪙 · toca 🔁 para pagar con oro y carne');
         } else if (mode === 'trade' && MAP.npc === 'sastre') {
-          flashHint('Sastre: mochila por 5 monedas 🪙 (el herrero las acuña) · cambia tus colores gratis');
+          flashHint('Sastre: mochila por 6 monedas 🪙 (el herrero las acuña) · cambia tus colores gratis');
         } else if (mode === 'trade') {
           flashHint('Comerciante: pico ' + TOOL_DEFS.pick.cost + ' oro · espada ' + TOOL_DEFS.sword.cost + ' oro · 1 Natalalita = ' + NATALALITA_SELL + ' oro · toca 🔁 para comprar con monedas 🪙');
         }
@@ -3283,7 +3301,8 @@
     });
 
     // ===== SASTRE (mapa tres): vende la mochila y cambia los colores del traje =====
-    const BAG_PRICE = 5;   // monedas 🪙
+    const BAG_PRICE = 6;   // monedas 🪙
+    const BAG_MAX = 100, BAG_FIX = 50, BAG_FIX_COST = 4;   // durabilidad · lo que repara el sastre · su precio en monedas
     const TL_PALETA = ['#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e','#10b981','#14b8a6',
                        '#06b6d4','#0ea5e9','#3b82f6','#1d4ed8','#6366f1','#8b5cf6','#a855f7','#d946ef',
                        '#ec4899','#f43f5e','#78350f','#64748b','#f8fafc','#1f2937','#fda4af','#a3e635'];
@@ -3298,7 +3317,7 @@
       if (oreCount('coin') < BAG_PRICE) { flashHint('Necesitas ' + BAG_PRICE + ' monedas 🪙 (el herrero las acuña con 1 carbón + 1 oro)'); return; }
       if (tools.length >= TOOL_SLOTS) { flashHint('Inventario lleno: la mochila ocupa una ranura de herramientas'); return; }
       removeOre('coin', BAG_PRICE);
-      tools.push({ type: 'bag', uses: 1 });
+      tools.push({ type: 'bag', uses: BAG_MAX });
       syncOreCap();
       playGold();
       updateUI();
@@ -3307,6 +3326,17 @@
       floaters.push({ x: mx, y: TILE * 1.0, life: 1.3, text: '🎒 ¡Mochila! +4 ranuras', color: '#c4b5fd' });
     }
 
+    function repairBag() {
+      if (gameOver || !nearMerchant()) return;
+      const bg = tools.find(function(t) { return t.type === 'bag'; });
+      if (!bg) { flashHint('No tienes mochila que reparar'); return; }
+      if (bg.uses >= BAG_MAX) { flashHint('Tu mochila está como nueva'); return; }
+      if (oreCount('coin') < BAG_FIX_COST) { flashHint('Necesitas ' + BAG_FIX_COST + ' monedas 🪙'); return; }
+      removeOre('coin', BAG_FIX_COST);
+      bg.uses = Math.min(BAG_MAX, bg.uses + BAG_FIX);
+      playGold(); updateUI(); updateInventory();
+      floaters.push({ x: MERCHANT_COL * TILE + TILE / 2, y: TILE * 1.0, life: 1.3, text: '🎒 +' + BAG_FIX + ' durabilidad', color: '#c4b5fd' });
+    }
     function tailorInit() {
       tl.saving = false;
       if (PERFIL) { tl.c1 = PERFIL.color.toLowerCase(); tl.c2 = PERFIL.color2 ? PERFIL.color2.toLowerCase() : null; tl.ncol = PERFIL.ncol === 2 && tl.c2 ? 2 : 1; }
@@ -3323,6 +3353,8 @@
 
     function updateTailorPanel() {
       document.getElementById('tailor-bag').classList.toggle('off', gameOver || hasBag() || oreCount('coin') < BAG_PRICE || tools.length >= TOOL_SLOTS);
+      const bg = tools.find(function(t) { return t.type === 'bag'; });
+      document.getElementById('tailor-bag-fix').classList.toggle('off', gameOver || !bg || bg.uses >= BAG_MAX || oreCount('coin') < BAG_FIX_COST);
       if (document.getElementById('trade-panel').classList.contains('open')) renderTailor();   // oculto no hace falta redibujarlo
     }
 
@@ -4449,6 +4481,7 @@
     document.getElementById('forge-swap').addEventListener('click', function() { shopReverse = !shopReverse; updateUI(); });
     if (NPCS.length) setNpc(NPCS[0]);
     document.getElementById('tailor-bag').addEventListener('click', buyBag);
+    document.getElementById('tailor-bag-fix').addEventListener('click', repairBag);
 
     document.getElementById('btn-inv').addEventListener('click', function() {
       const open = document.getElementById('inv-panel').classList.contains('open');
@@ -5552,7 +5585,8 @@
       (Array.isArray(d.tools) ? d.tools : []).forEach(function(t) {
         const def = t && TOOL_DEFS[t.type];
         if (!def || newTools.length >= TOOL_SLOTS + BAG_EXTRA) return;
-        if (t.type === 'bag') { if (bagSeen) return; bagSeen = true; newTools.push({ type: 'bag', uses: 1 }); return; }
+        if (t.type === 'bag') { if (bagSeen) return; bagSeen = true; newTools.push({ type: 'bag', uses: (Number(t.max) === BAG_MAX ? Math.max(1, Math.min(BAG_MAX, Math.floor(Number(t.uses) || 1))) : BAG_MAX) }); return; }   // partidas viejas (sin durabilidad) arrancan con 100
+
         const canUp = t.type === 'pick' || t.type === 'sword';   // solo pico y espada se mejoran
         const stars = canUp ? Math.max(0, Math.min(2, Math.floor(Number(t.stars)) || (t.up ? 1 : 0))) : 0;
         const max = def.max * Math.pow(2, stars);
