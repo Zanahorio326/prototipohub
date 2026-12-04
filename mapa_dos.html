@@ -203,7 +203,7 @@
     .pick.hud { justify-content: space-between; gap: 10px; padding: 12px 22px; position: relative; background-color: #566273; border-bottom: 4px solid #1f2733; box-shadow: inset 0 3px 0 #9fb0c4, inset 0 -3px 0 #3a4452, inset 3px 0 0 #7b8ba0, inset -3px 0 0 #3a4452; image-rendering: pixelated; }
     #hearts { image-rendering: pixelated; flex: none; display: block; }
     #net-info { flex: 1 1 0; max-width: 150px; min-width: 0; margin-left: auto; align-items: stretch; justify-content: center; text-align: left; line-height: 1.35; font-size: 0.64rem; letter-spacing: .02em;
-      background: #1d120a; border: 3px solid #6b4423; border-radius: 0; box-shadow: inset 0 0 0 2px #120a05, inset 0 3px 0 rgba(255,255,255,.06), 0 3px 0 #1f2733; padding: 4px 8px; overflow: hidden; }
+      background: #1d120a; border: 3px solid #6b4423; border-radius: 0; box-shadow: inset 0 0 0 2px #120a05, inset 0 3px 0 rgba(255,255,255,.06), 0 3px 0 #1f2733; padding: 4px 8px; overflow: hidden; background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==); background-size: 48px 48px; image-rendering: pixelated; }
     #net-info > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #cloud-status { color: #86c9a0; }
     #players-online { color: #f3e6d0; }
@@ -741,12 +741,12 @@
     }
 
     /* ===== Tema medieval: maderas y cuero en lugar de grises azulados (los dos recuadros de arriba no cambian) ===== */
-    body { background: #1c1109 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABwUlEQVR42tVYPU/DMBCN0bVWCrRZWKJuVVgY+P8/gxXEhhg6JRBSuY1UBkuWa+fsS5xPb3Xt83vnu3fnsKd7iJY8IEuTzps/vvOQ7f0QKP7OgSbCLQQRoCyKOQs8xm3hJK7DElAHSBzP+8f3r19jzeth+/b548CNoYw5oyzDBntJt/pvcbmJB75aOzYfiypLk3mFkI5YXM6Kj5vJTHPADVrdux3fITEdSsBGk5eikY9COSZcPwEbzWjBY6RfUdW7DfDV2pg3gEGjwIU4tXPaGOm324DXTswZqAih50CjYqpJIm6sMkjfEY3kpTBltPE2MVZKRmPOMEcMHYGAnao8RAmnk7hOpbMwRHkfc7Clt9N30cIHTN7QB7434JiXHeSCKFO9DKxZlBigWx+K/av3f4NyU6cAxaiUeVnbkwc+tJi6C6XhixYPGlnbQ+TVqL6YKRs9Nkkl0NftY4gdUeftPsBtzou71eL23qm9/CHQ2fTFjne9jUz3i30/+qHjleFWySObsaKqoyjSZcM2AmN+AulG2H0iTAXRoUgUGUU/q0wy9NZdj/iiqrM0Ub1CY9bNohXV3X+Lr/bqxOK70cW/B/4BF2PwgyPhHCIAAAAASUVORK5CYII=) 0 0 / 192px 96px; image-rendering: pixelated; color: #f3e6d0; }
+    body { background: #1c1109 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==) 0 0 / 192px 96px; image-rendering: pixelated; color: #f3e6d0; }
     main { background: transparent; }
     #game { background: #020617; border: 4px solid #8a5a2b; border-radius: 3px; box-shadow: 0 0 0 3px #1a0f07, 0 6px 0 3px #0f0804; }
-    footer { background: #4b2f15 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAB3UlEQVR42tVYvWrDMBBWzA0mweClhVAMzZCle6cO7hww9AXydH2BQqBzM3TqI3RoiymlFEpA2O0UOogqQj9nyZbU+tAQm9Pdd6fT+btMzo5TMmaBq4vT3ptv7p+HbPcTwCf9Ep9puyeEZNME2cN0uLy8N5FBi/BAQqOFiOxnj7i+dxHdJTbhssXfXJ6f0HbPrbAfVVnsmm/TClhC/JfJza4hhJB8drjrm22tqm22taijGNEbR7Y4BzDcFiJOxrU30FSlgF/Z3sWtTbllGE5OYQhKXyl3PQ0xTpBS1c+xaMRvKarJlQCDyR/XswEU9P7gvhJEjy0eD1+8Y4r6VVnwhqt23oBtVL1t2nRKbfT3keK9NUYAMU8/hCRk5DIZO50e/QnAnxP6gfMGxGfzroIjhE4CUxxNfRGksHTa9AWwh+uLFFZlcffwKqV1vVpe3z6qaMEjWfd1MtI3kcGQ0DPY+SyFQEyGn0b90T690cU8s/GCzG6m7RBhbF3Ms74knLrdgc502hSJRGNDUxVwTWfnPy4iYidO7j8AQ0Wm8ecyBzotusxnqRrD8KSKFrQ5Wq+WKjmvykJ6yfZ20OkQKZRy1NlGTS8P3wGb+ok8Noje8TOH/zDmmr3TTiSjnwd+AJOz/ekrus6HAAAAAElFTkSuQmCC) 0 0 / 192px 96px; border-top: 4px solid #1a0f07; box-shadow: inset 0 3px 0 #9a6a3a; }
+    footer { background: #4b2f15 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==) 0 0 / 192px 96px; border-top: 4px solid #1a0f07; box-shadow: inset 0 3px 0 #9a6a3a; }
     .hint { color: #c8ad86; }
-    #loading { background: #1a0f07 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAABwUlEQVR42tVYPU/DMBCN0bVWCrRZWKJuVVgY+P8/gxXEhhg6JRBSuY1UBkuWa+fsS5xPb3Xt83vnu3fnsKd7iJY8IEuTzps/vvOQ7f0QKP7OgSbCLQQRoCyKOQs8xm3hJK7DElAHSBzP+8f3r19jzeth+/b548CNoYw5oyzDBntJt/pvcbmJB75aOzYfiypLk3mFkI5YXM6Kj5vJTHPADVrdux3fITEdSsBGk5eikY9COSZcPwEbzWjBY6RfUdW7DfDV2pg3gEGjwIU4tXPaGOm324DXTswZqAih50CjYqpJIm6sMkjfEY3kpTBltPE2MVZKRmPOMEcMHYGAnao8RAmnk7hOpbMwRHkfc7Clt9N30cIHTN7QB7434JiXHeSCKFO9DKxZlBigWx+K/av3f4NyU6cAxaiUeVnbkwc+tJi6C6XhixYPGlnbQ+TVqL6YKRs9Nkkl0NftY4gdUeftPsBtzou71eL23qm9/CHQ2fTFjne9jUz3i30/+qHjleFWySObsaKqoyjSZcM2AmN+AulG2H0iTAXRoUgUGUU/q0wy9NZdj/iiqrM0Ub1CY9bNohXV3X+Lr/bqxOK70cW/B/4BF2PwgyPhHCIAAAAASUVORK5CYII=) 0 0 / 192px 96px; }
+    #loading { background: #1a0f07 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==) 0 0 / 192px 96px; }
     .load-title { line-height: 0; margin-bottom: 10px; }
     #load-text { color: #e8d3ad; }
     .load-spinner { border-color: #5a3a1e; border-top-color: #eab308; }
@@ -852,15 +852,14 @@
     <div id="org-note"></div>
     <div id="inv-body">
     <div class="inv-title">🎒 Tu inventario</div>
-    <div class="inv-help">Toca una herramienta para ponerla en la mano · tócala de nuevo para guardarla (dos puños). Si se rompe, desaparece. Con dinamita en la mano, toca tu casilla o un bloque pegado para encenderla.</div>
-    <div class="inv-sub">Herramientas · dinamita y carne cocida: hasta 5 por ranura</div>
+    <div class="inv-sub">Herramientas</div>
     <div class="inv-slots">
       <button class="inv-slot" id="inv-slot-0"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></button>
       <button class="inv-slot" id="inv-slot-1"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></button>
       <button class="inv-slot" id="inv-slot-2"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></button>
       <button class="inv-slot" id="inv-slot-3"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></button>
     </div>
-    <div class="inv-sub">Minerales · hasta 50 por ranura</div>
+    <div class="inv-sub">Recursos</div>
     <div class="ore-slots">
       <div class="ore-slot" id="ore-slot-0"><span class="ore-dot"></span><span class="ore-name"></span><span class="ore-n"></span></div>
       <div class="ore-slot" id="ore-slot-1"><span class="ore-dot"></span><span class="ore-name"></span><span class="ore-n"></span></div>
@@ -870,15 +869,14 @@
     </div>
     <div id="bag-view">
       <div class="inv-title">🎒 Tu mochila</div>
-      <div class="inv-help">Aquí van los objetos cuando el inventario está lleno. No se pueden poner en la mano: pasan solos al inventario cuando se libera una ranura.</div>
-      <div class="inv-sub">Herramientas guardadas</div>
+      <div class="inv-sub">Herramientas</div>
       <div class="inv-slots">
         <div class="inv-slot" id="bag-slot-0"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></div>
         <div class="inv-slot" id="bag-slot-1"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></div>
         <div class="inv-slot" id="bag-slot-2"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></div>
         <div class="inv-slot" id="bag-slot-3"><span class="slot-title"></span><span class="slot-sub"></span><span class="slot-bar"><span class="slot-bar-fill"></span></span></div>
       </div>
-      <div class="inv-sub">Minerales guardados · hasta 50 por ranura</div>
+      <div class="inv-sub">Recursos</div>
       <div class="ore-slots">
         <div class="ore-slot" id="bag-ore-0"><span class="ore-dot"></span><span class="ore-name"></span><span class="ore-n"></span></div>
         <div class="ore-slot" id="bag-ore-1"><span class="ore-dot"></span><span class="ore-name"></span><span class="ore-n"></span></div>
@@ -1836,11 +1834,12 @@
     function spawnMole() {
       if (MAP.plano) return;
       const mc = minerCell();
+      if (mc[1] === 0) return;   // en la capa 0 no aparecen topos (ni para ti)
       const free = [];
       // El topo aparece en la zona visible
       const firstVisible = Math.max(0, Math.floor(camY / TILE));
       const lastVisible = Math.min(grid.length - 1, firstVisible + VIEW_ROWS);
-      for (let r = firstVisible; r <= lastVisible; r++) {
+      for (let r = Math.max(1, firstVisible); r <= lastVisible; r++) {   // nunca en la capa 0
         const vc0 = Math.max(0, Math.floor(camX / TILE)), vc1 = Math.min(COLS - 1, Math.floor((camX + canvas.width) / TILE));
         for (let c = vc0; c <= vc1; c++) {
           if (grid[r][c].type === 'empty' && !(c === mc[0] && r === mc[1])) {
@@ -3842,7 +3841,7 @@
           for (let d = 0; d < dirs.length; d++) {
             const nc = m.col + dirs[d][0];
             const nr = m.row + dirs[d][1];
-            if (nc >= 0 && nc < COLS && nr >= 0 && nr < grid.length && grid[nr][nc].type === 'empty') {
+            if (nc >= 0 && nc < COLS && nr >= 1 && nr < grid.length && grid[nr][nc].type === 'empty') {
               opts.push([nc, nr]);
             }
           }
