@@ -200,7 +200,10 @@
       font-weight: 600;
     }
 
-    .pick.hud { justify-content: space-between; gap: 12px; padding: 10px 14px; }
+    .pick.hud { justify-content: space-between; gap: 12px; padding: 12px 18px; position: relative; background-color: #6b7785; border-bottom: 4px solid #2b3440; box-shadow: inset 0 4px 0 #b4bfcc, inset 0 -4px 0 #4a5562, inset 4px 0 0 #8a97a6, inset -4px 0 0 #4a5562; image-rendering: pixelated; }
+    .pick.hud::before, .pick.hud::after { content: ''; position: absolute; top: 8px; width: 4px; height: 4px; background: #d7dee8; box-shadow: 4px 4px 0 #2b3440, 0 0 0 4px #7d8896; }
+    .pick.hud::before { left: 8px; } .pick.hud::after { right: 8px; }
+    #net-info { flex: none; align-items: flex-end; background: #161d26; border: 3px solid #2b3440; box-shadow: inset 0 0 0 2px #0c1118; padding: 5px 9px; }
     #hearts { image-rendering: pixelated; flex: none; display: block; }
     #depth { color: #94a3b8; }
     .pick-bar {
@@ -1072,6 +1075,8 @@
     let MERCHANT_COL = NPCS.length ? NPCS[0].col : -99;       // columna del NPC (comerciante o herrero), en la superficie, fila 0
     const MEAT_DROP = 0.5;                 // probabilidad de que un topo derrotado suelte carne
     const MEAT_PER_NAT = 3;                // carne de topo que paga 1 Natalalita
+    const COIN_COST = { pick: 4, sword: 5, dynamite: 3 };   // con 🔁 el comerciante vende con monedas 🪙
+    const NAT_COIN = 5;                    // monedas que cuesta 1 Natalalita con 🔁
     const NATALALITA_SELL = 5;             // oro que paga el comerciante por 1 Natalalita
     let camX = 0;                          // cámara horizontal (solo mapas anchos)
     let camY = 0;                          // cámara: desplazamiento vertical en píxeles
@@ -1365,6 +1370,7 @@
     let moles = [];
     let nextSpawnAt = performance.now() + MOLE_SPAWN_MS;
     let hurtFlash = 0;
+    let zoomPulse = 0, zoomAmt = 0.1;   // pulso de zoom hacia el minero al recibir daño fuera de un minijuego
 
     // Corazones en pixel art (sprite 9x8, ampliado sin suavizar): lleno, medio o vacío
     const HEART_PX = [[0,1,1,0,0,0,1,1,0],[1,1,1,1,0,1,1,1,1],[1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1],[0,1,1,1,1,1,1,1,0],[0,0,1,1,1,1,1,0,0],[0,0,0,1,1,1,0,0,0],[0,0,0,0,1,0,0,0,0]];
@@ -1387,6 +1393,16 @@
         }
       }
     }
+    // Textura de placa de metal en pixel art (baldosa 16x16 ampliada sin suavizar)
+    (function() {
+      const t = document.createElement('canvas'); t.width = t.height = 16; const g = t.getContext('2d');
+      let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      g.fillStyle = '#6b7785'; g.fillRect(0, 0, 16, 16);
+      for (let y = 0; y < 16; y++) { g.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,.07)' : (y % 4 === 2 ? 'rgba(0,0,0,.06)' : 'rgba(0,0,0,0)'); g.fillRect(0, y, 16, 1); }
+      for (let i = 0; i < 26; i++) { g.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.14)'; g.fillRect(Math.floor(rnd() * 16), Math.floor(rnd() * 16), 1 + Math.floor(rnd() * 3), 1); }
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(3, 11, 6, 1); g.fillRect(9, 4, 4, 1);
+      const el = document.querySelector('.pick.hud'); if (el) { el.style.backgroundImage = 'url(' + t.toDataURL() + ')'; el.style.backgroundSize = '64px 64px'; }
+    })();
     function updateUI() {
       drawHearts();
       updateTradePanel();
@@ -1838,6 +1854,7 @@
       life = Math.max(0, life - amount);
       hurtFlash = amount >= 1 ? 1 : 0.5;
       shake = amount >= 1 ? 6 : 3;
+      if (!silent && !parkOpen && !combatOpen) { zoomPulse = 1; zoomAmt = amount >= 1 ? 0.11 : 0.07; }
       if (!silent) playHurt();
       floaters.push({ x: miner.x, y: miner.y - TILE * 0.5, life: 1, text: '-' + fmtNum(amount) + ' ❤', color: '#f87171' });
       updateUI();
@@ -1978,7 +1995,7 @@
     let shopReverse = false;   // vale para TODOS los cambios de dos direcciones de la tienda (ahora: Natalalita ↔ oro) · false: vender 1 Natalalita por 5 oro · true: comprar 1 Natalalita con 5 oro
     function updateNatTile() {
       const nat = '<i class="sq sq-nat' + (shopReverse ? ' big' : '') + '"></i><b>x1</b>';
-      const gold = '<i class="sq sq-gold' + (shopReverse ? '' : ' big') + '"></i><b>x' + NATALALITA_SELL + '</b>';
+      const gold = shopReverse ? '<span class="emo">🪙</span><b>x' + NAT_COIN + '</b>' : '<i class="sq sq-gold big"></i><b>x' + NATALALITA_SELL + '</b>';
       document.getElementById('nat-cost').innerHTML = shopReverse ? gold : nat;
       document.getElementById('nat-item').innerHTML = shopReverse ? nat : gold;
       document.getElementById('nat-cap').textContent = shopReverse ? 'Comprar' : 'Vender';
@@ -2104,10 +2121,13 @@
       document.getElementById('trade-info').textContent = 'Toca un cuadro para cambiar';
       // Los cuadros que no se pueden usar ahora se ven apagados (al tocarlos explican por qué)
       const off = function(id, v) { document.getElementById(id).classList.toggle('off', !!v); };
-      off('trade-buy', gameOver || gold < TOOL_DEFS.pick.cost || toolBuyBlock('pick') !== '');
-      off('trade-buy-sword', gameOver || gold < TOOL_DEFS.sword.cost || toolBuyBlock('sword') !== '');
-      off('trade-buy-dynamite', gameOver || gold < TOOL_DEFS.dynamite.cost || toolBuyBlock('dynamite') !== '');
-      off('trade-sell', gameOver || (shopReverse ? oreCount('gold') < NATALALITA_SELL : oreCount('natalalita') <= 0));
+      const dinero = shopReverse ? oreCount('coin') : gold;
+      const precioDe = function(t) { return shopReverse ? COIN_COST[t] : TOOL_DEFS[t].cost; };
+      [['trade-buy', 'pick'], ['trade-buy-sword', 'sword'], ['trade-buy-dynamite', 'dynamite']].forEach(function(q) {
+        document.getElementById(q[0]).querySelector('.cost').innerHTML = (shopReverse ? '<span class="emo">🪙</span>' : '<i class="sq sq-gold"></i>') + '<b>x' + precioDe(q[1]) + '</b>';
+        off(q[0], gameOver || dinero < precioDe(q[1]) || toolBuyBlock(q[1]) !== '');
+      });
+      off('trade-sell', gameOver || (shopReverse ? oreCount('coin') < NAT_COIN : oreCount('natalalita') <= 0));
       off('trade-sell-meat', gameOver || oreCount('meat') < MEAT_PER_NAT);
       document.getElementById('trade-cook').querySelector('.cost').innerHTML = shopReverse
         ? '<span class="emo">🪙</span><b>x1</b><span class="emo">🥩</span><b>x1</b>'
@@ -2120,8 +2140,9 @@
     function buyTool(type) {
       if (gameOver || !nearMerchant()) return;
       const def = TOOL_DEFS[type];
-      if (oreCount('gold') < def.cost) {
-        flashHint('Te falta oro: necesitas ' + def.cost);
+      const pagoMon = shopReverse, precio = pagoMon ? COIN_COST[type] : def.cost;
+      if (oreCount(pagoMon ? 'coin' : 'gold') < precio) {
+        flashHint(pagoMon ? 'Te faltan monedas 🪙: necesitas ' + precio : 'Te falta oro: necesitas ' + precio);
         return;
       }
       const block = toolBuyBlock(type);
@@ -2129,7 +2150,7 @@
         flashHint(block);
         return;
       }
-      removeOre('gold', def.cost);
+      removeOre(pagoMon ? 'coin' : 'gold', precio);
       if (type === 'dynamite') {
         // Se suma a una pila con espacio (máx. 5 por ranura); si todas están llenas, abre otra ranura
         const stack = dynamiteStackWithRoom();
@@ -2143,7 +2164,7 @@
       playGold();
       updateUI();
       const mx = MERCHANT_COL * TILE + TILE / 2;
-      floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '-' + def.cost + ' oro', color: '#fde047' });
+      floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '-' + precio + (pagoMon ? ' 🪙' : ' oro'), color: '#fde047' });
       floaters.push({ x: mx, y: TILE * 1.5, life: 1, text: def.label + (type === 'pick' ? ' nuevo' : ' nueva'), color: '#86efac' });
     }
 
@@ -2338,12 +2359,12 @@
 
     // Vender: 1 Natalalita → oro
     function buyNatalalita() {
-      if (oreCount('gold') < NATALALITA_SELL) {
-        flashHint('Te falta oro: necesitas ' + NATALALITA_SELL);
+      if (oreCount('coin') < NAT_COIN) {
+        flashHint('Te faltan monedas 🪙: necesitas ' + NAT_COIN);
         return;
       }
       const snapshot = JSON.parse(JSON.stringify(oreSlots));
-      removeOre('gold', NATALALITA_SELL);
+      removeOre('coin', NAT_COIN);
       if (addOre('natalalita', 1) < 1) {
         oreSlots = snapshot;
         flashHint('Ranuras de minerales llenas: no cabe la Natalalita');
@@ -2353,7 +2374,7 @@
       updateUI();
       const mx = MERCHANT_COL * TILE + TILE / 2;
       floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '+1 Natalalita', color: '#3b82f6' });
-      floaters.push({ x: mx, y: TILE * 1.5, life: 1, text: '-' + NATALALITA_SELL + ' oro', color: '#fde047' });
+      floaters.push({ x: mx, y: TILE * 1.5, life: 1, text: '-' + NAT_COIN + ' 🪙', color: '#fde047' });
     }
 
     function sellNatalalita() {
@@ -2665,7 +2686,7 @@
         } else if (mode === 'trade' && MAP.npc === 'sastre') {
           flashHint('Sastre: mochila por 5 monedas 🪙 (el herrero las acuña) · cambia tus colores gratis');
         } else if (mode === 'trade') {
-          flashHint('Comerciante: pico ' + TOOL_DEFS.pick.cost + ' oro · espada ' + TOOL_DEFS.sword.cost + ' oro · 1 Natalalita = ' + NATALALITA_SELL + ' oro');
+          flashHint('Comerciante: pico ' + TOOL_DEFS.pick.cost + ' oro · espada ' + TOOL_DEFS.sword.cost + ' oro · 1 Natalalita = ' + NATALALITA_SELL + ' oro · toca 🔁 para comprar con monedas 🪙');
         }
       }
 
@@ -5194,6 +5215,11 @@
         ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
         shake *= 0.6;
         if (shake < 0.3) shake = 0;
+      }
+      if (zoomPulse > 0) {              // pulso de zoom: se acerca de golpe y vuelve suave
+        const zx = miner.x - Math.round(camX), zy = miner.y - Math.round(camY), zz = 1 + zoomAmt * zoomPulse * zoomPulse;
+        ctx.translate(zx, zy); ctx.scale(zz, zz); ctx.translate(-zx, -zy);
+        zoomPulse -= 0.07; if (zoomPulse < 0) zoomPulse = 0;
       }
 
       ctx.save();                       // (2) mundo (se desplaza con la cámara)
