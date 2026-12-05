@@ -2169,8 +2169,10 @@
     function npcSend(m) { try { npcFrame.contentWindow.postMessage(Object.assign({ juego: 'npc' }, m), '*'); } catch (e) {} }
     function npcEstado() {
       const ore = {};
-      ['gold', 'coin', 'coal', 'zanotita', 'meat', 'iron'].forEach(function(k) { ore[k] = oreCount(k); });
-      npcSend({ t: 'estado', ore: ore, over: gameOver, cookRoom: !!(stackWithRoom('cooked') || tools.length < toolCap()),
+      ['gold', 'coin', 'coal', 'zanotita', 'meat', 'iron', 'stone'].forEach(function(k) { ore[k] = oreCount(k); });
+      const inv = tools.map(function(t, i) { const d = TOOL_DEFS[t.type] || {}; return { type: t.type, label: d.label || t.type, icon: d.icon || '❔', uses: t.uses, max: d.max ? toolMax(t) : 0, stars: toolStars(t), held: i === heldIdx }; });
+      const slots = oreSlots.map(function(o) { return o ? { type: o.type, label: ORE_TYPES[o.type] ? ORE_TYPES[o.type].label : o.type, color: ORE_TYPES[o.type] ? ORE_TYPES[o.type].color : '#888', n: o.n } : null; });
+      npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, cookRoom: !!(stackWithRoom('cooked') || tools.length < toolCap()),
         block: { pick: toolBuyBlock('pick'), sword: toolBuyBlock('sword'), dynamite: toolBuyBlock('dynamite') } });
     }
     function openNpc() {

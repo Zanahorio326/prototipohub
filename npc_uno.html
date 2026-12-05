@@ -9,70 +9,68 @@
     font-family: ui-monospace, Menlo, Consolas, monospace; -webkit-user-select: none; user-select: none; }
   * { box-sizing: border-box; }
   canvas, .px { image-rendering: pixelated; }
-  #app { position: absolute; inset: 0; display: flex; gap: 8px; padding: 8px;
+  #app { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px;
     background: repeating-linear-gradient(0deg, #1a0f08 0 4px, #150c06 4px 8px); }
-  /* ---- Lado izquierdo: el comerciante ---- */
-  #left { flex: 0 0 34%; max-width: 230px; min-width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    border: 3px solid #c9963e; background: linear-gradient(#2a1a0e 0 62%, #3b2412 62% 100%); position: relative; overflow: hidden; }
-  #npc { width: 92%; max-height: 80%; aspect-ratio: 32/44; }
-  #nombre { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font-weight: 900; font-size: 12px; letter-spacing: 1px; color: #fde047; text-shadow: 2px 2px 0 #000; }
-  #dicho { position: absolute; left: 4px; right: 4px; top: 22px; min-height: 30px; background: #f5e6c8; color: #2a1a0e; font-size: 11px; font-weight: 800;
-    padding: 4px 5px; border: 2px solid #000; box-shadow: 2px 2px 0 #000; text-align: center; line-height: 1.2; }
-  /* ---- Lado derecho ---- */
-  #right { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   #top { display: flex; align-items: center; gap: 6px; }
-  #cerrar { margin-left: auto; width: 34px; height: 34px; border: 3px solid #000; background: #b91c1c; color: #fff; font: 900 16px ui-monospace, monospace; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); cursor: pointer; }
-  #cerrar:active { background: #7f1d1d; }
-  .tab { flex: 0 1 auto; height: 34px; padding: 0 12px; border: 3px solid #000; background: #6b4423; color: #f5e6c8; font: 900 13px ui-monospace, monospace; cursor: pointer;
+  .tab { flex: 1 1 0; height: 34px; padding: 0 4px; border: 3px solid #000; background: #6b4423; color: #f5e6c8; font: 900 12px ui-monospace, monospace; cursor: pointer;
     box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.2); text-transform: uppercase; letter-spacing: 1px; }
   .tab.on { background: #c9963e; color: #1a0f08; }
-  #bolsa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 6px; border: 2px solid #5a3a1c; background: #1f130a; font-size: 12px; font-weight: 800; min-height: 28px; }
+  #cerrar { flex: 0 0 34px; height: 34px; border: 3px solid #000; background: #b91c1c; color: #fff; font: 900 16px ui-monospace, monospace; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); cursor: pointer; }
+  #cerrar:active { background: #7f1d1d; }
+  #bolsa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 3px 6px; border: 2px solid #5a3a1c; background: #1f130a; font-size: 12px; font-weight: 800; min-height: 26px; }
   #bolsa span { display: inline-flex; align-items: center; gap: 3px; }
-  #info { min-height: 16px; font-size: 12px; font-weight: 800; color: #fde047; }
-  #sub { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 900; color: #fde047; }
-  #swap { width: 34px; height: 30px; border: 3px solid #000; background: #475569; color: #fff; font-size: 15px; cursor: pointer;
+  /* Lista de ítems: solo símbolo + nombre */
+  #grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; align-content: start; }
+  .it { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 2px; min-height: 66px;
+    border: 3px solid #000; background: #8b5a2b; color: #fff; font: 800 11px ui-monospace, monospace; cursor: pointer;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.22); }
+  .it.sel { background: #c9963e; color: #1a0f08; border-color: #fde047; }
+  .it.off { filter: grayscale(.8) brightness(.65); }
+  .it .sym { font-size: 26px; line-height: 1; min-height: 26px; display: flex; align-items: center; }
+  .it .nm { text-transform: uppercase; letter-spacing: .5px; font-size: 10px; }
+  /* Ficha del ítem */
+  #ficha { flex: 0 0 auto; border: 3px solid #c9963e; background: #2a1a0e; padding: 6px 8px; min-height: 84px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 800; }
+  #ficha .fh { display: flex; align-items: center; gap: 8px; }
+  #ficha .fh .sym { font-size: 24px; line-height: 1; }
+  #ficha .fh .nm { font-size: 14px; color: #fde047; text-transform: uppercase; flex: 1; }
+  #ficha .fl { color: #d9c4a0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  #ficha .fl i.sq, #ficha .fh i.sq { width: 14px; height: 14px; }
+  #ficha .acc { display: flex; gap: 6px; margin-top: 2px; }
+  .btn { height: 32px; border: 3px solid #000; background: #15803d; color: #fff; font: 900 12px ui-monospace, monospace; padding: 0 12px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
     box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); }
-  #swap.on { background: #ca8a04; }
-  #grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; align-content: start; padding-bottom: 4px; }
-  .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; min-height: 104px;
-    border: 3px solid #000; background: #8b5a2b; color: #fff; font: 800 12px ui-monospace, monospace; cursor: pointer;
-    box-shadow: inset 0 -5px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.22); }
-  .tile:active { background: #6b4423; }
-  .tile.off { filter: grayscale(.85) brightness(.6); }
-  .tile .cost, .tile .item { display: flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: wrap; min-height: 24px; font-weight: 900; }
-  .tile .cost { flex-wrap: nowrap; gap: 2px; font-size: 11px; }
-  .tile .cost .sq { width: 13px; height: 13px; }
-  .tile .cost .emo { font-size: 13px; }
-  .tile .eq { font-size: 14px; line-height: 1; color: #fde047; }
-  .tile .item .emo { font-size: 22px; }
-  .tile .cap { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #fde68a; }
-  .emo { font-size: 15px; line-height: 1; }
-  .sq { display: inline-block; width: 16px; height: 16px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.3); border: 1px solid rgba(0,0,0,.5); }
-  .sq.big { width: 22px; height: 22px; }
+  .btn.off { filter: grayscale(.8) brightness(.65); }
+  .btn.sw { background: #475569; width: 38px; padding: 0; font-size: 15px; }
+  .btn.sw.on { background: #ca8a04; }
+  .btn.go { flex: 1; }
+  .sq { display: inline-block; width: 16px; height: 16px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.3); border: 1px solid rgba(0,0,0,.5); vertical-align: middle; }
   .sq-gold { background: #eab308; }
   .sq-zan { background: linear-gradient(135deg, #16a34a 55%, #f97316 55% 70%, #16a34a 70%); }
   .sq-coal { background: linear-gradient(135deg, #0a0a0b 30%, #71717a); }
-  #vacio { margin: auto; text-align: center; color: #a8895f; font-weight: 800; font-size: 13px; line-height: 1.5; }
+  .emo { font-size: 14px; line-height: 1; }
+  #vacio { grid-column: 1 / -1; margin: 16px auto; text-align: center; color: #a8895f; font-weight: 800; font-size: 13px; line-height: 1.5; }
+  /* Comerciante: rectángulo horizontal abajo (pixel art a la izquierda, texto a la derecha) */
+  #npcbox { flex: 0 0 auto; height: 92px; display: flex; gap: 8px; align-items: stretch; border: 3px solid #c9963e; background: linear-gradient(#2a1a0e 0 62%, #3b2412 62% 100%); overflow: hidden; }
+  #npc { height: 100%; width: auto; aspect-ratio: 48/44; flex: 0 0 auto; }
+  #habla { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 6px 4px 0; }
+  #nombre { font-weight: 900; font-size: 11px; letter-spacing: 1px; color: #fde047; text-shadow: 2px 2px 0 #000; }
+  #dicho { background: #f5e6c8; color: #2a1a0e; font-size: 12px; font-weight: 800; padding: 5px 7px; border: 2px solid #000; box-shadow: 2px 2px 0 #000; line-height: 1.2; }
   .oculto { display: none !important; }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="left">
-    <div id="nombre">COMERCIANTE</div>
-    <div id="dicho">¡Buenas, minero!</div>
-    <canvas id="npc" width="32" height="44"></canvas>
+  <div id="top">
+    <button class="tab" id="tab-vender">Vender</button>
+    <button class="tab on" id="tab-comprar">Comprar</button>
+    <button class="tab" id="tab-inv">Inventario</button>
+    <button id="cerrar" aria-label="Cerrar">✕</button>
   </div>
-  <div id="right">
-    <div id="top">
-      <button class="tab" id="tab-vender">Vender</button>
-      <button class="tab on" id="tab-comprar">Comprar</button>
-      <button id="cerrar" aria-label="Cerrar">✕</button>
-    </div>
-    <div id="bolsa"></div>
-    <div id="info">Toca un cuadro para cambiar</div>
-    <div id="sub"><span id="subtxt">🛒 Tienda</span><button id="swap" aria-label="Invertir los cambios de dos direcciones">🔁</button></div>
-    <div id="grid"></div>
+  <div id="bolsa"></div>
+  <div id="grid"></div>
+  <div id="ficha"></div>
+  <div id="npcbox">
+    <canvas id="npc" width="48" height="44"></canvas>
+    <div id="habla"><div id="nombre">COMERCIANTE</div><div id="dicho">¡Buenas, minero!</div></div>
   </div>
 </div>
 <script>
@@ -83,139 +81,185 @@
   const PRECIO_MON = { pick: 4, sword: 5, dynamite: 3 };      // con 🔁: pagando con monedas 🪙
   const ZAN_ORO = 5;          // oro que paga el comerciante por 1 Zanotita (y que cuesta con 🔁)
   const CARNE_POR_ZAN = 3;    // carne de topo que paga 1 Zanotita
-  const TOOL = { pick: ['⛏️', 'Pico'], sword: ['🗡️', 'Espada'], dynamite: ['🧨', 'Dinamita'] };
+  const TOOL = { pick: ['⛏️', 'Pico', '30 usos'], sword: ['🗡️', 'Espada', '15 usos'], dynamite: ['🧨', 'Dinamita', 'Se guardan hasta 5 por ranura'] };
 
   const embebido = window.parent !== window;
-  // Estado que manda el mapa (en solitario, un estado de prueba)
-  let E = { ore: { gold: 12, coin: 6, coal: 3, zanotita: 2, meat: 4, iron: 0 }, block: { pick: '', sword: '', dynamite: '' }, cookRoom: true, over: false };
-  let rev = false, tab = 'comprar', ocupado = false;
+  let E = { ore: { gold: 12, coin: 6, coal: 3, zanotita: 2, meat: 4, iron: 0, stone: 5 }, block: { pick: '', sword: '', dynamite: '' }, cookRoom: true, over: false,
+    tools: [{ type: 'pick', label: 'Pico', icon: '⛏️', uses: 30, max: 30, stars: 0, held: true }, { type: 'cooked', label: 'Carne cocida', icon: '🍖', uses: 1, max: 5, stars: 0 }],
+    slots: [{ type: 'gold', label: 'Oro', color: '#eab308', n: 12 }, { type: 'stone', label: 'Piedra', color: '#94a3b8', n: 5 }, null, null] };
+  let rev = false, tab = 'comprar', sel = null, ocupado = false;
   const $ = id => document.getElementById(id);
   const n = k => (E.ore && E.ore[k]) || 0;
 
   const SQ = { gold: '<i class="sq sq-gold"></i>', zan: '<i class="sq sq-zan"></i>', coal: '<i class="sq sq-coal"></i>' };
-  const sqb = (k, x, big) => SQ[k].replace('class="sq ', 'class="sq ' + (big ? 'big ' : '')) + '<b>x' + x + '</b>';
+  const sqb = (k, x) => SQ[k] + '<b>x' + x + '</b>';
   const mon = x => '<span class="emo">🪙</span><b>x' + x + '</b>';
   const carne = x => '<span class="emo">🥩</span><b>x' + x + '</b>';
+  const NOM = { gold: 'oro', coin: 'monedas 🪙', coal: 'carbón', zanotita: 'Zanotita', meat: 'carne de topo' };
 
   // ================= Los tratos: pagas (pay) → recibes (give) =================
   function tratos() {
     const t = [];
     ['pick', 'sword', 'dynamite'].forEach(k => {
       const precio = rev ? PRECIO_MON[k] : PRECIO_ORO[k];
-      t.push({ id: 'b-' + k, cost: rev ? mon(precio) : sqb('gold', precio), item: '<span class="emo">' + TOOL[k][0] + '</span>', cap: TOOL[k][1],
-        pay: rev ? { coin: precio } : { gold: precio }, give: { tool: k }, falta: (rev ? n('coin') : n('gold')) < precio, block: E.block[k] || '' });
+      t.push({ id: k, sym: TOOL[k][0], nom: TOOL[k][1], dura: TOOL[k][2], cost: rev ? mon(precio) : sqb('gold', precio),
+        pay: rev ? { coin: precio } : { gold: precio }, give: { tool: k }, verbo: 'Comprar', block: E.block[k] || '' });
     });
-    if (rev) t.push({ id: 'zan', cost: sqb('gold', ZAN_ORO), item: sqb('zan', 1, 1), cap: 'Comprar', pay: { gold: ZAN_ORO }, give: { ore: { zanotita: 1 } }, falta: n('gold') < ZAN_ORO });
-    else t.push({ id: 'zan', cost: sqb('zan', 1), item: sqb('gold', ZAN_ORO, 1), cap: 'Vender', pay: { zanotita: 1 }, give: { ore: { gold: ZAN_ORO } }, falta: n('zanotita') < 1 });
-    t.push({ id: 'carne', cost: carne(CARNE_POR_ZAN), item: sqb('zan', 1, 1), cap: 'Cambiar', pay: { meat: CARNE_POR_ZAN }, give: { ore: { zanotita: 1 } }, falta: n('meat') < CARNE_POR_ZAN });
-    t.push({ id: 'cocinar', cost: (rev ? mon(1) : sqb('coal', 1) + sqb('gold', 1)) + carne(1), item: '<span class="emo">🍖</span>', cap: 'Cocinar',
-      pay: rev ? { coin: 1, meat: 1 } : { coal: 1, gold: 1, meat: 1 }, give: { tool: 'cooked' },
-      falta: n('meat') < 1 || (rev ? n('coin') < 1 : (n('coal') < 1 || n('gold') < 1)), block: E.cookRoom ? '' : 'Inventario lleno' });
+    if (rev) t.push({ id: 'zan', sym: SQ.zan, nom: 'Zanotita', dura: 'Mineral', cost: sqb('gold', ZAN_ORO), pay: { gold: ZAN_ORO }, give: { ore: { zanotita: 1 } }, verbo: 'Comprar' });
+    else t.push({ id: 'zan', sym: SQ.zan, nom: 'Zanotita', dura: 'Te pago ' + ZAN_ORO + ' de oro por 1', cost: sqb('zan', 1) + ' → ' + sqb('gold', ZAN_ORO), pay: { zanotita: 1 }, give: { ore: { gold: ZAN_ORO } }, verbo: 'Vender' });
+    t.push({ id: 'carne', sym: '🥩', nom: 'Carne → Zanotita', dura: 'Cambio ' + CARNE_POR_ZAN + ' carnes por 1 Zanotita', cost: carne(CARNE_POR_ZAN) + ' → ' + sqb('zan', 1), pay: { meat: CARNE_POR_ZAN }, give: { ore: { zanotita: 1 } }, verbo: 'Cambiar' });
+    t.push({ id: 'cocinar', sym: '🍖', nom: 'Carne cocida', dura: 'Al comerla: +0,5 ❤ · pilas de 5', cost: (rev ? mon(1) : sqb('coal', 1) + sqb('gold', 1)) + carne(1),
+      pay: rev ? { coin: 1, meat: 1 } : { coal: 1, gold: 1, meat: 1 }, give: { tool: 'cooked' }, verbo: 'Cocinar', block: E.cookRoom ? '' : 'Inventario lleno' });
+    t.forEach(x => { x.falta = Object.keys(x.pay).some(k => n(k) < x.pay[k]); });
     return t;
   }
 
+  function simbolo(c, grande) { return c; }
+
   function pintar() {
-    $('tab-vender').classList.toggle('on', tab === 'vender');
-    $('tab-comprar').classList.toggle('on', tab === 'comprar');
-    $('swap').classList.toggle('on', rev);
-    $('sub').classList.toggle('oculto', tab !== 'comprar');
-    $('bolsa').innerHTML = sqb('gold', n('gold')) + ' ' + mon(n('coin')) + ' ' + sqb('zan', n('zanotita')) + ' ' + sqb('coal', n('coal')) + ' ' + carne(n('meat'))
-      .replace(/<b>/g, '<b>');
-    const g = $('grid');
+    ['vender', 'comprar', 'inv'].forEach(k => $('tab-' + k).classList.toggle('on', tab === k));
+    $('bolsa').innerHTML = sqb('gold', n('gold')) + mon(n('coin')) + sqb('zan', n('zanotita')) + sqb('coal', n('coal')) + carne(n('meat'));
+    const g = $('grid'); g.innerHTML = '';
     if (tab === 'vender') {
       g.innerHTML = '<div id="vacio">Aquí irá lo que quieras vender.<br>(Por ahora todo está en Comprar)</div>';
+      $('ficha').innerHTML = '<div class="fl">Nada para vender todavía.</div>';
       return;
     }
-    g.innerHTML = '';
-    tratos().forEach(tr => {
+    if (tab === 'comprar') {
+      const ts = tratos();
+      if (sel && !ts.some(x => x.id === sel)) sel = null;
+      ts.forEach(tr => {
+        const b = document.createElement('button');
+        b.className = 'it' + (sel === tr.id ? ' sel' : '') + ((tr.falta || tr.block) ? ' off' : '');
+        b.innerHTML = '<span class="sym">' + tr.sym + '</span><span class="nm">' + tr.nom.split(' → ')[0] + '</span>';
+        b.addEventListener('click', () => { sel = tr.id; pintar(); });
+        g.appendChild(b);
+      });
+      ficha(ts.find(x => x.id === sel));
+      return;
+    }
+    // Inventario
+    const its = [];
+    (E.tools || []).forEach(t => its.push({ id: 't' + its.length, sym: t.icon, nom: t.label, l1: t.max ? 'Durabilidad: ' + t.uses + '/' + t.max + ' usos' : 'Cantidad: ' + t.uses, l2: (t.stars ? '⭐'.repeat(t.stars) + ' ' : '') + (t.held ? 'En tu mano' : '') }));
+    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
+    if (!its.length) g.innerHTML = '<div id="vacio">Tu inventario está vacío.</div>';
+    if (sel && !its.some(x => x.id === sel)) sel = null;
+    its.forEach(it => {
       const b = document.createElement('button');
-      b.className = 'tile' + ((tr.falta || tr.block || E.over) ? ' off' : '');
-      b.innerHTML = '<span class="cost">' + tr.cost + '</span><span class="eq">=</span><span class="item">' + tr.item + '</span><span class="cap">' + tr.cap + '</span>';
-      b.addEventListener('click', () => comprar(tr));
+      b.className = 'it' + (sel === it.id ? ' sel' : '');
+      b.innerHTML = '<span class="sym">' + it.sym + '</span><span class="nm">' + it.nom + '</span>';
+      b.addEventListener('click', () => { sel = it.id; pintar(); });
       g.appendChild(b);
     });
+    const s = its.find(x => x.id === sel);
+    $('ficha').innerHTML = s ? '<div class="fh"><span class="sym">' + s.sym + '</span><span class="nm">' + s.nom + '</span></div><div class="fl">' + s.l1 + '</div><div class="fl">' + s.l2 + '</div>'
+      : '<div class="fl">Toca un objeto para ver su información.</div>';
+  }
+
+  function ficha(tr) {
+    const f = $('ficha');
+    if (!tr) { f.innerHTML = '<div class="fl">Toca un ítem para ver su precio.</div>'; return; }
+    f.innerHTML = '<div class="fh"><span class="sym">' + tr.sym + '</span><span class="nm">' + tr.nom + '</span></div>'
+      + '<div class="fl">' + tr.dura + '</div>'
+      + '<div class="fl">Precio: ' + tr.cost + '</div>'
+      + '<div class="acc"><button class="btn sw' + (rev ? ' on' : '') + '" id="swap" aria-label="Invertir los cambios">🔁</button>'
+      + '<button class="btn go' + ((tr.falta || tr.block) ? ' off' : '') + '" id="go">' + tr.verbo + '</button></div>';
+    $('swap').addEventListener('click', () => { rev = !rev; di(rev ? '¿Pagas con monedas? Muy bien.' : 'Con oro y carbón, como siempre.'); pintar(); });
+    $('go').addEventListener('click', () => comprar(tr));
   }
 
   let infoT = 0;
-  function aviso(txt) {
-    $('info').textContent = txt;
-    clearTimeout(infoT);
-    infoT = setTimeout(() => { $('info').textContent = 'Toca un cuadro para cambiar'; }, 1800);
-  }
+  function aviso(txt) { di(txt); }
   function di(txt) { $('dicho').textContent = txt; }
 
   function comprar(tr) {
     if (ocupado || E.over) return;
     for (const k in tr.pay) {
-      if (n(k) < tr.pay[k]) {
-        const nom = { gold: 'oro', coin: 'monedas 🪙', coal: 'carbón', zanotita: 'Zanotita', meat: 'carne de topo' }[k] || k;
-        aviso('Te falta ' + nom + ': necesitas ' + tr.pay[k]); di('Te falta ' + nom + '...'); return;
-      }
+      if (n(k) < tr.pay[k]) { di('Te falta ' + (NOM[k] || k) + ': necesitas ' + tr.pay[k]); return; }
     }
-    if (tr.block) { aviso(tr.block); di(tr.block); return; }
+    if (tr.block) { di(tr.block); return; }
     if (!embebido) { simular(tr); return; }
     ocupado = true;
     parent.postMessage({ juego: 'npc', t: 'trato', pay: tr.pay, give: tr.give }, '*');
     setTimeout(() => { ocupado = false; }, 600);
   }
-  // En solitario (sin mapa): aplica el trato al estado de prueba
   function simular(tr) {
     for (const k in tr.pay) E.ore[k] -= tr.pay[k];
     if (tr.give.ore) for (const k in tr.give.ore) E.ore[k] = (E.ore[k] || 0) + tr.give.ore[k];
     ok(); pintar();
   }
   const FRASES = ['¡Trato hecho!', '¡Un placer, minero!', '¡Vuelve cuando quieras!', '¡Buen negocio!'];
-  function ok() { animMoneda = 1; di(FRASES[(Math.random() * FRASES.length) | 0]); aviso('¡Hecho!'); }
+  function ok() { animMoneda = 1; di(FRASES[(Math.random() * FRASES.length) | 0]); }
 
-  $('swap').addEventListener('click', () => { rev = !rev; di(rev ? '¿Pagas con monedas? Muy bien.' : 'Con oro y carbón, como siempre.'); pintar(); });
-  $('tab-comprar').addEventListener('click', () => { tab = 'comprar'; di('Mira, mira todo lo que tengo.'); pintar(); });
-  $('tab-vender').addEventListener('click', () => { tab = 'vender'; di('¿Qué traes para mí?'); pintar(); });
+  $('tab-comprar').addEventListener('click', () => { tab = 'comprar'; sel = null; di('Mira, mira todo lo que tengo.'); pintar(); });
+  $('tab-vender').addEventListener('click', () => { tab = 'vender'; sel = null; di('¿Qué traes para mí?'); pintar(); });
+  $('tab-inv').addEventListener('click', () => { tab = 'inv'; sel = null; di('Revisa bien tus cosas.'); pintar(); });
   $('cerrar').addEventListener('click', () => { if (embebido) parent.postMessage({ juego: 'npc', t: 'cerrar' }, '*'); });
 
   window.addEventListener('message', e => {
     const d = e.data;
     if (!d || d.juego !== 'npc') return;
-    if (d.t === 'estado') { E = { ore: d.ore || {}, block: d.block || {}, cookRoom: d.cookRoom !== false, over: !!d.over }; pintar(); }
+    if (d.t === 'estado') {
+      const nuevo = { ore: d.ore || {}, block: d.block || {}, cookRoom: d.cookRoom !== false, over: !!d.over, tools: d.tools || [], slots: d.slots || [] };
+      if (JSON.stringify(nuevo) === JSON.stringify(E)) return;   // sin cambios: no se redibuja (así no se pierde el toque ni el scroll)
+      const sc = $('grid').scrollTop; E = nuevo; pintar(); $('grid').scrollTop = sc;
+    }
     else if (d.t === 'res') {
       ocupado = false;
-      if (d.ok) ok(); else { aviso(d.msg || 'No se pudo'); di(d.msg || 'No se pudo...'); }
+      if (d.ok) ok(); else di(d.msg || 'No se pudo...');
     }
   });
 
-  // ================= Comerciante en pixel art animado =================
   const cv = $('npc'), g = cv.getContext('2d');
   let t0 = performance.now(), animMoneda = 0, monedaT = 0;
   const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   function dibujar(now) {
     const t = (now - t0) / 1000;
-    const resp = Math.round(Math.sin(t * 2.2) * 0.6 + 0.6);        // respira: sube/baja 1 px
-    const parpadeo = (t % 3.4) > 3.25;                              // parpadea cada ~3,4 s
-    g.clearRect(0, 0, 32, 44);
-    R('rgba(0,0,0,.35)', 7, 41, 18, 2);                              // sombra
-    // saco a la espalda
-    R('#92400e', 2, 20 + resp, 7, 15); R('#78350f', 2, 20 + resp, 7, 3); R('#451a03', 4, 26 + resp, 3, 1);
-    // piernas y botas
-    R('#3f2a14', 10, 35, 5, 5); R('#3f2a14', 17, 35, 5, 5); R('#1c1208', 9, 39, 6, 2); R('#1c1208', 17, 39, 6, 2);
-    // túnica verde + cinturón dorado
-    R('#15803d', 9, 20 + resp, 14, 16); R('#166534', 9, 20 + resp, 2, 16); R('#fbbf24', 9, 28 + resp, 14, 2); R('#fff', 15, 28 + resp, 2, 2);
-    // brazos
-    R('#15803d', 6, 21 + resp, 3, 8); R('#15803d', 23, 21 + resp, 3, 8);
-    R('#fcd9b6', 6, 29 + resp, 3, 2);
-    // brazo derecho levantado con la moneda
+    const rs = Math.round(Math.sin(t * 2.2) * 0.6 + 0.6);
+    const par = (t % 3.4) > 3.25;
+    const cej = (t % 5) > 4.7 ? 1 : 0;
+    g.clearRect(0, 0, 48, 44);
+    // torso
+    R('#14532d', 7, 32 + rs, 34, 12); R('#15803d', 8, 32 + rs, 32, 12); R('#166534', 8, 32 + rs, 3, 12); R('#22a553', 30, 33 + rs, 8, 2);
+    R('#4ade80', 18, 31 + rs, 12, 2); R('#14532d', 20, 33 + rs, 8, 2);
+    for (let i = 0; i < 11; i++) R('#92400e', 9 + i, 33 + rs + i, 3, 1);
+    R('#fbbf24', 12, 41 + rs, 3, 2);
+    R('#7c2d12', 27, 38 + rs, 9, 6); R('#9a3412', 27, 38 + rs, 9, 1); R('#fde047', 30, 39 + rs, 3, 3);
+    R('#15803d', 3, 34 + rs, 5, 10); R('#14532d', 3, 34 + rs, 1, 10); R('#fcd9b6', 3, 42 + rs, 5, 2);
     const lev = Math.sin(t * 1.6) > 0.3 ? 1 : 0;
-    R('#fcd9b6', 23, 29 + resp - lev * 2, 3, 2);
-    // moneda: se lanza al aire cuando cierras un trato (o de vez en cuando)
-    let my = 26 + resp - lev * 2;
-    if (animMoneda > 0) { monedaT += 0.06; my -= Math.round(Math.sin(monedaT * Math.PI) * 9); if (monedaT >= 1) { animMoneda = 0; monedaT = 0; } }
-    else if ((t % 6) > 5.5) my -= Math.round(Math.sin(((t % 6) - 5.5) * 2 * Math.PI) * 4);
-    const girar = Math.floor(t * 8) % 2;
-    R('#fde047', 24 - girar, my, 3 + girar * 2, 3); R('#ca8a04', 24 - girar, my + 2, 3 + girar * 2, 1);
-    // cabeza, barba, ojos
-    R('#fcd9b6', 10, 9 + resp, 12, 11); R('#e5e7eb', 10, 16 + resp, 12, 5); R('#cbd5e1', 12, 19 + resp, 8, 2); R('#e5e7eb', 14, 14 + resp, 4, 1);
-    R('#1e293b', 12, parpadeo ? 14 + resp : 13 + resp, 2, parpadeo ? 1 : 2); R('#1e293b', 18, parpadeo ? 14 + resp : 13 + resp, 2, parpadeo ? 1 : 2);
-    R('#e0a98a', 15, 15 + resp, 2, 2);
-    // sombrero de ala ancha
-    R('#7c2d12', 6, 7 + resp, 20, 3); R('#9a3412', 6, 7 + resp, 20, 1); R('#7c2d12', 9, 1 + resp, 14, 7); R('#451a03', 9, 6 + resp, 14, 1);
+    R('#15803d', 40, 31 + rs, 5, 12); R('#14532d', 44, 31 + rs, 1, 12);
+    R('#fcd9b6', 40, 28 + rs - lev * 2, 5, 4); R('#e0a98a', 40, 31 + rs - lev * 2, 5, 1);
+    let my = 22 + rs - lev * 2;
+    if (animMoneda > 0) { monedaT += 0.05; my -= Math.round(Math.sin(monedaT * Math.PI) * 12); if (monedaT >= 1) { animMoneda = 0; monedaT = 0; } }
+    else if ((t % 6) > 5.4) my -= Math.round(Math.sin(((t % 6) - 5.4) / 0.6 * Math.PI) * 5);
+    const gi = Math.floor(t * 8) % 2;
+    R('#ca8a04', 41 - gi, my + 3, 4 + gi * 2, 1); R('#fde047', 41 - gi, my, 4 + gi * 2, 3); R('#fef9c3', 42 - gi, my + 1, 1, 1);
+    // cabeza
+    R('#e0a98a', 16, 13 + rs, 16, 17);
+    R('#fcd9b6', 17, 13 + rs, 14, 16); R('#fcd9b6', 15, 18 + rs, 2, 6); R('#fcd9b6', 31, 18 + rs, 2, 6);
+    R('#f3b995', 28, 16 + rs, 3, 8);
+    R('#e8957a', 18, 22 + rs, 3, 2); R('#e8957a', 27, 22 + rs, 3, 2);
+    R('#d1d5db', 18, 16 + rs - cej, 5, 2); R('#d1d5db', 26, 16 + rs - cej, 5, 2); R('#9ca3af', 18, 17 + rs - cej, 5, 1); R('#9ca3af', 26, 17 + rs - cej, 5, 1);
+    if (par) { R('#1e293b', 19, 20 + rs, 4, 1); R('#1e293b', 27, 20 + rs, 4, 1); }
+    else {
+      const m = Math.sin(t * 0.9) > 0 ? 1 : 0;
+      R('#fff', 19, 19 + rs, 4, 3); R('#fff', 27, 19 + rs, 4, 3);
+      R('#1e3a8a', 20 + m, 19 + rs, 2, 3); R('#1e3a8a', 28 + m, 19 + rs, 2, 3);
+      R('#0b1220', 20 + m, 20 + rs, 2, 2); R('#0b1220', 28 + m, 20 + rs, 2, 2);
+      R('#fff', 20 + m, 19 + rs, 1, 1); R('#fff', 28 + m, 19 + rs, 1, 1);
+    }
+    R('#e8957a', 23, 21 + rs, 3, 4); R('#f3b995', 23, 21 + rs, 1, 3); R('#d9826a', 23, 24 + rs, 3, 1);
+    // barba y bigote
+    R('#e5e7eb', 16, 25 + rs, 17, 3); R('#f3f4f6', 17, 25 + rs, 5, 1);
+    R('#e5e7eb', 17, 28 + rs, 15, 4); R('#d1d5db', 19, 32 + rs, 11, 3); R('#cbd5e1', 21, 35 + rs, 7, 2);
+    R('#f3f4f6', 20, 29 + rs, 3, 1); R('#9ca3af', 17, 30 + rs, 2, 2); R('#9ca3af', 29, 30 + rs, 2, 2);
+    R('#e5e7eb', 21, 24 + rs, 7, 2); R('#cbd5e1', 21, 25 + rs, 7, 1);
+    R('#7f1d1d', 23, 27 + rs, 3, Math.sin(t * 1.3) > 0.7 ? 2 : 1);
+    // sombrero con cinta y pluma
+    R('#451a03', 8, 12 + rs, 32, 3); R('#7c2d12', 8, 12 + rs, 32, 2); R('#9a3412', 10, 12 + rs, 28, 1); R('#451a03', 12, 15 + rs, 24, 1);
+    R('#7c2d12', 14, 3 + rs, 20, 10); R('#9a3412', 14, 3 + rs, 3, 10); R('#6b2410', 30, 3 + rs, 4, 10); R('#9a3412', 17, 3 + rs, 14, 1);
+    R('#451a03', 14, 9 + rs, 20, 3); R('#fbbf24', 22, 9 + rs, 4, 3); R('#78350f', 23, 10 + rs, 2, 1);
+    R('#dc2626', 33, 0 + rs, 2, 8); R('#ef4444', 35, 1 + rs, 2, 6); R('#b91c1c', 34, 6 + rs, 2, 3);
     requestAnimationFrame(dibujar);
   }
   requestAnimationFrame(dibujar);
@@ -224,5 +268,3 @@
   if (embebido) parent.postMessage({ juego: 'npc', t: 'listo' }, '*');
 })();
 </script>
-</body>
-</html>
