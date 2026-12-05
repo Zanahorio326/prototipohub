@@ -968,6 +968,12 @@
         <span class="item"><span class="emo">🪙</span></span>
         <span class="cap">Acuñar</span>
       </button>
+      <button class="shop-tile" id="forge-chica">
+        <span class="cost"><i class="sq sq-coal"></i><b>x1</b><i class="sq sq-gold"></i><b>x1</b><i class="sq sq-iron"></i><b>x1</b></span>
+        <span class="eq">=</span>
+        <span class="item"><i class="sq sq-iron big"></i><b>x20</b></span>
+        <span class="cap">Acuñar chicas</span>
+      </button>
     </div>
     </div>
 
@@ -1059,7 +1065,7 @@
     let MERCHANT_COL = NPCS.length ? NPCS[0].col : -99;       // columna del NPC (comerciante o herrero), en la superficie, fila 0
     const MEAT_DROP = 0.5;                 // probabilidad de que un topo derrotado suelte carne
     const MEAT_PER_ZAN = 3;                // carne de topo que paga 1 Zanotita
-    const COIN_COST = { pick: 4, sword: 5, dynamite: 3 };   // con 🔁 el comerciante vende con monedas 🪙
+    const COIN_COST = { pick: 4, sword: 3, dynamite: 3 };   // con 🔁 el comerciante vende con monedas 🪙
     const ZAN_GOLD = 5;                    // oro que cuesta 1 Zanotita con 🔁
     const ZANOTITA_SELL = 5;             // oro que paga el comerciante por 1 Zanotita
     let camX = 0;                          // cámara horizontal (solo mapas anchos)
@@ -1212,7 +1218,8 @@
       stone:      { label: 'Piedra',     color: '#94a3b8' },
       meat:       { label: 'Carne',      color: '#f87171' },
       coal:       { label: 'Carbón',     color: '#52525b' },
-      coin:       { label: '🪙 Moneda',  color: '#facc15' }   // el herrero la acuña con 1 carbón + 1 oro
+      coin:       { label: '🪙 Moneda',  color: '#facc15' },   // moneda de oro: la acuña el herrero con 1 carbón + 1 oro
+      chica:      { label: 'Moneda chica', color: '#b4a79a' },   // 10 monedas chicas = 1 moneda de oro   // el herrero la acuña con 1 carbón + 1 oro
     };
     let oreSlots = [{ type: 'coin', n: 3 }, null, null, null];   // cada una: null o { type, n }
 
@@ -2107,6 +2114,25 @@
     }
 
     // Acuñar: 1 carbón + 1 oro → 1 moneda 🪙 (sirve para comprar la mochila al sastre)
+    // Moneda chica: 1 carbón + 1 oro + 1 hierro → 20 monedas chicas (10 monedas chicas = 1 moneda de oro)
+    const CHICAS_POR_ACUNADO = 20;
+    function mintChicas() {
+      if (gameOver || !nearMerchant()) return;
+      if (oreCount('coal') < 1) { flashHint('Necesitas 1 de carbón'); return; }
+      if (oreCount('gold') < 1) { flashHint('Necesitas 1 de oro'); return; }
+      if (oreCount('iron') < 1) { flashHint('Necesitas 1 de hierro'); return; }
+      const snapshot = JSON.parse(JSON.stringify(oreSlots));
+      removeOre('coal', 1); removeOre('gold', 1); removeOre('iron', 1);
+      if (addOre('chica', CHICAS_POR_ACUNADO) < CHICAS_POR_ACUNADO) {
+        oreSlots = snapshot;
+        flashHint('Ranuras de minerales llenas: no caben las monedas chicas');
+        return;
+      }
+      playGold();
+      updateUI();
+      updateTradePanel();
+      floaters.push({ x: MERCHANT_COL * TILE + TILE / 2, y: TILE * 1.0, life: 1.2, text: '+' + CHICAS_POR_ACUNADO + ' chicas', color: '#d6cfc7' });
+    }
     function mintCoin() {
       if (gameOver || !nearMerchant()) return;
       if (oreCount('coal') < 1) { flashHint('Necesitas 1 de carbón'); return; }
@@ -2126,6 +2152,7 @@
     }
 
     function updateForgePanel() {
+      document.getElementById('forge-chica').classList.toggle('off', gameOver || oreCount('coal') < 1 || oreCount('gold') < 1 || oreCount('iron') < 1);
       document.getElementById('forge-swap').title = shopReverse ? 'Pagando con monedas' : 'Pagando con carbón y oro';
       document.getElementById('forge-coin').classList.toggle('off', gameOver || oreCount('coal') < 1 || oreCount('gold') < 1);
       const t = forgeTarget();
@@ -2169,7 +2196,7 @@
     function npcSend(m) { try { npcFrame.contentWindow.postMessage(Object.assign({ juego: 'npc' }, m), '*'); } catch (e) {} }
     function npcEstado() {
       const ore = {};
-      ['gold', 'coin', 'coal', 'zanotita', 'meat', 'iron', 'stone'].forEach(function(k) { ore[k] = oreCount(k); });
+      ['gold', 'coin', 'chica', 'coal', 'zanotita', 'meat', 'iron', 'stone'].forEach(function(k) { ore[k] = oreCount(k); });
       const inv = tools.map(function(t, i) { const d = TOOL_DEFS[t.type] || {}; return { type: t.type, label: d.label || t.type, icon: d.icon || '❔', uses: t.uses, max: d.max ? toolMax(t) : 0, stars: toolStars(t), held: i === heldIdx }; });
       const slots = oreSlots.map(function(o) { return o ? { type: o.type, label: ORE_TYPES[o.type] ? ORE_TYPES[o.type].label : o.type, color: ORE_TYPES[o.type] ? ORE_TYPES[o.type].color : '#888', n: o.n } : null; });
       npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, cookRoom: !!(stackWithRoom('cooked') || tools.length < toolCap()),
@@ -2205,7 +2232,7 @@
     function npcTrato(pay, give) {
       if (gameOver) return 'Juego terminado';
       if (!nearMerchant()) return 'Estás lejos del comerciante';
-      const NOM = { gold: 'oro', coin: 'monedas 🪙', coal: 'carbón', zanotita: 'Zanotita', meat: 'carne de topo', iron: 'hierro' };
+      const NOM = { gold: 'oro', coin: 'monedas 🪙', coal: 'carbón', zanotita: 'Zanotita', meat: 'carne de topo', iron: 'hierro', stone: 'piedra', chica: 'monedas chicas' };
       for (const k in pay) {
         if (!(pay[k] > 0) || !ORE_TYPES[k]) return 'Trato inválido';
         if (oreCount(k) < pay[k]) return 'Te falta ' + (NOM[k] || k) + ': necesitas ' + pay[k];
@@ -4503,6 +4530,7 @@
     document.getElementById('forge-repair').addEventListener('click', function() { forge('repair'); });
     document.getElementById('forge-upgrade').addEventListener('click', function() { forge('upgrade'); });
     document.getElementById('forge-coin').addEventListener('click', mintCoin);
+    document.getElementById('forge-chica').addEventListener('click', mintChicas);
     document.getElementById('forge-swap').addEventListener('click', function() { shopReverse = !shopReverse; updateUI(); });
     if (NPCS.length) setNpc(NPCS[0]);
     document.getElementById('tailor-bag').addEventListener('click', buyBag);

@@ -78,7 +78,7 @@
   'use strict';
   // ================= Precios y reglas de la tienda (se editan aquí) =================
   const PRECIO_ORO = { pick: 3, sword: 2, dynamite: 2 };      // pagando con oro
-  const PRECIO_MON = { pick: 4, sword: 5, dynamite: 3 };      // con 🔁: pagando con monedas 🪙
+  const PRECIO_MON = { pick: 4, sword: 3, dynamite: 3 };      // con 🔁: pagando con monedas 🪙
   const ZAN_ORO = 5;          // oro que paga el comerciante por 1 Zanotita (y que cuesta con 🔁)
   const CARNE_POR_ZAN = 3;    // carne de topo que paga 1 Zanotita
   const TOOL = { pick: ['⛏️', 'Pico', '30 usos'], sword: ['🗡️', 'Espada', '15 usos'], dynamite: ['🧨', 'Dinamita', 'Se guardan hasta 5 por ranura'] };
@@ -95,7 +95,7 @@
   const sqb = (k, x) => SQ[k] + '<b>x' + x + '</b>';
   const mon = x => '<span class="emo">🪙</span><b>x' + x + '</b>';
   const carne = x => '<span class="emo">🥩</span><b>x' + x + '</b>';
-  const NOM = { gold: 'oro', coin: 'monedas 🪙', coal: 'carbón', zanotita: 'Zanotita', meat: 'carne de topo' };
+  const NOM = { gold: 'oro', coin: 'monedas 🪙', coal: 'carbón', zanotita: 'Zanotita', meat: 'carne de topo', stone: 'piedra', chica: 'monedas chicas', iron: 'hierro' };
 
   // ================= Los tratos: pagas (pay) → recibes (give) =================
   function tratos() {
@@ -114,15 +114,48 @@
     return t;
   }
 
+  // ================= Lo que el comerciante compra (se editan aquí) =================
+  // 1 moneda de oro = 10 monedas chicas. Cada recurso: cuántos entregas (cant) y qué recibes.
+  const CH = '<i class="sq" style="background:#b4a79a"></i>';
+  const VENTAS = [
+    { k: 'stone',    nom: 'Piedra',   sym: '🪨',    cant: 4, ch: 1 },
+    { k: 'gold',     nom: 'Oro',      sym: SQ.gold, cant: 1, ch: 3 },
+    { k: 'coal',     nom: 'Carbón',   sym: SQ.coal, cant: 1, ch: 3 },
+    { k: 'iron',     nom: 'Hierro',   sym: CH,      cant: 1, ch: 8 },
+    { k: 'zanotita', nom: 'Zanotita', sym: SQ.zan,  cant: 1, oro: 1, ch: 5 }   // = 15 chicas = 5 de oro vendidos
+  ];
+  function ventas() {
+    return VENTAS.map(v => {
+      const gives = {}; if (v.oro) gives.coin = v.oro; if (v.ch) gives.chica = v.ch;
+      const pago = (v.oro ? v.oro + ' moneda de oro' + (v.ch ? ' + ' : '') : '') + (v.ch ? v.ch + (v.ch === 1 ? ' moneda chica' : ' monedas chicas') : '');
+      return { id: 'v-' + v.k, k: v.k, nom: v.nom, sym: v.sym, cant: v.cant, pago: pago, pay: { [v.k]: v.cant }, give: { ore: gives }, falta: n(v.k) < v.cant };
+    });
+  }
   function simbolo(c, grande) { return c; }
 
   function pintar() {
     ['vender', 'comprar', 'inv'].forEach(k => $('tab-' + k).classList.toggle('on', tab === k));
-    $('bolsa').innerHTML = sqb('gold', n('gold')) + mon(n('coin')) + sqb('zan', n('zanotita')) + sqb('coal', n('coal')) + carne(n('meat'));
+    $('bolsa').innerHTML = sqb('gold', n('gold')) + mon(n('coin')) + sqb('zan', n('zanotita')) + sqb('coal', n('coal')) + carne(n('meat')) + '<span>' + CH + '<b>x' + n('chica') + '</b></span>';
     const g = $('grid'); g.innerHTML = '';
     if (tab === 'vender') {
-      g.innerHTML = '<div id="vacio">Aquí irá lo que quieras vender.<br>(Por ahora todo está en Comprar)</div>';
-      $('ficha').innerHTML = '<div class="fl">Nada para vender todavía.</div>';
+      const vs = ventas();
+      if (sel && !vs.some(x => x.id === sel)) sel = null;
+      vs.forEach(v => {
+        const b = document.createElement('button');
+        b.className = 'it' + (sel === v.id ? ' sel' : '') + (v.falta ? ' off' : '');
+        b.innerHTML = '<span class="sym">' + v.sym + '</span><span class="nm">' + v.nom + '</span>';
+        b.addEventListener('click', () => { sel = sel === v.id ? null : v.id; pintar(); });
+        g.appendChild(b);
+      });
+      const v = vs.find(x => x.id === sel);
+      const f = $('ficha');
+      if (!v) f.innerHTML = '<div class="fl">Toca un recurso para ver cuánto te pago.</div>';
+      else {
+        f.innerHTML = '<div class="fh"><span class="sym">' + v.sym + '</span><span class="nm">' + v.nom + '</span></div>'
+          + '<div class="fl">Tienes: ' + n(v.k) + '</div><div class="fl">Te pago: ' + v.pago + (v.cant > 1 ? ' por cada ' + v.cant : '') + '</div>'
+          + '<div class="acc"><button class="btn go' + (v.falta ? ' off' : '') + '" id="go">Vender</button></div>';
+        $('go').addEventListener('click', () => comprar(v));
+      }
       return;
     }
     if (tab === 'comprar') {
@@ -141,7 +174,7 @@
     // Inventario
     const its = [];
     (E.tools || []).forEach(t => its.push({ id: 't' + its.length, sym: t.icon, nom: t.label, l1: t.max ? 'Durabilidad: ' + t.uses + '/' + t.max + ' usos' : 'Cantidad: ' + t.uses, l2: (t.stars ? '⭐'.repeat(t.stars) + ' ' : '') + (t.held ? 'En tu mano' : '') }));
-    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: o.type === 'coin' ? '🪙' : '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.type === 'coin' ? 'Moneda' : o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
+    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: o.type === 'coin' ? '🪙' : o.type === 'chica' ? CH : '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.type === 'coin' ? 'Moneda' : o.type === 'chica' ? 'Moneda chica' : o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
     if (!its.length) g.innerHTML = '<div id="vacio">Tu inventario está vacío.</div>';
     if (sel && !its.some(x => x.id === sel)) sel = null;
     its.forEach(it => {
