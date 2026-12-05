@@ -255,6 +255,10 @@
     #combat-game { position: fixed; z-index: 30; display: none; overflow: hidden; border-radius: 12px; border: 2px solid #c9963e; background: #070504; }
     #combat-game.open { display: block; }
     #combat-game iframe { width: 100%; height: 100%; border: 0; display: block; }
+    /* Tienda del comerciante (npc_uno.html): ocupa el lugar del mapa, igual que los minijuegos */
+    #npc-game { position: fixed; z-index: 30; display: none; overflow: hidden; border-radius: 12px; border: 2px solid #c9963e; background: #070504; }
+    #npc-game.open { display: block; }
+    #npc-game iframe { width: 100%; height: 100%; border: 0; display: block; }
     /* Durante el combate: sin "Huir"; se ven los botones de herramienta y el de consumibles (Comer / Curar) */
     body.combat-open .footer-btns { display: flex; }
     body.combat-open .footer-btns.park-btns { display: none; }
@@ -527,9 +531,10 @@
 
     .emo { font-size: 1.1rem; line-height: 1; }
 
-    .sq-nat {
-      background: #2563eb;
+    .sq-zan {
+      background: #16a34a;
     }
+    .sq-iron { background: #b4a79a; }
     .sq-coal { background: linear-gradient(135deg, #0a0a0b 30%, #71717a); }
 
     #trade-panel,
@@ -859,6 +864,7 @@
   <div id="park-toast"></div>
   <div id="park-game"><iframe id="park-frame" title="Juego del parque"></iframe></div>
   <div id="combat-game"><iframe id="combat-frame" title="Combate"></iframe></div>
+  <div id="npc-game"><iframe id="npc-frame" title="Comerciante"></iframe></div>
 
   <!-- Inventario: hasta 3 picos, toca uno para ponerlo en la mano -->
   <div id="inv-panel">
@@ -939,50 +945,6 @@
       <button id="trade-close" class="sq-close" aria-label="Cerrar">✕</button>
     </div>
     <!-- (aquí se inserta el inventario, con su título "Tu inventario") -->
-    <div id="shop-section">
-    <div class="shop-head"><div class="shop-title">🛒 Tienda</div><button id="nat-swap" class="swap" aria-label="Invertir los cambios de dos direcciones">🔁</button></div>
-    <div id="trade-info"></div>
-    <div id="shop-grid">
-      <!-- Cada cuadro: lo que pagas  =  lo que recibes -->
-      <button class="shop-tile" id="trade-buy">
-        <span class="cost"><i class="sq sq-gold"></i><b>x3</b></span>
-        <span class="eq">=</span>
-        <span class="item">⛏️</span>
-        <span class="cap">Pico</span>
-      </button>
-      <button class="shop-tile" id="trade-buy-sword">
-        <span class="cost"><i class="sq sq-gold"></i><b>x2</b></span>
-        <span class="eq">=</span>
-        <span class="item">🗡️</span>
-        <span class="cap">Espada</span>
-      </button>
-      <button class="shop-tile" id="trade-buy-dynamite">
-        <span class="cost"><i class="sq sq-gold"></i><b>x2</b></span>
-        <span class="eq">=</span>
-        <span class="item">🧨</span>
-        <span class="cap">Dinamita</span>
-      </button>
-      <button class="shop-tile" id="trade-sell">
-        <span class="cost" id="nat-cost"><i class="sq sq-nat"></i><b>x1</b></span>
-        <span class="eq">=</span>
-        <span class="item" id="nat-item"><i class="sq sq-gold big"></i><b>x5</b></span>
-        <span class="cap" id="nat-cap">Vender</span>
-      </button>
-      <button class="shop-tile" id="trade-sell-meat">
-        <span class="cost"><span class="emo">🥩</span><b>x3</b></span>
-        <span class="eq">=</span>
-        <span class="item"><i class="sq sq-nat big"></i><b>x1</b></span>
-        <span class="cap">Cambiar</span>
-      </button>
-      <button class="shop-tile" id="trade-cook">
-        <span class="cost"><i class="sq sq-coal"></i><b>x1</b><i class="sq sq-gold"></i><b>x1</b><span class="emo">🥩</span><b>x1</b></span>
-        <span class="eq">=</span>
-        <span class="item"><span class="emo">🍖</span></span>
-        <span class="cap">Cocinar</span>
-      </button>
-    </div>
-    </div>
-
     <!-- Herrero (solo en el mapa dos): repara y mejora la herramienta que tienes en la mano -->
     <div id="forge-section">
     <div class="shop-head"><div class="shop-title">🔨 Herrería</div><button id="forge-swap" class="swap" aria-label="Pagar con carbón y oro, o con una moneda">🔁</button></div>
@@ -1096,10 +1058,10 @@
     const ROW0_LIBRE = 6;                  // mapa plano: en la capa 4 (fila 0) solo se camina hasta el primer poste (columna 6)
     let MERCHANT_COL = NPCS.length ? NPCS[0].col : -99;       // columna del NPC (comerciante o herrero), en la superficie, fila 0
     const MEAT_DROP = 0.5;                 // probabilidad de que un topo derrotado suelte carne
-    const MEAT_PER_NAT = 3;                // carne de topo que paga 1 Natalalita
+    const MEAT_PER_ZAN = 3;                // carne de topo que paga 1 Zanotita
     const COIN_COST = { pick: 4, sword: 5, dynamite: 3 };   // con 🔁 el comerciante vende con monedas 🪙
-    const NAT_COIN = 5;                    // monedas que cuesta 1 Natalalita con 🔁
-    const NATALALITA_SELL = 5;             // oro que paga el comerciante por 1 Natalalita
+    const ZAN_GOLD = 5;                    // oro que cuesta 1 Zanotita con 🔁
+    const ZANOTITA_SELL = 5;             // oro que paga el comerciante por 1 Zanotita
     let camX = 0;                          // cámara horizontal (solo mapas anchos)
     let camY = 0;                          // cámara: desplazamiento vertical en píxeles
     let shownDepth = -1;
@@ -1112,7 +1074,8 @@
       dirt:  { color: '#92400e', dark: '#78350f', hits: 1 },
       stone: { color: '#64748b', dark: '#475569', hits: 3 },
       gold:  { color: '#eab308', dark: '#ca8a04', hits: 2 },
-      natalalita: { color: '#2563eb', dark: '#1e3a8a', hits: 5 },
+      zanotita: { color: '#16a34a', dark: '#14532d', hits: 5 },   // verde con destellos anaranjados
+      iron: { color: '#b4a79a', dark: '#6b5a4c', hits: 3 },    // hierro: gris cálido con vetas pardas
       coal: { color: '#18181b', dark: '#09090b', hits: 2 },   // negro con degradé plomo
       metal: { color: '#52525b', dark: '#27272a', hits: 1 }   // irrompible (bajo los NPC)   // azul con destellos celeste y gris claro
     };
@@ -1244,7 +1207,8 @@
     const ORE_STACK_MAX = 50;
     const ORE_TYPES = {
       gold:       { label: 'Oro',        color: '#eab308' },
-      natalalita: { label: 'Natalalita', color: '#2563eb' },
+      zanotita: { label: 'Zanotita', color: '#16a34a' },
+      iron:       { label: 'Hierro',     color: '#b4a79a' },
       stone:      { label: 'Piedra',     color: '#94a3b8' },
       meat:       { label: 'Carne',      color: '#f87171' },
       coal:       { label: 'Carbón',     color: '#52525b' },
@@ -1338,7 +1302,7 @@
       m.hp = Math.max(0, m.hp - dmg);
       m.hurt = 1;
       if (mp.active && m.id) {   // el golpe se suma al topo compartido; si lo mato, lo retiro del mapa
-        if (m.hp <= 0) mp.api.killMole(m.id).catch(function() {});
+        if (m.hp <= 0) mp.api.killMole(m.id, mp.name).catch(function() {});
         else mp.api.hitMole(m.id, dmg).catch(function() {});
       }
       spawnParticles(m.x, m.y, '#a8a29e', 6);
@@ -1406,10 +1370,44 @@
       if (r >= 5) return '#9f1239';
       return c <= 2 ? '#f43f5e' : (c === 3 ? '#e11d48' : '#be123c');
     }
+    // Al perder vida, la mitad de corazón perdida se rompe en píxeles que salen volando (capa transparente sobre toda la pantalla)
+    let heartPrev = null, heartFrags = [], heartFxCv = null, heartFxRun = false;
+    function heartBreak(prev, now, cv, PX, HW, GAP) {
+      if (!heartFxCv) {
+        heartFxCv = document.createElement('canvas');
+        heartFxCv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:70;image-rendering:pixelated';
+        document.body.appendChild(heartFxCv);
+      }
+      const rc = cv.getBoundingClientRect(), t0 = performance.now();
+      for (let k = Math.round(now * 2); k < Math.round(prev * 2); k++) {
+        const hi = Math.floor(k / 2), der = k % 2 === 1, x0 = rc.left + hi * (HW + GAP) + 1, y0 = rc.top + 1;
+        for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+          if (!HEART_PX[r][c] || (der ? c <= 3 : c > 3)) continue;
+          heartFrags.push({ x: x0 + c * PX, y: y0 + r * PX, vx: (c - 3) * 26 + (Math.random() - .5) * 90 + (der ? 30 : -30), vy: -110 - Math.random() * 150, col: heartColor(r, c), t0: t0, sz: PX });
+        }
+      }
+      if (!heartFxRun) { heartFxRun = true; requestAnimationFrame(heartFxLoop); }
+    }
+    function heartFxLoop(now) {
+      const cv = heartFxCv;
+      if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
+      const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+      heartFrags = heartFrags.filter(function(f) { return now - f.t0 < 750; });
+      heartFrags.forEach(function(f) {
+        const u = (now - f.t0) / 1000;
+        g.globalAlpha = Math.max(0, 1 - u / .75);
+        g.fillStyle = u < .07 ? '#fff' : f.col;
+        g.fillRect(Math.round(f.x + f.vx * u), Math.round(f.y + f.vy * u + 620 * u * u), f.sz, f.sz);
+      });
+      g.globalAlpha = 1;
+      if (heartFrags.length) requestAnimationFrame(heartFxLoop); else { heartFxRun = false; g.clearRect(0, 0, cv.width, cv.height); }
+    }
     function drawHearts() {
       const cv = document.getElementById('hearts'), PX = innerWidth < 380 ? 3 : 4, GAP = innerWidth < 380 ? 4 : 5, HW = 7 * PX + 2, HH = 7 * PX + 2;
       const w = LIFE_MAX * HW + (LIFE_MAX - 1) * GAP;
       if (cv.width !== w || cv.height !== HH) { cv.width = w; cv.height = HH; cv.style.width = w + 'px'; cv.style.height = HH + 'px'; }
+      if (heartPrev != null && life < heartPrev) heartBreak(heartPrev, life, cv, PX, HW, GAP);
+      heartPrev = life;
       const g = cv.getContext('2d'); g.clearRect(0, 0, w, HH);
       for (let i = 0; i < LIFE_MAX; i++) {
         const left = life - i, estado = left >= 1 ? 2 : (left >= 0.5 ? 1 : 0), x0 = i * (HW + GAP) + 1, y0 = 1;
@@ -1634,7 +1632,7 @@
     //   filas 4-6     → tierra 72% · piedra 23% · oro 5%
     //   filas 7-15    → tierra 55% · piedra 37% · oro 8%
     //   filas 16-25   → tierra 50% · piedra 42% · oro 8%
-    //   fila 26 en adelante → tierra 30% · piedra 60% · oro 8% · Natalalita 2%
+    //   fila 26 en adelante → tierra 30% · piedra 60% · oro 8% · Zanotita 2%
     // Genera UNA fila nueva según su profundidad r (0 = superficie).
     let worldSeed = (Math.random() * 4294967296) >>> 0;
 
@@ -1651,9 +1649,14 @@
       };
     }
 
+    const MAX_DEPTH = 400;   // la fila 400 es el fondo del mundo: metal irrompible
     function generateRow(r) {
       const rand = rowRng(worldSeed, r);
       const row = [];
+      if (r >= MAX_DEPTH) {
+        for (let c = 0; c < COLS; c++) row.push({ type: 'metal', hitsLeft: 1, maxHits: 1 });
+        return row;
+      }
       if (MAP.plano) {   // mapa plano: filas 0 a 3 = aire y césped por donde se camina, el resto tierra fija
         for (let c = 0; c < COLS; c++) row.push(r <= 3 ? (r <= 1 && PARK.puestos.some(function(st) { return c === st.col - 1 || c === st.col; }) ? { type: 'empty', hitsLeft: 0, maxHits: 0, vedado: true, tienda: true } : r === 0 && c > ROW0_LIBRE ? { type: 'empty', hitsLeft: 0, maxHits: 0, vedado: true } : { type: 'empty', hitsLeft: 0, maxHits: 0 }) : { type: 'dirt', hitsLeft: BLOCK_DEFS.dirt.hits, maxHits: BLOCK_DEFS.dirt.hits });
         return row;
@@ -1665,17 +1668,18 @@
           type = rand() < 0.1 ? 'dirt' : 'empty';
         } else {
           const roll = rand();
-          if (r >= 45) {           // 0 tierra / 88 piedra / 9 oro / 3 natalalita
-            if (roll < 0.03) type = 'natalalita';
+          if (r >= 45) {           // 0 tierra / 88 piedra / 9 oro / 3 zanotita
+            if (roll < 0.03) type = 'zanotita';
             else if (roll < 0.12) type = 'gold';
             else type = 'stone';
-          } else if (r >= 35) {    // 10 tierra / 80 piedra / 8 oro / 2 natalalita
-            if (roll < 0.02) type = 'natalalita';
+          } else if (r >= 35) {    // 5 tierra / 80 piedra / 8 oro / 5 hierro / 2 zanotita
+            if (roll < 0.02) type = 'zanotita';
             else if (roll < 0.10) type = 'gold';
             else if (roll < 0.90) type = 'stone';
+            else if (roll < 0.95) type = 'iron';
             else type = 'dirt';
           } else if (r >= 26) {    // 30 / 60 / 8 / 2
-            if (roll < 0.02) type = 'natalalita';
+            if (roll < 0.02) type = 'zanotita';
             else if (roll < 0.10) type = 'gold';
             else if (roll < 0.70) type = 'stone';
             else type = 'dirt';
@@ -1729,6 +1733,7 @@
 
     // Asegura que existan filas hasta lastRow (se llama al ir bajando)
     function ensureRows(lastRow) {
+      lastRow = Math.min(lastRow, MAX_DEPTH);
       while (grid.length <= lastRow) {
         grid.push(generateRow(grid.length));
       }
@@ -1741,9 +1746,9 @@
     function respawnMiner() {
       crossArmed = !MAP.salidas.some(function(e) { return edgeCol(e.lado) === START_COL; });   // si apareces en un borde, primero te alejas
       miner.col = START_COL;
-      miner.row = MAP.plano ? 3 : 0;
+      miner.row = MAP.plano ? 2 : 0;
       miner.targetCol = START_COL;
-      miner.targetRow = MAP.plano ? 3 : 0;
+      miner.targetRow = MAP.plano ? 2 : 0;
       miner.path = [];
       miner.x = miner.col * TILE + TILE / 2;
       miner.y = miner.row * TILE + TILE / 2;
@@ -1943,7 +1948,8 @@
     function combatVigilar() {
       if (!combatOpen) return;
       if (!combatEnding) {
-        if (moles.indexOf(combatMole) < 0) { closeCombat(); flashHint('El hombre topo ya no está'); return; }
+        if (moles.indexOf(combatMole) < 0) { const by = combatMole && combatMole.id && moleKiller[combatMole.id];
+          closeCombat(); flashHint(by ? 'El jugador ' + by + ' te quitó al hombre topo de encima' : 'El hombre topo ya no está'); return; }
         const mc = minerCell();
         if (Math.abs(combatMole.col - mc[0]) + Math.abs(combatMole.row - mc[1]) > 1) { closeCombat(); flashHint('Te alejaste del hombre topo'); return; }
       }
@@ -2020,30 +2026,24 @@
     function openTrade() {
       closeSocial(true);
       closeInventory();
-      showInventoryIn('trade-panel', MAP.npc === 'herrero' ? 'forge-section' : (MAP.npc === 'sastre' ? 'tailor-section' : (MAP.npc === 'curandero' ? 'healer-section' : 'shop-section')));   // inventario visible, encima de la tienda
+      if (MAP.npc === 'comerciante') { openNpc(); return; }
+      showInventoryIn('trade-panel', MAP.npc === 'herrero' ? 'forge-section' : (MAP.npc === 'sastre' ? 'tailor-section' : (MAP.npc === 'curandero' ? 'healer-section' : 'forge-section')));   // inventario visible, encima de la tienda
       document.getElementById('trade-panel').classList.add('open');
       if (MAP.npc === 'sastre') tailorInit();
       updateTradePanel();
     }
 
     function closeTrade() {
+      closeNpc();
       document.getElementById('trade-panel').classList.remove('open');
     }
 
-    let shopReverse = false;   // vale para TODOS los cambios de dos direcciones de la tienda (ahora: Natalalita ↔ oro) · false: vender 1 Natalalita por 5 oro · true: comprar 1 Natalalita con 5 oro
-    function updateNatTile() {
-      const nat = '<i class="sq sq-nat' + (shopReverse ? ' big' : '') + '"></i><b>x1</b>';
-      const gold = shopReverse ? '<span class="emo">🪙</span><b>x' + NAT_COIN + '</b>' : '<i class="sq sq-gold big"></i><b>x' + NATALALITA_SELL + '</b>';
-      document.getElementById('nat-cost').innerHTML = shopReverse ? gold : nat;
-      document.getElementById('nat-item').innerHTML = shopReverse ? nat : gold;
-      document.getElementById('nat-cap').textContent = shopReverse ? 'Comprar' : 'Vender';
-    }
-
+    let shopReverse = false;   // vale para TODOS los cambios de dos direcciones de la tienda (ahora: Zanotita ↔ oro) · false: vender 1 Zanotita por 5 oro · true: comprar 1 Zanotita con 5 oro
     // ----- Herrero: 10 piedras + 1 oro reparan al máximo · 10 piedras + 2 oro dan el doble de durabilidad -----
     const FORGE_STONE = 10;
     const FORGE_GOLD = { repair: 1 };
     // Costo de cada mejora según las estrellas que ya tiene: 0→1 y 1→2
-    const FORGE_UP = [ { stone: 10, gold: 2, nat: 0, coal: 1 }, { stone: 15, gold: 3, nat: 1, coal: 1 } ];
+    const FORGE_UP = [ { stone: 10, gold: 2, zan: 0, coal: 1 }, { stone: 15, gold: 3, zan: 1, coal: 1 } ];
 
     function forgeTarget() {
       const t = heldTool();
@@ -2052,10 +2052,10 @@
     // Con 🔁: 1 carbón + 1 oro se pagan con 1 moneda 🪙 (es lo mismo que se acuña)
     function forgeAlt(c) {
       if (!c || !shopReverse || c.coal < 1 || c.gold < 1) return c ? Object.assign({ coin: 0 }, c) : c;
-      return { stone: c.stone, gold: c.gold - 1, nat: c.nat, coal: c.coal - 1, coin: 1 };
+      return { stone: c.stone, gold: c.gold - 1, zan: c.zan, coal: c.coal - 1, coin: 1 };
     }
     function forgeCost(kind, t) {
-      if (kind === 'repair') return forgeAlt({ stone: FORGE_STONE, gold: FORGE_GOLD.repair, nat: 0, coal: 1 });
+      if (kind === 'repair') return forgeAlt({ stone: FORGE_STONE, gold: FORGE_GOLD.repair, zan: 0, coal: 1 });
       return forgeAlt(FORGE_UP[toolStars(t)] || null);
     }
     function forgeCostHtml(c) {
@@ -2063,7 +2063,7 @@
         + (c.gold ? '<i class="sq sq-gold"></i><b>x' + c.gold + '</b>' : '')
         + (c.coal ? '<i class="sq sq-coal"></i><b>x' + c.coal + '</b>' : '')
         + (c.coin ? '<span class="emo">🪙</span><b>x' + c.coin + '</b>' : '')
-        + (c.nat ? '<i class="sq sq-nat"></i><b>x' + c.nat + '</b>' : '');
+        + (c.zan ? '<i class="sq sq-zan"></i><b>x' + c.zan + '</b>' : '');
     }
 
     // '' si se puede; si no, el motivo
@@ -2077,7 +2077,7 @@
       if (oreCount('gold') < c.gold) return 'Necesitas ' + c.gold + ' de oro';
       if (oreCount('coal') < c.coal) return 'Necesitas ' + c.coal + ' de carbón';
       if (c.coin && oreCount('coin') < c.coin) return 'Necesitas ' + c.coin + ' moneda 🪙';
-      if (c.nat && oreCount('natalalita') < c.nat) return 'Necesitas ' + c.nat + ' de Natalalita';
+      if (c.zan && oreCount('zanotita') < c.zan) return 'Necesitas ' + c.zan + ' de Zanotita';
       return '';
     }
 
@@ -2091,7 +2091,7 @@
       if (c.gold) removeOre('gold', c.gold);
       if (c.coal) removeOre('coal', c.coal);
       if (c.coin) removeOre('coin', c.coin);
-      if (c.nat) removeOre('natalalita', c.nat);
+      if (c.zan) removeOre('zanotita', c.zan);
       if (kind === 'upgrade') {
         t.stars = toolStars(t) + 1;   // sube el máximo al doble; los usos actuales NO se reparan
       } else {
@@ -2154,56 +2154,92 @@
       if (MAP.npc === 'herrero') { updateForgePanel(); return; }
       if (MAP.npc === 'sastre') { updateTailorPanel(); return; }
       if (MAP.npc === 'curandero') { updateHealerPanel(); return; }
-      updateNatTile();
-      const gold = oreCount('gold');
-      document.getElementById('trade-info').textContent = 'Toca un cuadro para cambiar';
-      // Los cuadros que no se pueden usar ahora se ven apagados (al tocarlos explican por qué)
-      const off = function(id, v) { document.getElementById(id).classList.toggle('off', !!v); };
-      const dinero = shopReverse ? oreCount('coin') : gold;
-      const precioDe = function(t) { return shopReverse ? COIN_COST[t] : TOOL_DEFS[t].cost; };
-      [['trade-buy', 'pick'], ['trade-buy-sword', 'sword'], ['trade-buy-dynamite', 'dynamite']].forEach(function(q) {
-        document.getElementById(q[0]).querySelector('.cost').innerHTML = (shopReverse ? '<span class="emo">🪙</span>' : '<i class="sq sq-gold"></i>') + '<b>x' + precioDe(q[1]) + '</b>';
-        off(q[0], gameOver || dinero < precioDe(q[1]) || toolBuyBlock(q[1]) !== '');
-      });
-      off('trade-sell', gameOver || (shopReverse ? oreCount('coin') < NAT_COIN : oreCount('natalalita') <= 0));
-      off('trade-sell-meat', gameOver || oreCount('meat') < MEAT_PER_NAT);
-      document.getElementById('trade-cook').querySelector('.cost').innerHTML = shopReverse
-        ? '<span class="emo">🪙</span><b>x1</b><span class="emo">🥩</span><b>x1</b>'
-        : '<i class="sq sq-coal"></i><b>x1</b><i class="sq sq-gold"></i><b>x1</b><span class="emo">🥩</span><b>x1</b>';
-      off('trade-cook', gameOver || (shopReverse ? oreCount('coin') < 1 : (oreCount('coal') < 1 || oreCount('gold') < 1)) || oreCount('meat') < 1 || (!stackWithRoom('cooked') && tools.length >= toolCap()));
     }
 
-    // Comprar una herramienta (solo se vende aquí): va al inventario con su durabilidad completa.
-    //   Pico: 3 oro · 30 usos · máx. 3        Espada: 2 oro · 15 usos · máx. 1
-    function buyTool(type) {
-      if (gameOver || !nearMerchant()) return;
-      const def = TOOL_DEFS[type];
-      const pagoMon = shopReverse, precio = pagoMon ? COIN_COST[type] : def.cost;
-      if (oreCount(pagoMon ? 'coin' : 'gold') < precio) {
-        flashHint(pagoMon ? 'Te faltan monedas 🪙: necesitas ' + precio : 'Te falta oro: necesitas ' + precio);
-        return;
+    // ===== TIENDA DEL COMERCIANTE (npc_uno.html, dentro de un contenedor como los minijuegos) =====
+    // El archivo npc_uno.html define precios y botones; el mapa valida y aplica cada trato.
+    let npcOpen = false, npcTimer = null;
+    const npcBox = document.getElementById('npc-game'), npcFrame = document.getElementById('npc-frame');
+    function npcPlace() {
+      const r = canvas.getBoundingClientRect();
+      npcBox.style.left = r.left + 'px'; npcBox.style.top = r.top + 'px';
+      npcBox.style.width = r.width + 'px'; npcBox.style.height = r.height + 'px';
+    }
+    function npcSeguir() { if (!npcOpen) return; npcPlace(); requestAnimationFrame(npcSeguir); }
+    function npcSend(m) { try { npcFrame.contentWindow.postMessage(Object.assign({ juego: 'npc' }, m), '*'); } catch (e) {} }
+    function npcEstado() {
+      const ore = {};
+      ['gold', 'coin', 'coal', 'zanotita', 'meat', 'iron'].forEach(function(k) { ore[k] = oreCount(k); });
+      npcSend({ t: 'estado', ore: ore, over: gameOver, cookRoom: !!(stackWithRoom('cooked') || tools.length < toolCap()),
+        block: { pick: toolBuyBlock('pick'), sword: toolBuyBlock('sword'), dynamite: toolBuyBlock('dynamite') } });
+    }
+    function openNpc() {
+      if (npcOpen) return;
+      npcOpen = true;
+      document.body.classList.add('park-open');
+      npcPlace(); npcBox.classList.add('open'); npcSeguir();
+      npcFrame.src = 'npc_uno.html?emb=1';
+      clearInterval(npcTimer);
+      npcTimer = setInterval(function() { if (!nearMerchant() || gameOver) { closeNpc(); return; } npcEstado(); }, 400);
+    }
+    function closeNpc() {
+      if (!npcOpen) return;
+      npcOpen = false;
+      clearInterval(npcTimer);
+      npcBox.classList.remove('open');
+      if (!combatOpen && !parkOpen) document.body.classList.remove('park-open');
+      npcFrame.src = 'about:blank';
+      updateUI();
+    }
+    window.addEventListener('resize', function() { if (npcOpen) npcPlace(); });
+    window.addEventListener('message', function(e) {
+      const d = e.data;
+      if (!npcOpen || !d || d.juego !== 'npc' || e.source !== npcFrame.contentWindow) return;
+      if (d.t === 'listo') npcEstado();
+      else if (d.t === 'cerrar') closeNpc();
+      else if (d.t === 'trato') { const r = npcTrato(d.pay || {}, d.give || {}); npcSend({ t: 'res', ok: r === '', msg: r }); npcEstado(); }
+    });
+    // Aplica un trato: paga 'pay' (minerales) y entrega 'give' ({tool} o {ore:{...}}). Devuelve '' si salió bien, o el motivo.
+    function npcTrato(pay, give) {
+      if (gameOver) return 'Juego terminado';
+      if (!nearMerchant()) return 'Estás lejos del comerciante';
+      const NOM = { gold: 'oro', coin: 'monedas 🪙', coal: 'carbón', zanotita: 'Zanotita', meat: 'carne de topo', iron: 'hierro' };
+      for (const k in pay) {
+        if (!(pay[k] > 0) || !ORE_TYPES[k]) return 'Trato inválido';
+        if (oreCount(k) < pay[k]) return 'Te falta ' + (NOM[k] || k) + ': necesitas ' + pay[k];
       }
-      const block = toolBuyBlock(type);
-      if (block) {
-        flashHint(block);
-        return;
+      const ty = give.tool;
+      if (ty) {
+        if (!TOOL_DEFS[ty]) return 'Trato inválido';
+        const block = ty === 'cooked' ? ((stackWithRoom('cooked') || tools.length < toolCap()) ? '' : 'Inventario lleno') : toolBuyBlock(ty);
+        if (block) return block;
       }
-      removeOre(pagoMon ? 'coin' : 'gold', precio);
-      if (type === 'dynamite') {
-        // Se suma a una pila con espacio (máx. 5 por ranura); si todas están llenas, abre otra ranura
-        const stack = dynamiteStackWithRoom();
-        if (stack) stack.uses += 1;
-        else addTool({ type: 'dynamite', uses: 1 });
-      } else {
-        const ni = addTool({ type: type, uses: def.max });
-        // Si tenías las manos vacías, un pico nuevo pasa a la mano (la espada no: no sirve para picar)
-        if (handEmpty() && type === 'pick' && ni < mainN()) heldIdx = ni;
+      const snapshot = JSON.parse(JSON.stringify(oreSlots));
+      for (const k in pay) removeOre(k, pay[k]);
+      let fl = '';
+      if (give.ore) {
+        for (const k in give.ore) {
+          if (!ORE_TYPES[k]) { oreSlots = snapshot; return 'Trato inválido'; }
+          if (addOre(k, give.ore[k]) < give.ore[k]) { oreSlots = snapshot; return 'Ranuras de minerales llenas: no cabe ' + (NOM[k] || k); }
+          fl += '+' + give.ore[k] + ' ' + (NOM[k] || k) + '  ';
+        }
+      }
+      if (ty) {
+        if (ty === 'dynamite' || ty === 'cooked') {
+          const stack = stackWithRoom(ty);
+          if (stack) stack.uses += 1; else addTool({ type: ty, uses: 1 });
+        } else {
+          const ni = addTool({ type: ty, uses: TOOL_DEFS[ty].max });
+          // Si tenías las manos vacías, un pico nuevo pasa a la mano (la espada no: no sirve para picar)
+          if (handEmpty() && ty === 'pick' && ni < mainN()) heldIdx = ni;
+        }
+        fl += '+1 ' + (ty === 'cooked' ? '🍖 Carne cocida' : TOOL_DEFS[ty].label);
       }
       playGold();
       updateUI();
       const mx = MERCHANT_COL * TILE + TILE / 2;
-      floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '-' + precio + (pagoMon ? ' 🪙' : ' oro'), color: '#fde047' });
-      floaters.push({ x: mx, y: TILE * 1.5, life: 1, text: def.label + (type === 'pick' ? ' nuevo' : ' nueva'), color: '#86efac' });
+      floaters.push({ x: mx, y: TILE * 1.2, life: 1, text: fl.trim(), color: '#86efac' });
+      return '';
     }
 
     // ===== INVENTARIO =====
@@ -2407,72 +2443,6 @@
       if (document.getElementById('trade-panel').classList.contains('open')) updateTradePanel();
     }
 
-    // Vender: 1 Natalalita → oro
-    function buyNatalalita() {
-      if (oreCount('coin') < NAT_COIN) {
-        flashHint('Te faltan monedas 🪙: necesitas ' + NAT_COIN);
-        return;
-      }
-      const snapshot = JSON.parse(JSON.stringify(oreSlots));
-      removeOre('coin', NAT_COIN);
-      if (addOre('natalalita', 1) < 1) {
-        oreSlots = snapshot;
-        flashHint('Ranuras de minerales llenas: no cabe la Natalalita');
-        return;
-      }
-      playGold();
-      updateUI();
-      const mx = MERCHANT_COL * TILE + TILE / 2;
-      floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '+1 Natalalita', color: '#3b82f6' });
-      floaters.push({ x: mx, y: TILE * 1.5, life: 1, text: '-' + NAT_COIN + ' 🪙', color: '#fde047' });
-    }
-
-    function sellNatalalita() {
-      if (gameOver || !nearMerchant()) return;
-      if (shopReverse) { buyNatalalita(); return; }
-      if (oreCount('natalalita') <= 0) {
-        flashHint('No tienes Natalalita para vender');
-        return;
-      }
-
-      // Si el oro no cabe en las ranuras, se cancela la venta (no se pierde nada)
-      const snapshot = JSON.parse(JSON.stringify(oreSlots));
-      removeOre('natalalita', 1);
-      if (addOre('gold', NATALALITA_SELL) < NATALALITA_SELL) {
-        oreSlots = snapshot;
-        flashHint('Ranuras de minerales llenas: no cabe el oro');
-        return;
-      }
-      playGold();
-      updateUI();
-      const mx = MERCHANT_COL * TILE + TILE / 2;
-      floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '+' + NATALALITA_SELL + ' oro', color: '#fde047' });
-      floaters.push({ x: mx, y: TILE * 1.5, life: 1, text: '-1 Natalalita', color: '#3b82f6' });
-    }
-
-    // Cocinar: 1 carbón + 1 oro + 1 carne de topo → 1 carne cocida (herramienta, pilas de 5)
-    function cookMeat() {
-      if (gameOver || !nearMerchant()) return;
-      if (shopReverse) {   // con 🔁: 1 moneda 🪙 vale lo mismo que 1 carbón + 1 oro
-        if (oreCount('coin') < 1) { flashHint('Necesitas 1 moneda 🪙'); return; }
-      } else {
-        if (oreCount('coal') < 1) { flashHint('Necesitas 1 de carbón'); return; }
-        if (oreCount('gold') < 1) { flashHint('Necesitas 1 de oro'); return; }
-      }
-      if (oreCount('meat') < 1) { flashHint('Necesitas 1 de carne de topo'); return; }
-      const stack = stackWithRoom('cooked');
-      if (!stack && tools.length >= toolCap()) { flashHint('Inventario lleno'); return; }
-      if (shopReverse) removeOre('coin', 1);
-      else { removeOre('coal', 1); removeOre('gold', 1); }
-      removeOre('meat', 1);
-      if (stack) stack.uses += 1;
-      else addTool({ type: 'cooked', uses: 1 });
-      playGold();
-      updateUI();
-      const mx = MERCHANT_COL * TILE + TILE / 2;
-      floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '+1 🍖 Carne cocida', color: '#fdba74' });
-    }
-
     // Comer la carne cocida que tienes en la mano: +0,5 de vida
     function eatCooked() {
       if (gameOver || heldType() !== 'cooked') return;
@@ -2485,27 +2455,6 @@
       eatAnim = { t0: performance.now(), bites: 0 };
       playEat();
       updateUI();
-    }
-
-    // Cambiar: 3 carne de topo → 1 Natalalita
-    function sellMeat() {
-      if (gameOver || !nearMerchant()) return;
-      if (oreCount('meat') < MEAT_PER_NAT) {
-        flashHint('Necesitas ' + MEAT_PER_NAT + ' de carne de topo');
-        return;
-      }
-      const snapshot = JSON.parse(JSON.stringify(oreSlots));
-      removeOre('meat', MEAT_PER_NAT);
-      if (addOre('natalalita', 1) < 1) {
-        oreSlots = snapshot;
-        flashHint('Ranuras de minerales llenas: no cabe la Natalalita');
-        return;
-      }
-      playGold();
-      updateUI();
-      const mx = MERCHANT_COL * TILE + TILE / 2;
-      floaters.push({ x: mx, y: TILE * 1.0, life: 1, text: '+1 Natalalita', color: '#3b82f6' });
-      floaters.push({ x: mx, y: TILE * 1.5, life: 1, text: '-' + MEAT_PER_NAT + ' Carne', color: '#f87171' });
     }
 
     function drawBlacksmith() {
@@ -2738,7 +2687,7 @@
         } else if (mode === 'trade' && MAP.npc === 'sastre') {
           flashHint('Sastre: mochila por 6 monedas 🪙 (el herrero las acuña) · cambia tus colores gratis');
         } else if (mode === 'trade') {
-          flashHint('Comerciante: pico ' + TOOL_DEFS.pick.cost + ' oro · espada ' + TOOL_DEFS.sword.cost + ' oro · 1 Natalalita = ' + NATALALITA_SELL + ' oro · toca 🔁 para comprar con monedas 🪙');
+          flashHint('Comerciante: pico ' + TOOL_DEFS.pick.cost + ' oro · espada ' + TOOL_DEFS.sword.cost + ' oro · 1 Zanotita = ' + ZANOTITA_SELL + ' oro · toca 🔁 para comprar con monedas 🪙');
         }
       }
 
@@ -2749,6 +2698,7 @@
       document.getElementById('btn-attack').classList.toggle('invite', actionMode === 'social' && soc.invite);
 
       // El menú se cierra solo si te alejas (o si llega un topo y hay que golpearlo)
+      if (mode !== 'trade' && npcOpen) closeNpc();
       if (mode !== 'trade' && document.getElementById('trade-panel').classList.contains('open')) {
         closeTrade();
       }
@@ -4076,7 +4026,6 @@
     function flashHint(text) {
       // Con la tienda abierta el aviso también se ve dentro de ella (la tapa el panel)
       if (document.getElementById('trade-panel').classList.contains('open')) {
-        document.getElementById('trade-info').textContent = text;
         document.getElementById('forge-info').textContent = text;
       }
       clearTimeout(hintTimer);
@@ -4318,8 +4267,8 @@
 
     // Da UN golpe a un bloque (del pico, de los puños o de una explosión).
     // quiet = true: sin sonidos individuales (la explosión suena una sola vez).
-    const CELL_CODE = { empty: 'e', dirt: 'd', stone: 's', gold: 'g', natalalita: 'n', metal: 'm', coal: 'c' };
-    const CODE_CELL = { e: 'empty', d: 'dirt', s: 'stone', g: 'gold', n: 'natalalita', m: 'metal', c: 'coal' };
+    const CELL_CODE = { empty: 'e', dirt: 'd', stone: 's', gold: 'g', zanotita: 'n', iron: 'i', metal: 'm', coal: 'c' };
+    const CODE_CELL = { e: 'empty', d: 'dirt', s: 'stone', g: 'gold', n: 'zanotita', i: 'iron', m: 'metal', c: 'coal' };
 
     // Envuelve el golpe: si el bloque cambió, lo anota para enviarlo a los demás jugadores
     function applyBlockHit(col, row, quiet) {
@@ -4346,13 +4295,13 @@
 
       // Si todavía le quedan golpes → solo se dañó, no se rompe
       if (cell.hitsLeft > 0) {
-        if (cell.type === 'natalalita' && !quiet) {
+        if (cell.type === 'zanotita' && !quiet) {
           floaters.push({
             x: col * TILE + TILE / 2,
             y: row * TILE + TILE / 2,
             life: 1,
-            text: 'Natalalita',
-            color: '#3b82f6'
+            text: 'Zanotita',
+            color: '#4ade80'
           });
         }
         return;
@@ -4387,6 +4336,23 @@
         spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#fde047', 12);
         shake = 4;
       }
+      else if (cell.type === 'iron') {
+        // Hierro → Nada + 1 hierro
+        cell.type = 'empty';
+        cell.hitsLeft = 0;
+        cell.maxHits = 0;
+        const ironStored = addOre('iron', 1);
+        updateUI();
+        floaters.push({
+          x: col * TILE + TILE / 2, y: row * TILE + TILE / 2, life: 1,
+          text: ironStored ? '+1 hierro' : 'Ranuras llenas: hierro perdido',
+          color: ironStored ? '#d6cfc7' : '#f87171'
+        });
+        if (!quiet) playBreak();
+        spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#8b7b6c', 10);
+        spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#e7e0d8', 4);
+        shake = 3;
+      }
       else if (cell.type === 'coal') {
         // Carbón → Nada + 1 carbón (2º golpe)
         cell.type = 'empty';
@@ -4404,24 +4370,24 @@
         spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#a1a1aa', 4);
         shake = 3;
       }
-      else if (cell.type === 'natalalita') {
-        // Natalalita → Nada + 1 Natalalita en su propio contador
+      else if (cell.type === 'zanotita') {
+        // Zanotita → Nada + 1 Zanotita en su propio contador
         // (solo al romperse del todo, 5º golpe)
         cell.type = 'empty';
         cell.hitsLeft = 0;
         cell.maxHits = 0;
-        const natStored = addOre('natalalita', 1);
+        const zanStored = addOre('zanotita', 1);
         updateUI();
         floaters.push({
           x: col * TILE + TILE / 2,
           y: row * TILE + TILE / 2,
           life: 1,
-          text: natStored ? '+1 Natalalita' : 'Ranuras llenas: Natalalita perdida',
-          color: natStored ? '#3b82f6' : '#f87171'
+          text: zanStored ? '+1 Zanotita' : 'Ranuras llenas: Zanotita perdida',
+          color: zanStored ? '#4ade80' : '#f87171'
         });
         if (!quiet) playGold();
-        spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#3b82f6', 16);
-        spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#e2e8f0', 8);
+        spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#22c55e', 16);
+        spawnParticles(col * TILE + TILE / 2, row * TILE + TILE / 2, '#fb923c', 8);
         shake = 5;
       }
       else if (cell.type === 'stone') {
@@ -4531,16 +4497,6 @@
     // cada toque disparaba DOS golpes (por eso todo se rompía "de más").
     canvas.addEventListener('pointerdown', handlePointer);
 
-    document.getElementById('trade-buy').addEventListener('click', function() { buyTool('pick'); });
-    document.getElementById('trade-buy-sword').addEventListener('click', function() { buyTool('sword'); });
-    document.getElementById('trade-cook').addEventListener('click', cookMeat);
-    document.getElementById('trade-buy-dynamite').addEventListener('click', function() { buyTool('dynamite'); });
-    document.getElementById('trade-sell').addEventListener('click', sellNatalalita);
-    document.getElementById('nat-swap').addEventListener('click', function(e) {
-      shopReverse = !shopReverse;
-      updateUI();
-    });
-    document.getElementById('trade-sell-meat').addEventListener('click', sellMeat);
     document.getElementById('trade-close').addEventListener('click', closeTrade);
     document.getElementById('forge-repair').addEventListener('click', function() { forge('repair'); });
     document.getElementById('forge-upgrade').addEventListener('click', function() { forge('upgrade'); });
@@ -4961,6 +4917,35 @@
       });
     }
 
+    // ===== FONDO DE LA CAVIDAD =====
+    // Detrás de un bloque roto se ve tierra más oscura y "lejana" que la de los bloques; de la capa 1 a la 10 se oscurece
+    // de tierra a negro, con el mismo tramado de píxeles (dither) que el degradé del cielo.
+    const CAV_COLORS = ['#4a3220', '#432d1c', '#3b281a', '#342316', '#2d1f13', '#251a10', '#1d150d', '#150f09', '#0d0a06', '#060403', '#000000'];
+    const CAV_LAST = 10;
+    function drawCavidad(c, r, x, y) {
+      const t = Math.min(CAV_LAST, Math.max(0, r - 1));
+      const px = Math.max(2, Math.round(TILE / 12));
+      ctx.fillStyle = CAV_COLORS[t];
+      ctx.fillRect(x, y, TILE, TILE);
+      if (t < CAV_LAST) {   // franja tramada hacia el tono siguiente: la mitad inferior mezcla píxeles del color de abajo
+        ctx.fillStyle = CAV_COLORS[t + 1];
+        for (let yy = TILE / 2; yy < TILE; yy += px) {
+          const dens = (yy - TILE / 2) / (TILE / 2);   // 0 → 1 de arriba abajo
+          for (let xx = 0; xx < TILE; xx += px) {
+            const k = ((xx / px) + (yy / px)) % 2 === 0 ? 0.4 : 0.8;   // patrón de tablero
+            if (dens >= k) ctx.fillRect(x + xx, y + Math.round(yy), px, px);
+          }
+        }
+      }
+      // un poco de textura de píxeles para que no se vea plano
+      if (t < 8) {
+        ctx.fillStyle = 'rgba(0,0,0,.22)';
+        const h = (c * 73856093 ^ r * 19349663) >>> 0;
+        ctx.fillRect(x + (h % 5) * px + px, y + ((h >> 3) % 5) * px + px, px, px);
+        ctx.fillRect(x + ((h >> 6) % 5) * px + px, y + ((h >> 9) % 5) * px + px, px, px);
+      }
+    }
+
     // ===== BLOQUES FUNDIDOS =====
     // Cada bloque toma un poco del color de sus vecinos de otro tipo con un borde irregular de píxeles,
     // y lleva motas más claras y oscuras fijas. Así el terreno se ve continuo y a la vez cada hueco excavado conserva su borde recto.
@@ -4972,7 +4957,7 @@
     function blendColor(t) { return t === 'coal' ? '#27272a' : BLOCK_DEFS[t].color; }
     const FRINGE_DEPTH = [0, 0, 1, 1, 1, 2, 2, 3];
     const FRINGE_ORE = [0, 0, 0, 1, 1];   // los minerales casi no se derraman: se tienen que reconocer de un vistazo
-    const IS_ORE = { gold: 1, natalalita: 1, coal: 1 };
+    const IS_ORE = { gold: 1, zanotita: 1, coal: 1, iron: 1 };
     function blendCell(r, c, x, y, cell) {
       const p = Math.max(2, Math.round(TILE / 12));
       const n = Math.ceil(TILE / p);
@@ -5393,10 +5378,7 @@
           if (cell.type === 'empty') {
             if (r === 0) continue;   // el aire de la superficie es cielo
             if (MAP.plano) { drawPasto(c, r, x, y); continue; }
-            ctx.fillStyle = '#020617';
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(x + 3, y + TILE - 4, TILE - 6, 2);
+            drawCavidad(c, r, x, y);
             continue;
           }
 
@@ -5463,14 +5445,27 @@
             ctx.stroke();
           }
 
-          // Destellos de la Natalalita
-          if (cell.type === 'natalalita') {
-            ctx.fillStyle = 'rgba(226,232,240,0.75)';   // gris claro
+          // Destellos de la Zanotita: verde con vetas y puntos anaranjados
+          if (cell.type === 'zanotita') {
+            ctx.fillStyle = 'rgba(134,239,172,0.55)';   // verde claro
             ctx.fillRect(x + 6, y + 6, 5, 5);
             ctx.fillRect(x + TILE - 12, y + TILE - 16, 4, 4);
-            ctx.fillStyle = 'rgba(125,211,252,0.7)';    // celeste
+            ctx.fillStyle = 'rgba(249,115,22,0.85)';    // naranja
             ctx.fillRect(x + TILE / 2 - 2, y + TILE / 2 - 6, 4, 12);
             ctx.fillRect(x + TILE / 2 - 6, y + TILE / 2 - 2, 12, 4);
+            ctx.fillStyle = 'rgba(253,186,116,0.9)';
+            ctx.fillRect(x + TILE - 14, y + 7, 4, 4);
+            ctx.fillRect(x + 8, y + TILE - 13, 4, 4);
+          }
+          // Hierro: motas pardas oscuras sobre gris cálido
+          if (cell.type === 'iron') {
+            ctx.fillStyle = 'rgba(88,66,48,0.75)';
+            ctx.fillRect(x + 6, y + 8, 6, 5);
+            ctx.fillRect(x + TILE - 14, y + 10, 5, 6);
+            ctx.fillRect(x + 12, y + TILE - 14, 7, 5);
+            ctx.fillStyle = 'rgba(240,232,224,0.7)';
+            ctx.fillRect(x + TILE - 12, y + TILE - 12, 4, 4);
+            ctx.fillRect(x + 10, y + 5, 4, 3);
           }
 
           // Brillo oro
@@ -5702,6 +5697,7 @@
       const slotsWanted = ORE_SLOTS + (bagAt >= 0 ? BAG_EXTRA : 0);
       const newOre = new Array(slotsWanted).fill(null);
       (Array.isArray(d.ore) ? d.ore : []).slice(0, slotsWanted).forEach(function(o, i) {
+        if (o && o.type === 'natalalita') o = { type: 'zanotita', n: o.n };   // partidas guardadas antes del cambio de nombre
         if (o && ORE_TYPES[o.type]) {
           const n = Math.max(0, Math.min(ORE_STACK_MAX, Math.floor(Number(o.n) || 0)));
           if (n > 0) newOre[i] = { type: o.type, n: n };
@@ -5876,10 +5872,12 @@
       return null;
     }
 
+    const moleKiller = {};   // id del topo → nombre de quien lo derrotó
     function onMolesChange(changes) {
       changes.forEach(function(ch) {
         const d = ch.data;
         let m = findMole(ch.id);
+        if (d && d.by) moleKiller[ch.id] = d.by;
         if (ch.type === 'removed' || !d || d.hp <= 0) {
           if (m) {   // lo derrotó otro jugador (o desapareció): efecto sin carne para mí
             moles.splice(moles.indexOf(m), 1);
@@ -6360,7 +6358,8 @@
         },
         moveMole: function(id, col, row) { return rupdate(rref(rdb, 'topos/' + WORLD_ID + '/' + id), { col: col, row: row }); },
         hitMole: function(id, dmg) { return rupdate(rref(rdb, 'topos/' + WORLD_ID + '/' + id), { hp: rincr(-dmg) }); },
-        killMole: function(id) { return rremove(rref(rdb, 'topos/' + WORLD_ID + '/' + id)); },
+        // Primero queda anotado quién lo derrotó (los demás ven el aviso) y enseguida se retira del mapa
+        killMole: function(id, by) { const r = rref(rdb, 'topos/' + WORLD_ID + '/' + id); return rupdate(r, { hp: 0, by: String(by || '').slice(0, 12) }).then(function() { return rremove(r); }); },
         watchMoles: function(epoch, cb, onFirst) { return watchEntities('topos', epoch, cb, onFirst); },
 
         addBlast: function(epoch, b) {
