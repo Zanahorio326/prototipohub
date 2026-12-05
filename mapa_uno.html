@@ -5652,7 +5652,7 @@
       el.textContent = cloudMsg;
       el.style.color = cloudColor;
       document.getElementById('players-online').textContent =
-        mp.active ? '👥 ' + (1 + Object.keys(mp.players).length) + ' en línea' : '';
+        mp.active ? '👥 ' + (1 + Object.keys(mp.players).length) + ' en línea · #' + String(mp.epoch || '').slice(-4) : '';
     }
 
     function getSaveData() {
@@ -5930,6 +5930,17 @@
       });
     }
 
+    // Reconciliar mundos: si otro jugador vivo está en un mundo distinto al mío (o se me perdió el aviso de reinicio),
+    // me paso al mundo vigente del documento. Así dos jugadores nunca se quedan en partidas separadas.
+    let lastReconcile = 0;
+    function reconcileWorld(force) {
+      const t = performance.now();
+      if (!mp.active || !mp.api || !mp.api.getWorld || (!force && t - lastReconcile < 3000)) return;
+      lastReconcile = t;
+      mp.api.getWorld().then(function(w) {
+        if (mp.active && w && w.epoch && w.epoch !== mp.epoch) { enterWorld(w.seed, w.epoch, false); flashHint('Te uniste a la partida'); }
+      }).catch(function() {});
+    }
     // Posición, mano, golpes y topos de los demás jugadores
     function onPlayersSnapshot(list) {
       const now = mp.api.now();   // hora estimada del servidor (no depende del reloj de cada teléfono)
@@ -5937,8 +5948,9 @@
       list.forEach(function(it) {
         const id = it.id;
         const d = it.data;
-        if (id === mp.uid || !d || d.epoch !== mp.epoch) return;
-        if (now - (d.tsServer || d.ts || 0) > PLAYER_TTL) return;   // oculta fantasmas (≈40 s sin señales)
+        if (id === mp.uid || !d) return;
+        if (now - (d.tsServer || d.ts || 0) > PLAYER_TTL) return;
+        if (d.epoch !== mp.epoch) { if (d.epoch) reconcileWorld(false); return; }   // alguien vivo en otro mundo: reviso cuál es el vigente   // oculta fantasmas (≈40 s sin señales)
         seen[id] = true;
         let p = mp.players[id];
         if (!p) {
@@ -5998,6 +6010,7 @@
       };
       const str = JSON.stringify(data);
       const changed = str !== mp.lastSentStr && now - mp.lastSend >= 600;
+      if (now - (mp.lastRecon || 0) >= 10000) { mp.lastRecon = now; reconcileWorld(true); }   // cada 10 s compruebo que sigo en el mundo vigente
       if (now - mp.lastAlive >= 15000) {   // latido del mundo: mientras haya jugadores, el mundo sigue vivo
         mp.lastAlive = now;
         mp.api.touchWorld().catch(function() {});
@@ -6245,6 +6258,7 @@
         // Latido del mundo: los jugadores conectados lo renuevan cada pocos segundos
         touchWorld: function() { return rset(vivoR, serverNow()); },
 
+        getWorld: async function() { const sn = await getDocFromServer(worldRef); return sn.exists() ? sn.data() : null; },
         watchWorld: function(cb) {
           return onSnapshot(worldRef, function(s) { if (s.exists()) cb(s.data()); });
         },
