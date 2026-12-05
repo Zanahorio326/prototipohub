@@ -951,13 +951,13 @@
     <div id="forge-info"></div>
     <div id="forge-grid">
       <button class="shop-tile" id="forge-repair">
-        <span class="cost"><i class="sq sq-stone"></i><b>x10</b><i class="sq sq-gold"></i><b>x1</b><i class="sq sq-coal"></i><b>x1</b></span>
+        <span class="cost"><span class="emo">🪨</span><b>x10</b><i class="sq sq-gold"></i><b>x1</b><i class="sq sq-coal"></i><b>x1</b></span>
         <span class="eq">=</span>
         <span class="item"><span class="emo">🔧</span></span>
         <span class="cap">Reparar</span>
       </button>
       <button class="shop-tile" id="forge-upgrade">
-        <span class="cost"><i class="sq sq-stone"></i><b>x10</b><i class="sq sq-gold"></i><b>x2</b></span>
+        <span class="cost"><span class="emo">🪨</span><b>x10</b><i class="sq sq-gold"></i><b>x2</b></span>
         <span class="eq">=</span>
         <span class="item"><span class="emo">⭐</span></span>
         <span class="cap">Mejorar</span>
@@ -2033,7 +2033,7 @@
     function openTrade() {
       closeSocial(true);
       closeInventory();
-      if (MAP.npc === 'comerciante') { openNpc(); return; }
+      if (MAP.npc === 'comerciante' || MAP.npc === 'herrero') { openNpc(); return; }
       showInventoryIn('trade-panel', MAP.npc === 'herrero' ? 'forge-section' : (MAP.npc === 'sastre' ? 'tailor-section' : (MAP.npc === 'curandero' ? 'healer-section' : 'forge-section')));   // inventario visible, encima de la tienda
       document.getElementById('trade-panel').classList.add('open');
       if (MAP.npc === 'sastre') tailorInit();
@@ -2066,7 +2066,7 @@
       return forgeAlt(FORGE_UP[toolStars(t)] || null);
     }
     function forgeCostHtml(c) {
-      return '<i class="sq sq-stone"></i><b>x' + c.stone + '</b>'
+      return '<span class="emo">🪨</span><b>x' + c.stone + '</b>'
         + (c.gold ? '<i class="sq sq-gold"></i><b>x' + c.gold + '</b>' : '')
         + (c.coal ? '<i class="sq sq-coal"></i><b>x' + c.coal + '</b>' : '')
         + (c.coin ? '<span class="emo">🪙</span><b>x' + c.coin + '</b>' : '')
@@ -2185,7 +2185,7 @@
 
     // ===== TIENDA DEL COMERCIANTE (npc_uno.html, dentro de un contenedor como los minijuegos) =====
     // El archivo npc_uno.html define precios y botones; el mapa valida y aplica cada trato.
-    let npcOpen = false, npcTimer = null;
+    let npcOpen = false, npcTimer = null, npcTipo = 'comerciante', npcMsg = null;
     const npcBox = document.getElementById('npc-game'), npcFrame = document.getElementById('npc-frame');
     function npcPlace() {
       const r = canvas.getBoundingClientRect();
@@ -2194,20 +2194,39 @@
     }
     function npcSeguir() { if (!npcOpen) return; npcPlace(); requestAnimationFrame(npcSeguir); }
     function npcSend(m) { try { npcFrame.contentWindow.postMessage(Object.assign({ juego: 'npc' }, m), '*'); } catch (e) {} }
+    // Herrero (npc_dos.html): le manda lo que hay en la mano y lo que cuesta cada trabajo
+    function forjaItems() {
+      const t = forgeTarget();
+      const nom = function(k, v) { return { k: k, v: v }; };
+      const rep = forgeCost('repair', t), up = forgeCost('upgrade', t);
+      return [
+        { id: 'repair', cost: rep, block: forgeBlock('repair') },
+        { id: 'upgrade', cost: up, block: forgeBlock('upgrade'), next: t ? toolStars(t) + 1 : 1 },
+        { id: 'coin', cost: { gold: 1, coal: 1 }, block: oreCount('coal') < 1 ? 'Necesitas 1 de carbón' : (oreCount('gold') < 1 ? 'Necesitas 1 de oro' : '') },
+        { id: 'chica', cost: { gold: 1, coal: 1, iron: 1 }, n: CHICAS_POR_ACUNADO, block: oreCount('coal') < 1 ? 'Necesitas 1 de carbón' : (oreCount('gold') < 1 ? 'Necesitas 1 de oro' : (oreCount('iron') < 1 ? 'Necesitas 1 de hierro' : '')) }
+      ];
+    }
     function npcEstado() {
       const ore = {};
       ['gold', 'coin', 'chica', 'coal', 'zanotita', 'meat', 'iron', 'stone'].forEach(function(k) { ore[k] = oreCount(k); });
       const inv = tools.map(function(t, i) { const d = TOOL_DEFS[t.type] || {}; return { type: t.type, label: d.label || t.type, icon: d.icon || '❔', uses: t.uses, max: d.max ? toolMax(t) : 0, stars: toolStars(t), held: i === heldIdx }; });
       const slots = oreSlots.map(function(o) { return o ? { type: o.type, label: ORE_TYPES[o.type] ? ORE_TYPES[o.type].label : o.type, color: ORE_TYPES[o.type] ? ORE_TYPES[o.type].color : '#888', n: o.n } : null; });
+      if (npcTipo === 'herrero') {
+        const h = forgeTarget();
+        npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, rev: shopReverse, items: forjaItems(),
+          mano: h ? { icon: TOOL_DEFS[h.type].icon, label: TOOL_DEFS[h.type].label, uses: h.uses, max: toolMax(h), stars: toolStars(h) } : null });
+        return;
+      }
       npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, cookRoom: !!(stackWithRoom('cooked') || tools.length < toolCap()),
         block: { pick: toolBuyBlock('pick'), sword: toolBuyBlock('sword'), dynamite: toolBuyBlock('dynamite') } });
     }
     function openNpc() {
       if (npcOpen) return;
       npcOpen = true;
+      npcTipo = MAP.npc;
       document.body.classList.add('park-open');
       npcPlace(); npcBox.classList.add('open'); npcSeguir();
-      npcFrame.src = 'npc_uno.html?emb=1';
+      npcFrame.src = (npcTipo === 'herrero' ? 'npc_dos.html' : 'npc_uno.html') + '?emb=1';
       clearInterval(npcTimer);
       npcTimer = setInterval(function() { if (!nearMerchant() || gameOver) { closeNpc(); return; } npcEstado(); }, 400);
     }
@@ -2226,6 +2245,12 @@
       if (!npcOpen || !d || d.juego !== 'npc' || e.source !== npcFrame.contentWindow) return;
       if (d.t === 'listo') npcEstado();
       else if (d.t === 'cerrar') closeNpc();
+      else if (d.t === 'rev') { shopReverse = !shopReverse; updateUI(); npcEstado(); }
+      else if (d.t === 'forja') {
+        npcMsg = null;
+        if (d.k === 'repair' || d.k === 'upgrade') forge(d.k); else if (d.k === 'coin') mintCoin(); else if (d.k === 'chica') mintChicas();
+        npcSend({ t: 'res', ok: !npcMsg, msg: npcMsg || '' }); npcMsg = null; npcEstado();
+      }
       else if (d.t === 'trato') { const r = npcTrato(d.pay || {}, d.give || {}); npcSend({ t: 'res', ok: r === '', msg: r }); npcEstado(); }
     });
     // Aplica un trato: paga 'pay' (minerales) y entrega 'give' ({tool} o {ore:{...}}). Devuelve '' si salió bien, o el motivo.
@@ -2417,10 +2442,12 @@
       el.classList.toggle('empty', !s);
       if (!s) {
         dot.style.background = '#334155';
+        dot.textContent = '';
         name.textContent = 'Libre';
         n.textContent = '—';
       } else {
-        dot.style.background = ORE_TYPES[s.type].color;
+        dot.style.background = s.type === 'stone' ? 'transparent' : ORE_TYPES[s.type].color;
+        dot.textContent = s.type === 'stone' ? '🪨' : '';
         name.textContent = ORE_TYPES[s.type].label;
         n.textContent = s.n + '/' + ORE_STACK_MAX;
       }
@@ -4053,6 +4080,7 @@
 
     let hintTimer = null;
     function flashHint(text) {
+      if (npcOpen) npcMsg = text;
       // Con la tienda abierta el aviso también se ve dentro de ella (la tapa el panel)
       if (document.getElementById('trade-panel').classList.contains('open')) {
         document.getElementById('forge-info').textContent = text;

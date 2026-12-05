@@ -174,7 +174,7 @@
     // Inventario
     const its = [];
     (E.tools || []).forEach(t => its.push({ id: 't' + its.length, sym: t.icon, nom: t.label, l1: t.max ? 'Durabilidad: ' + t.uses + '/' + t.max + ' usos' : 'Cantidad: ' + t.uses, l2: (t.stars ? '⭐'.repeat(t.stars) + ' ' : '') + (t.held ? 'En tu mano' : '') }));
-    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: o.type === 'coin' ? '🪙' : o.type === 'chica' ? CH : '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.type === 'coin' ? 'Moneda' : o.type === 'chica' ? 'Moneda chica' : o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
+    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: o.type === 'coin' ? '🪙' : o.type === 'stone' ? '🪨' : o.type === 'chica' ? CH : '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.type === 'coin' ? 'Moneda' : o.type === 'chica' ? 'Moneda chica' : o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
     if (!its.length) g.innerHTML = '<div id="vacio">Tu inventario está vacío.</div>';
     if (sel && !its.some(x => x.id === sel)) sel = null;
     its.forEach(it => {
