@@ -6063,15 +6063,48 @@
       }
     }
 
+    // Movimiento suave de los demás jugadores SIN pedir más lecturas: cuando llega una posición nueva, el minero
+    // recorre casilla por casilla (por caminos libres, sin atravesar bloques) hasta ella, a velocidad normal.
+    function smoothRemote(p) {
+      const tc = Math.floor(p.tx / TILE), tr = Math.floor(p.ty / TILE);
+      if (p.goalC !== tc || p.goalR !== tr) {
+        p.goalC = tc; p.goalR = tr;
+        const sc = Math.floor(p.x / TILE), sr = Math.floor(p.y / TILE);
+        p.wp = [];
+        if (sc !== tc || sr !== tr) {
+          let path = null;
+          const inGrid = sc >= 0 && sc < COLS && sr >= 0 && sr < grid.length && tc >= 0 && tc < COLS && tr >= 0 && tr < grid.length;
+          if (inGrid) { try { path = findPath(sc, sr, tc, tr); } catch (e) { path = null; } }
+          if (path && path.length <= 60) p.wp = path.map(function(c) { return [c[0] * TILE + TILE / 2, c[1] * TILE + TILE / 2]; });
+          else { p.x = p.tx; p.y = p.ty; }   // sin camino conocido (terreno aún sin sincronizar): salta
+        }
+      }
+      let moving = false;
+      const base = TILE * MOVE_SPEED;
+      let step = base * Math.min(2.5, 1 + 0.2 * Math.max(0, (p.wp ? p.wp.length : 0) - 1));   // si va muy atrás, acelera un poco para alcanzar
+      let tx = p.tx, ty = p.ty;
+      if (p.wp && p.wp.length) { tx = p.wp[0][0]; ty = p.wp[0][1]; }
+      const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy);
+      if (dist > 0.5) {
+        if (p.wp && p.wp.length) {
+          if (dist <= step) { p.x = tx; p.y = ty; p.wp.shift(); } else { p.x += dx / dist * step; p.y += dy / dist * step; }
+        } else {
+          const k = Math.min(1, step / dist);   // último tramo: llega al punto exacto sin tirones
+          p.x += dx * Math.max(k, 0.12); p.y += dy * Math.max(k, 0.12);
+        }
+        if (dist > 1.5) { moving = true; p.face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy < 0 ? 'up' : 'down'); p.moveAt = performance.now(); }
+      }
+      if (!moving && p.face && p.face !== 'down' && performance.now() - (p.moveAt || 0) > 5000) p.face = 'down';
+      return moving;
+    }
+
     // Dibuja a los demás jugadores y sus topos (y flechas si están fuera de pantalla)
     function drawRemotePlayers() {
       if (!mp.active) return;
       Object.keys(mp.players).forEach(function(id) {
         const p = mp.players[id];
         if (performance.now() - p.lastChange > PLAYER_TTL) { delete mp.players[id]; refreshCloudStatus(); return; }
-        const moving = Math.abs(p.tx - p.x) + Math.abs(p.ty - p.y) > 1.5;
-        p.x += (p.tx - p.x) * 0.22;
-        p.y += (p.ty - p.y) * 0.22;
+        const moving = smoothRemote(p);
         if (moving) p.walkT += 0.32;
         if (p.swinging && --p.swingTimer <= 0) p.swinging = false;
 
