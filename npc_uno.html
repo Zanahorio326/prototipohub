@@ -106,10 +106,10 @@
         pay: rev ? { coin: precio } : { gold: precio }, give: { tool: k }, verbo: 'Comprar', block: E.block[k] || '' });
     });
     if (rev) t.push({ id: 'zan', sym: SQ.zan, nom: 'Zanotita', dura: 'Mineral', cost: sqb('gold', ZAN_ORO), pay: { gold: ZAN_ORO }, give: { ore: { zanotita: 1 } }, verbo: 'Comprar' });
-    else t.push({ id: 'zan', sym: SQ.zan, nom: 'Zanotita', dura: 'Te pago ' + ZAN_ORO + ' de oro por 1', cost: sqb('zan', 1) + ' → ' + sqb('gold', ZAN_ORO), pay: { zanotita: 1 }, give: { ore: { gold: ZAN_ORO } }, verbo: 'Vender' });
-    t.push({ id: 'carne', sym: '🥩', nom: 'Carne → Zanotita', dura: 'Cambio ' + CARNE_POR_ZAN + ' carnes por 1 Zanotita', cost: carne(CARNE_POR_ZAN) + ' → ' + sqb('zan', 1), pay: { meat: CARNE_POR_ZAN }, give: { ore: { zanotita: 1 } }, verbo: 'Cambiar' });
+    else t.push({ id: 'zan', sym: SQ.zan, nom: 'Zanotita', dura: 'Te pago ' + ZAN_ORO + ' de oro por 1', cost: sqb('zan', 1) + ' → ' + sqb('gold', ZAN_ORO), pay: { zanotita: 1 }, give: { ore: { gold: ZAN_ORO } }, verbo: 'Comprar' });
+    t.push({ id: 'carne', sym: '🥩', nom: 'Carne → Zanotita', dura: 'Cambio ' + CARNE_POR_ZAN + ' carnes por 1 Zanotita', cost: carne(CARNE_POR_ZAN) + ' → ' + sqb('zan', 1), pay: { meat: CARNE_POR_ZAN }, give: { ore: { zanotita: 1 } }, verbo: 'Comprar' });
     t.push({ id: 'cocinar', sym: '🍖', nom: 'Carne cocida', dura: 'Al comerla: +0,5 ❤ · pilas de 5', cost: (rev ? mon(1) : sqb('coal', 1) + sqb('gold', 1)) + carne(1),
-      pay: rev ? { coin: 1, meat: 1 } : { coal: 1, gold: 1, meat: 1 }, give: { tool: 'cooked' }, verbo: 'Cocinar', block: E.cookRoom ? '' : 'Inventario lleno' });
+      pay: rev ? { coin: 1, meat: 1 } : { coal: 1, gold: 1, meat: 1 }, give: { tool: 'cooked' }, verbo: 'Comprar', block: E.cookRoom ? '' : 'Inventario lleno' });
     t.forEach(x => { x.falta = Object.keys(x.pay).some(k => n(k) < x.pay[k]); });
     return t;
   }
@@ -132,7 +132,7 @@
         const b = document.createElement('button');
         b.className = 'it' + (sel === tr.id ? ' sel' : '') + ((tr.falta || tr.block) ? ' off' : '');
         b.innerHTML = '<span class="sym">' + tr.sym + '</span><span class="nm">' + tr.nom.split(' → ')[0] + '</span>';
-        b.addEventListener('click', () => { sel = tr.id; pintar(); });
+        b.addEventListener('click', () => { sel = sel === tr.id ? null : tr.id; pintar(); });
         g.appendChild(b);
       });
       ficha(ts.find(x => x.id === sel));
@@ -141,14 +141,14 @@
     // Inventario
     const its = [];
     (E.tools || []).forEach(t => its.push({ id: 't' + its.length, sym: t.icon, nom: t.label, l1: t.max ? 'Durabilidad: ' + t.uses + '/' + t.max + ' usos' : 'Cantidad: ' + t.uses, l2: (t.stars ? '⭐'.repeat(t.stars) + ' ' : '') + (t.held ? 'En tu mano' : '') }));
-    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
+    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: o.type === 'coin' ? '🪙' : '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.type === 'coin' ? 'Moneda' : o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
     if (!its.length) g.innerHTML = '<div id="vacio">Tu inventario está vacío.</div>';
     if (sel && !its.some(x => x.id === sel)) sel = null;
     its.forEach(it => {
       const b = document.createElement('button');
       b.className = 'it' + (sel === it.id ? ' sel' : '');
       b.innerHTML = '<span class="sym">' + it.sym + '</span><span class="nm">' + it.nom + '</span>';
-      b.addEventListener('click', () => { sel = it.id; pintar(); });
+      b.addEventListener('click', () => { sel = sel === it.id ? null : it.id; pintar(); });
       g.appendChild(b);
     });
     const s = its.find(x => x.id === sel);
