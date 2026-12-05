@@ -204,6 +204,7 @@
     #hearts { image-rendering: pixelated; flex: none; display: block; }
     #net-info { flex: 1 1 0; max-width: 150px; min-width: 0; margin-left: auto; align-items: stretch; justify-content: center; text-align: left; line-height: 1.35; font-size: 0.64rem; letter-spacing: .02em;
       background: #1d120a; border: 3px solid #6b4423; border-radius: 0; box-shadow: inset 0 0 0 2px #120a05, inset 0 3px 0 rgba(255,255,255,.06), 0 3px 0 #1f2733; padding: 4px 8px; overflow: hidden; background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==); background-size: 48px 48px; image-rendering: pixelated; }
+    #net-info { cursor: pointer; }
     #net-info > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #cloud-status { color: #86c9a0; }
     #players-online { color: #f3e6d0; }
@@ -790,6 +791,19 @@
   <div class="pick hud">
     <canvas id="hearts" title="Vida"></canvas>
     <span id="net-info"><span id="cloud-status" title="Guardado en la nube"></span><span id="players-online" title="Jugadores en línea"></span><span id="depth">Profundidad 0</span></span>
+  </div>
+
+  <!-- Entrar a una partida con su código (se abre tocando el panel de información) -->
+  <div id="code-modal" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(10,6,3,.7);align-items:center;justify-content:center;padding:16px">
+    <div style="width:100%;max-width:290px;padding:14px;text-align:center;background:#1d120a;border:4px solid #6b4423;box-shadow:0 5px 0 #0a0603,inset 0 0 0 2px #120a05;color:#f0e2c8;font-family:var(--px-font,monospace);image-rendering:pixelated">
+      <div style="font-size:.95rem;color:#fbbf24;letter-spacing:.06em">PARTIDA</div>
+      <div id="code-mine" style="margin:8px 0;font-size:.8rem;color:#b79c76"></div>
+      <input id="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" style="width:100%;box-sizing:border-box;padding:10px;text-align:center;font:inherit;font-size:1.2rem;letter-spacing:.3em;text-transform:uppercase;color:#fff;background:#150c06;border:3px solid #5a3a1e;border-radius:0;outline:none">
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="code-cancel" style="flex:1;padding:9px 4px;font:inherit;font-size:.85rem;color:#fff;background:#5a3a1e;border:3px solid #2b1a0e;border-bottom-width:6px;border-radius:0">Cancelar</button>
+        <button id="code-go" style="flex:1;padding:9px 4px;font:inherit;font-size:.85rem;color:#fff;background:#b3402c;border:3px solid #5e1c10;border-bottom-width:6px;border-radius:0">Entrar</button>
+      </div>
+    </div>
   </div>
 
   <!-- Pantalla de carga: se oculta cuando la partida y el mundo compartido están listos -->
@@ -5941,6 +5955,32 @@
         if (mp.active && w && w.epoch && w.epoch !== mp.epoch) { enterWorld(w.seed, w.epoch, false); flashHint('Te uniste a la partida'); }
       }).catch(function() {});
     }
+    // Forzar la entrada a una partida con su código (los 4 últimos caracteres del mundo, visibles en el panel)
+    (function() {
+      const modal = document.getElementById('code-modal'), inp = document.getElementById('code-input');
+      function abrir() {
+        document.getElementById('code-mine').textContent = mp.active ? 'La tuya: #' + String(mp.epoch).slice(-4).toUpperCase() : 'Sin conexión a partidas';
+        inp.value = ''; modal.style.display = 'flex'; setTimeout(function() { inp.focus(); }, 50);
+      }
+      function cerrar() { modal.style.display = 'none'; inp.blur(); }
+      function entrar() {
+        const code = inp.value.trim().replace(/^#/, '').toLowerCase();
+        if (code.length < 4) { flashHint('Escribe el código de 4 letras'); return; }
+        if (!mp.active || !mp.api || !mp.api.getWorld) { flashHint('Sin conexión a partidas'); return; }
+        mp.api.getWorld().then(function(w) {
+          if (!w || !w.epoch || !String(w.epoch).toLowerCase().endsWith(code)) { flashHint('No hay una partida con ese código'); return; }
+          cerrar();
+          if (w.epoch === mp.epoch) { flashHint('Ya estás en la partida #' + code.toUpperCase()); return; }
+          enterWorld(w.seed, w.epoch, false); flashHint('Entraste a la partida #' + code.toUpperCase());
+        }).catch(function() { flashHint('No se pudo buscar la partida'); });
+      }
+      document.getElementById('net-info').addEventListener('click', abrir);
+      document.getElementById('code-cancel').addEventListener('click', cerrar);
+      document.getElementById('code-go').addEventListener('click', entrar);
+      modal.addEventListener('click', function(e) { if (e.target === modal) cerrar(); });
+      inp.addEventListener('keydown', function(e) { e.stopPropagation(); if (e.key === 'Enter') entrar(); if (e.key === 'Escape') cerrar(); });
+      inp.addEventListener('keyup', function(e) { e.stopPropagation(); });
+    })();
     // Posición, mano, golpes y topos de los demás jugadores
     function onPlayersSnapshot(list) {
       const now = mp.api.now();   // hora estimada del servidor (no depende del reloj de cada teléfono)
