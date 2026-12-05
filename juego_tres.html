@@ -50,37 +50,343 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div class="names"><span class="l" id="nm-l"></span><span class="r" id="nm-r"></span></div>
 <div class="pot" id="pot"></div>
 <div class="big" id="big"></div>
-<div class="tap" id="tap">¡TOCA EN LO VERDE!</div>
 <div class="overlay" id="ov"><div class="card" id="card"></div></div>
 <script>
 (() => {
   'use strict';
   const PIX = 4;
-  const emb = window.parent !== window;
-  const $ = id => document.getElementById(id);
-  const cv = $('cv'), ctx = cv.getContext('2d');
+  const cv = document.getElementById('cv'), ctx0 = cv.getContext('2d');
+  let ctx = ctx0;
+  const mc = document.createElement('canvas'), mctx = mc.getContext('2d');   // topo aparte, solo para el destello blanco
   const lo = document.createElement('canvas'), g = lo.getContext('2d');
-  let LW = 0, LH = 0, saldo = emb ? 0 : 9;
-  const send = m => { if (emb) { try { parent.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} } };
+  const lb = document.createElement('canvas'), gB = lb.getContext('2d');   // fondo + haz de luz (detrás del topo)
+  let W = 0, H = 0, LW = 0, LH = 0, bg = null;
+  const lo2 = document.createElement('canvas'), g2 = lo2.getContext('2d');   // capa del puño (se dibuja encima del topo)
 
-  // ---------- Reglas ----------
-  // Cada jugador pelea con su vida real (en medios corazones). Cada golpe acertado quita 0,5.
-  // Nadie puede perder toda su vida: la pelea termina cuando alguien llega a 0,5 (1 medio).
-  const MIN_VIDA = 3;                  // medios corazones para poder pelear (1,5 ❤)
-  const ZONA0 = 0.24, SHRINK_MS = 2200, BARRA_VEL = 1.9, TOL = 0.012, DEBOUNCE = 120;
-  const T_WIND = 300, T_IMPACT = 420, T_TOTAL = 1150;
+  // ---------- Colores del minero (los de "Personalizar") ----------
+  const okHex = c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+  function leerColores() {
+    const q = new URLSearchParams(location.search);
+    let c1 = q.get('c1'), c2 = q.get('c2');
+    if (!okHex(c1)) {
+      try {
+        const p = JSON.parse(localStorage.getItem('minero-perfil') || 'null');
+        if (p && okHex(p.color)) { c1 = p.color; c2 = okHex(p.color2) && p.color2.toLowerCase() !== p.color.toLowerCase() ? p.color2 : null; }
+      } catch (e) {}
+    }
+    if (!okHex(c1)) c1 = '#1d4ed8';
+    if (!okHex(c2)) c2 = null;
+    return { c1: c1.toLowerCase(), c2: c2 ? c2.toLowerCase() : null };
+  }
+  const COL = leerColores();
+  const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return hex(A.map((v, i) => v + (B[i] - v) * t)); };
+  const shade = (c, k) => hex(rgb(c).map(v => v * k));
+  // Degradé del traje: de arriba (color 1) a abajo (color 2), en franjas para que se vea pixelado
+  const trajeEn = (t) => COL.c2 ? mix(COL.c1, COL.c2, Math.min(1, Math.round(t * 5) / 5)) : COL.c1;
 
-  const S = {
-    pantalla: 'menu', modo: 'cpu', apuesta: 1, vista: null, vistaAt: 0, online: false,
-    vida: 12, c1: '#ef4444', c2: null, rivC1: '#3b82f6',
-    shake: 0, flash: 0, parts: [], fx: null, finShown: false, duelId: '', danoEnviado: false
-  };
-  let M = null;   // partida en curso
+  // ---------- Dibujo pixelado ----------
+  let T = g;
+  const R = (x, y, w, h, c) => { T.fillStyle = c; T.fillRect(Math.round(x), Math.round(y), w, h); };
+  function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-  // ---------- Sonido (sintetizado) ----------
+  function buildBg() {
+    bg = document.createElement('canvas'); bg.width = LW; bg.height = LH;
+    const b = bg.getContext('2d'), r = rnd(5);
+    const horizon = Math.round(LH * 0.30);
+    // pared de la cueva: bloques de tierra y piedra, más oscuros arriba
+    for (let y = 0; y < horizon; y += 8) for (let x = -((y / 8) % 2) * 5; x < LW; x += 10) {
+      const stone = r() < 0.28, k = 0.55 + 0.45 * (y / horizon);
+      const base = stone ? [74, 62, 56] : [92, 52, 24];
+      const v = 0.88 + r() * 0.24;
+      b.fillStyle = hex(base.map(c => c * k * v)); b.fillRect(x, y, 9, 7);
+      b.fillStyle = 'rgba(255,230,190,.07)'; b.fillRect(x, y, 9, 1);
+      b.fillStyle = 'rgba(0,0,0,.28)'; b.fillRect(x, y + 6, 9, 1);
+    }
+    // suelo de tierra apisonada, con líneas de perspectiva
+    for (let y = horizon; y < LH; y++) {
+      const t = (y - horizon) / (LH - horizon);
+      const k = 0.42 + 0.5 * t;
+      for (let x = 0; x < LW; x += 2) {
+        const v = 0.9 + r() * 0.2;
+        b.fillStyle = hex([96 * k * v, 58 * k * v, 30 * k * v]); b.fillRect(x, y, 2, 1);
+      }
+    }
+    for (let i = 0; i < 34; i++) {          // piedritas
+      const y = horizon + 3 + Math.floor(r() * (LH - horizon - 5)), x = Math.floor(r() * LW);
+      b.fillStyle = 'rgba(0,0,0,.35)'; b.fillRect(x, y + 1, 3, 1);
+      b.fillStyle = '#8a7a6c'; b.fillRect(x, y, 3, 1); b.fillStyle = '#a89a8c'; b.fillRect(x, y, 1, 1);
+    }
+    b.fillStyle = 'rgba(0,0,0,.5)'; b.fillRect(0, horizon, LW, 2);                // línea de la base de la pared
+    b.fillStyle = 'rgba(255,225,170,.12)'; b.fillRect(0, horizon + 2, LW, 1);
+    // oscurecido hacia los bordes
+    const vg = b.createRadialGradient(LW / 2, LH * 0.6, LH * 0.12, LW / 2, LH * 0.6, Math.max(LW, LH) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.72)');
+    b.fillStyle = vg; b.fillRect(0, 0, LW, LH);
+  }
+
+  // Minero de espaldas, cortado a la cintura. (cx, wy) = centro y línea de la cintura (en píxeles de la capa pixelada).
+  function drawMinero(cx, wy, bob, golpeando) {
+    const SK = '#f0b020', SKl = '#ffd24d', SKd = '#c98a10', SKdd = '#9a6508';
+    const HEL = '#eab308', HELl = '#fde047', HELd = '#b8860b', HELdd = '#7a5a06';
+    const top = wy - 36 + bob;                         // línea de los hombros
+    const TH = 36;
+    // --- torso: hombros redondeados que se ensanchan hacia abajo, con el degradé del traje ---
+    for (let i = 0; i < TH; i++) {
+      const t = i / (TH - 1), c = trajeEn(t);
+      const half = i < 3 ? 14 + i * 2 : (i < 7 ? 19 + (i - 3) * 0.5 : 21 + Math.min(1, (i - 7) / 12));
+      const x0 = Math.round(cx - half), w = Math.round(half * 2);
+      R(x0, top + i, w, 1, c);
+      R(x0, top + i, 2, 1, shade(c, 1.2)); R(x0 + w - 3, top + i, 3, 1, shade(c, .72));       // luz izquierda, sombra derecha
+    }
+    // omóplatos y columna
+    for (const sd of [-1, 1]) {
+      R(cx + sd * 8 - 4, top + 7, 8, 1, shade(trajeEn(.2), 1.12)); R(cx + sd * 8 - 4, top + 8, 8, 5, shade(trajeEn(.25), sd < 0 ? 1.08 : .9)); R(cx + sd * 8 - 3, top + 13, 6, 1, shade(trajeEn(.4), .78));
+    }
+    R(cx - 1, top + 4, 2, 28, shade(trajeEn(.5), .72));
+    // arrugas del traje
+    for (let k = 0; k < 4; k++) { const yy = top + 18 + k * 4, c = trajeEn((yy - top) / TH); R(cx - 17 + k * 3, yy, 6, 1, shade(c, .74)); R(cx + 6 - k * 2, yy + 1, 7, 1, shade(c, .8)); }
+    // tirantes de cuero con remaches y mango del pico cruzado a la espalda
+    for (const sd of [-1, 1]) {
+      const sx = cx + sd * 10;
+      for (let i = 0; i < TH - 1; i++) { const dx = Math.round(sd * i * 0.05); R(sx - 2 + dx, top + 1 + i, 4, 1, '#5a3a1e'); R(sx - 2 + dx, top + 1 + i, 1, 1, '#8a5a2b'); R(sx + 1 + dx, top + 1 + i, 1, 1, '#3a2410'); }
+      R(sx - 2, top + 12, 4, 1, '#c9963e'); R(sx - 2, top + 26, 4, 1, '#c9963e');
+    }
+    for (let i = 0; i < 38; i++) {                                                  // mango diagonal
+      const x = cx - 15 + Math.round(i * 0.8), y = top + 31 - Math.round(i * 0.82);
+      if (y < top - 14) break;
+      R(x, y, 3, 2, '#7a4a22'); R(x, y, 3, 1, '#a8682e'); R(x + 1, y + 1, 2, 1, '#4f2c10');
+    }
+    // cinturón y bolsillo
+    R(cx - 21, wy - 4, 42, 4, '#3a2410'); R(cx - 21, wy - 4, 42, 1, '#6b4423'); R(cx - 21, wy - 1, 42, 1, '#1d1008');
+    R(cx + 6, wy - 12, 11, 9, '#5a3a1e'); R(cx + 6, wy - 12, 11, 2, '#8a5a2b'); R(cx + 11, wy - 10, 2, 3, '#c9963e'); R(cx + 16, wy - 12, 1, 9, '#3a2410');
+    // cadera y piernas (asoman cuando el minero se aleja de la cámara)
+    const PN = '#4a3524';
+    R(cx - 20, wy, 40, 7, PN); R(cx - 20, wy, 3, 7, shade(PN, 1.25)); R(cx + 17, wy, 3, 7, shade(PN, .7));
+    for (const sd of [-1, 1]) { const lx = sd < 0 ? cx - 20 : cx + 1; R(lx, wy + 7, 19, 44, PN); R(lx, wy + 7, 3, 44, shade(PN, 1.25)); R(lx + 16, wy + 7, 3, 44, shade(PN, .7)); R(lx, wy + 30, 19, 1, shade(PN, .6)); }
+    R(cx - 1, wy + 7, 2, 44, shade(PN, .55));
+    // --- brazos a los costados, con codo y antebrazo ---
+    for (const sd of [-1, 1]) {
+      if (golpeando === sd) continue;
+      const bx = sd < 0 ? cx - 26 : cx + 20;
+      for (let i = 0; i < 31; i++) {
+        const c = trajeEn((i + 2) / (TH - 1)), flare = i < 8 ? 0 : (i < 18 ? Math.round((i - 8) / 5) * sd : 2 * sd);
+        const x = bx + (sd > 0 ? flare : flare), w = 7 - (i > 22 ? 1 : 0);
+        R(x, top + 4 + i, w, 1, c);
+        R(sd < 0 ? x : x + w - 2, top + 4 + i, 2, 1, shade(c, sd < 0 ? 1.18 : .7));
+        if (i === 20) R(x, top + 4 + i, w, 1, shade(c, .66));                        // pliegue del codo
+      }
+    }
+    // --- cuello y cuello de la camisa ---
+    R(cx - 6, top - 5, 12, 6, SKd); R(cx - 6, top - 5, 2, 6, SK); R(cx + 3, top - 5, 3, 6, SKdd);
+    R(cx - 8, top - 1, 16, 3, shade(trajeEn(0), .6)); R(cx - 8, top - 1, 16, 1, shade(trajeEn(0), .85));
+    // --- cabeza: nuca con orejas ---
+    const hy = top - 24;
+    R(cx - 10, hy + 7, 20, 18, SK); R(cx - 10, hy + 7, 3, 18, SKl); R(cx + 5, hy + 7, 5, 18, SKd); R(cx + 8, hy + 7, 2, 18, SKdd);
+    R(cx - 10, hy + 20, 20, 5, SKd); R(cx - 6, hy + 22, 12, 3, SKdd);               // sombra bajo el casco / nuca
+    R(cx - 13, hy + 12, 3, 7, SK); R(cx - 13, hy + 13, 1, 5, SKl); R(cx - 12, hy + 14, 1, 3, SKd);       // oreja izquierda
+    R(cx + 10, hy + 12, 3, 7, SKd); R(cx + 11, hy + 14, 1, 3, SKdd);                                    // oreja derecha
+    // --- casco visto desde atrás: cúpula en 4 tonos, cresta, ala trasera y remaches ---
+    R(cx - 12, hy - 1, 24, 12, HEL); R(cx - 10, hy - 4, 20, 4, HEL); R(cx - 7, hy - 6, 14, 3, HEL); R(cx - 4, hy - 7, 8, 1, HEL);
+    R(cx - 12, hy - 1, 4, 12, HELl); R(cx - 10, hy - 4, 3, 3, HELl); R(cx - 7, hy - 6, 3, 2, HELl);
+    R(cx + 6, hy - 3, 6, 14, HELd); R(cx + 9, hy - 1, 3, 12, HELdd); R(cx + 3, hy - 5, 4, 3, HELd);
+    R(cx - 2, hy - 7, 4, 17, '#ca8a04'); R(cx - 2, hy - 7, 1, 17, HELl); R(cx + 1, hy - 7, 1, 17, HELdd);            // cresta central
+    R(cx - 14, hy + 10, 28, 4, HELd); R(cx - 14, hy + 10, 28, 1, '#ca8a04'); R(cx - 14, hy + 13, 28, 1, HELdd);    // ala trasera
+    R(cx - 9, hy + 11, 1, 1, '#fde68a'); R(cx + 8, hy + 11, 1, 1, '#fde68a');                                       // remaches
+    R(cx - 5, hy - 10, 10, 4, '#fef9c3'); R(cx - 4, hy - 11, 8, 1, '#fff'); R(cx - 5, hy - 7, 10, 1, '#cbb23a'); R(cx - 3, hy - 9, 2, 1, '#fff');   // linterna sobre el casco
+    return { lampX: cx, lampY: hy - 10 };
+  }
+
+  // ---------- Hombre topo, más realista: pelaje con textura, brazos con zarpas, hocico con bigotes ----------
+  function drawTopo(x, y, s, t, P) {
+    P = P || {};
+    const breath = Math.sin(t * 2.2) * 0.03, sway = Math.sin(t * 1.3) * 0.025;
+    const fur = (cx, cy, rx, ry, a, n, seed) => {          // trazos cortos de pelo dentro de una elipse
+      const r = rnd(seed);
+      for (let i = 0; i < n; i++) {
+        const ang = r() * 6.283, d = Math.sqrt(r()), px = cx + Math.cos(ang) * rx * d, py = cy + Math.sin(ang) * ry * d;
+        const dark = r() < 0.5, len = 2 + r() * 2.5, dir = -1.2 + (px - cx) / rx * 0.9;
+        ctx.strokeStyle = dark ? 'rgba(20,16,14,' + a + ')' : 'rgba(210,200,190,' + a * 0.8 + ')';
+        ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(dir) * len, py + Math.sin(dir) * len); ctx.stroke();
+      }
+    };
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s * (1 + breath * 0.5), s * (1 - breath)); ctx.rotate(sway);
+    if (P.rot) { ctx.translate(0, 30); ctx.rotate(P.rot); ctx.translate(0, -30); }
+    if (P.alpha != null) ctx.globalAlpha = P.alpha;
+    ctx.lineCap = 'round';
+    // sombra en el suelo
+    ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(0, 29, 20, 4.5, 0, 0, 6.283); ctx.fill();
+    // piernas con pies grandes de topo
+    for (const sd of [-1, 1]) {
+      let lg = ctx.createLinearGradient(sd * 4, 12, sd * 10, 12);
+      lg.addColorStop(0, '#6a655f'); lg.addColorStop(1, '#2f2b29');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.roundRect(sd * 7 - 4.5, 12, 9, 15, 4); ctx.fill();
+      fur(sd * 7, 20, 4, 7, 0.5, 14, 90 + sd);
+      ctx.fillStyle = '#e88fb2'; ctx.beginPath(); ctx.ellipse(sd * 8, 27.5, 6.5, 2.8, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#f7b9d1'; ctx.beginPath(); ctx.ellipse(sd * 8, 26.8, 4.6, 1.5, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#efe6cc'; ctx.lineWidth = 1.1;
+      for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(sd * 8 + k * 2.6, 29); ctx.lineTo(sd * 8 + k * 3, 30.6); ctx.stroke(); }
+    }
+    // torso erguido (más humano)
+    let gr = ctx.createRadialGradient(-6, -4, 3, 0, 6, 26);
+    gr.addColorStop(0, '#8d8782'); gr.addColorStop(0.55, '#5a5551'); gr.addColorStop(1, '#2f2b29');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, 3, 14.5, 19, 0, 0, 6.283); ctx.fill();
+    gr = ctx.createRadialGradient(0, 8, 2, 0, 8, 11);
+    gr.addColorStop(0, 'rgba(176,166,156,.55)'); gr.addColorStop(1, 'rgba(176,166,156,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, 8, 9, 13, 0, 0, 6.283); ctx.fill();
+    fur(0, 3, 14, 18, 0.5, 170, 11);
+    // chaleco de cuero con botones y cinturón
+    ctx.fillStyle = '#6b4423'; ctx.beginPath(); ctx.moveTo(-12, -9); ctx.quadraticCurveTo(-14, 8, -10, 17); ctx.lineTo(-1.2, 17); ctx.lineTo(-1.2, -8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(12, -9); ctx.quadraticCurveTo(14, 8, 10, 17); ctx.lineTo(1.2, 17); ctx.lineTo(1.2, -8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,200,130,.22)'; ctx.beginPath(); ctx.moveTo(-12, -9); ctx.quadraticCurveTo(-14, 6, -11, 14); ctx.lineTo(-9, 14); ctx.quadraticCurveTo(-11, 4, -9, -8); ctx.fill();
+    ctx.fillStyle = '#c9963e'; for (const yy of [-3, 3, 9]) { ctx.beginPath(); ctx.arc(-3.5, yy, 1, 0, 6.283); ctx.fill(); }
+    ctx.fillStyle = '#2a1a0c'; ctx.fillRect(-13, 14, 26, 3.2); ctx.fillStyle = '#c9963e'; ctx.fillRect(-2.2, 13.8, 4.4, 3.6);
+    // brazos: hombro, antebrazo y mano con garras. pass 0 = detrás de la cabeza, pass 1 = delante (guardia cruzada / zarpazo)
+    const arm = (sd, pass) => {
+      const bl = P.block || 0, at = P.atk || 0;
+      let hx = sd * 22, hy = -4.5;
+      if (bl > 0) { hx = sd * (22 - 19 * bl); hy = -4.5 - 9 * bl; }
+      if (sd === (P.atkSd || -1) && at > 0) {
+        if (at <= 1) { hx = sd * (22 + 5 * at); hy = -4.5 - 15.5 * at; }
+        else { const u = Math.min(1, at - 1); hx = sd * (27 - 19 * u); hy = -20 + 32 * u; }
+      }
+      const front = bl > 0.5 || (sd === (P.atkSd || -1) && at > 1);
+      if (front !== (pass === 1)) return;
+      const ex = sd * (17 - 3 * bl), ey = 9;
+      let ag = ctx.createLinearGradient(sd * 12, -2, sd * 22, 12);
+      ag.addColorStop(0, '#6f6963'); ag.addColorStop(1, '#3a3532');
+      ctx.fillStyle = ag; ctx.beginPath(); ctx.ellipse(sd * 14.5, 3, 6, 10, sd * 0.35, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#4b4642'; ctx.lineWidth = 7.5; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx, hy + 1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(190,180,170,.28)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(ex - sd * 2, ey - 1); ctx.lineTo(hx - sd * 2, hy + 2); ctx.stroke();
+      fur((ex + hx) / 2, (ey + hy) / 2, 5, 8, 0.5, 26, 40 + sd);
+      const th = Math.atan2(hy - ey, hx - ex) + Math.PI / 2;
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(th);
+      ctx.fillStyle = '#e07aa3'; ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 5.6, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#f6b3cf'; ctx.beginPath(); ctx.ellipse(-0.4, -1.3, 4.4, 3.2, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#f2e9cf'; ctx.lineWidth = 1.5;
+      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 2.6, -4); ctx.quadraticCurveTo(k * 3.2, -8.5, k * 3.8, -10.4); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(120,60,80,.45)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3, 0.5); ctx.lineTo(3, 1.6); ctx.stroke();
+      ctx.restore();
+    };
+    arm(-1, 0); arm(1, 0);
+    // cabeza
+    gr = ctx.createRadialGradient(-4, -17, 2, 0, -11, 15);
+    gr.addColorStop(0, '#9b958f'); gr.addColorStop(0.6, '#686360'); gr.addColorStop(1, '#3a3532');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, -11, 13, 11.5, 0, 0, 6.283); ctx.fill();
+    fur(0, -12, 12, 10, 0.5, 90, 77);
+    // hocico alargado rosado con nariz, fosas y boca
+    gr = ctx.createLinearGradient(0, -9, 0, 0);
+    gr.addColorStop(0, '#fbc9df'); gr.addColorStop(1, '#e27aa5');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(-6.5, -9); ctx.quadraticCurveTo(-8, -1, 0, 0.5); ctx.quadraticCurveTo(8, -1, 6.5, -9); ctx.quadraticCurveTo(0, -12, -6.5, -9); ctx.fill();
+    ctx.fillStyle = '#be185d'; ctx.beginPath(); ctx.ellipse(0, -1.8, 3.6, 2.6, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-1, -2.8, 1.3, 0.7, -0.3, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#4a0d27'; ctx.beginPath(); ctx.ellipse(-1.5, -1.2, 0.7, 0.5, 0, 0, 6.283); ctx.ellipse(1.5, -1.2, 0.7, 0.5, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = '#8a2a52'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(0, 0.6); ctx.lineTo(0, 2); ctx.moveTo(-3, 2.4); ctx.quadraticCurveTo(0, 4, 3, 2.4); ctx.stroke();
+    // bigotes
+    ctx.strokeStyle = 'rgba(236,228,218,.75)'; ctx.lineWidth = 0.55;
+    for (const sd of [-1, 1]) for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(sd * 4.5, -3 + k * 1.4); ctx.quadraticCurveTo(sd * 11, -4 + k * 3.2, sd * 17, -2 + k * 5.5); ctx.stroke(); }
+    // ojitos con brillo (parpadean)
+    const blink = (t % 3.4) > 3.28;
+    for (const sd of [-1, 1]) {
+      if (blink) { ctx.strokeStyle = '#0b0b0d'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(sd * 6.8 - 1.5, -15); ctx.lineTo(sd * 6.8 + 1.5, -15); ctx.stroke(); continue; }
+      ctx.fillStyle = '#0b0b0d'; ctx.beginPath(); ctx.ellipse(sd * 6.8, -15, 1.9, 2.2, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sd * 6.8 - 0.5, -15.8, 0.6, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(sd * 6.8, -15, 3, 3.6, 5.6); ctx.stroke();
+    }
+    arm(-1, 1); arm(1, 1);
+    // luz cálida de la linterna del minero (viene de abajo a la izquierda)
+    ctx.strokeStyle = 'rgba(255,226,160,.42)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 6, 17.5, 1.9, 3.3); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -11, 13.5, 2.3, 3.5); ctx.stroke();
+    ctx.restore();
+  }
+
+
+  // ---------- Rival: minero de frente, en pixel art (capa propia) ----------
+  const lr = document.createElement('canvas'), gr = lr.getContext('2d');
+  function drawRival(px, py, s, t, P, hurt) {
+    if (lr.width !== LW || lr.height !== LH) { lr.width = LW; lr.height = LH; }
+    gr.clearRect(0, 0, LW, LH);
+    const prev = T; T = gr;
+    const SK = '#f0b020', SKl = '#ffd24d', SKd = '#c98a10', HEL = '#eab308', HELl = '#fde047', HELd = '#b8860b';
+    const cx = Math.round(px / PIX), fy = Math.round((py + 29 * s) / PIX) + Math.round(P.dead * 9);
+    const bob = Math.sin(t * 3.1) > 0.3 ? 1 : 0, c1 = S.rc1, suit = k => mix(c1, shade(c1, .55), Math.min(1, Math.round(k * 5) / 5));
+    R(cx - 15, fy, 30, 2, 'rgba(0,0,0,.4)');
+    // piernas y botas
+    for (const sd of [-1, 1]) { const lx = sd < 0 ? cx - 11 : cx + 2; R(lx, fy - 17, 9, 14, '#4a3524'); R(lx, fy - 17, 2, 14, '#6a4d34'); R(lx + 7, fy - 17, 2, 14, '#33231a'); R(lx - 1, fy - 4, 11, 4, '#2a1a0e'); R(lx - 1, fy - 4, 11, 1, '#4a3020'); }
+    // torso
+    const ty = fy - 40 + bob;
+    for (let i = 0; i < 24; i++) { const ins = i < 3 ? 3 - i : 0, c = suit(i / 23); R(cx - 15 + ins, ty + i, 30 - ins * 2, 1, c); R(cx - 15 + ins, ty + i, 2, 1, shade(c, 1.2)); R(cx + 13 - ins, ty + i, 2, 1, shade(c, .7)); }
+    for (const sd of [-1, 1]) for (let i = 1; i < 22; i++) { R(cx + sd * 7 - 1, ty + i, 3, 1, '#5a3a1e'); R(cx + sd * 7 - 1, ty + i, 1, 1, '#8a5a2b'); }   // tirantes
+    R(cx - 15, fy - 19 + bob, 30, 4, '#3a2410'); R(cx - 15, fy - 19 + bob, 30, 1, '#6b4423'); R(cx - 2, fy - 19 + bob, 4, 4, '#fde047'); R(cx - 1, fy - 18 + bob, 2, 2, '#b8860b');
+    // cabeza
+    const hy = fy - 58 + bob;
+    R(cx - 3, ty - 3, 6, 4, SKd);
+    R(cx - 8, hy + 6, 16, 14, SK); R(cx - 8, hy + 6, 2, 14, SKl); R(cx + 6, hy + 6, 2, 14, SKd);
+    R(cx - 10, hy + 10, 2, 5, SK); R(cx + 8, hy + 10, 2, 5, SKd);
+    const ko = P.dead >= 1;
+    if (ko) { for (const sd of [-1, 1]) { const ex = cx + sd * 4 - 1; R(ex - 1, hy + 10, 1, 1, '#1d1008'); R(ex + 1, hy + 10, 1, 1, '#1d1008'); R(ex, hy + 11, 1, 1, '#1d1008'); R(ex - 1, hy + 12, 1, 1, '#1d1008'); R(ex + 1, hy + 12, 1, 1, '#1d1008'); } }
+    else { R(cx - 5, hy + 10, 2, 3, '#1d1008'); R(cx + 3, hy + 10, 2, 3, '#1d1008'); R(cx - 6, hy + 8, 4, 1, '#7a4a10'); R(cx + 2, hy + 8, 4, 1, '#7a4a10'); }
+    R(cx - 1, hy + 13, 2, 2, SKd);
+    if (P.K && !ko) { R(cx - 3, hy + 16, 6, 1, '#7a2a10'); R(cx - 4, hy + 15, 1, 1, '#7a2a10'); R(cx + 3, hy + 15, 1, 1, '#7a2a10'); } else R(cx - 2, hy + 17, 4, 1, hurt > .2 ? '#7a2a10' : '#8a5a22');
+    // casco
+    R(cx - 10, hy - 1, 20, 7, HEL); R(cx - 8, hy - 4, 16, 3, HEL); R(cx - 5, hy - 6, 10, 2, HEL);
+    R(cx - 10, hy - 1, 3, 7, HELl); R(cx - 8, hy - 4, 3, 3, HELl); R(cx + 5, hy - 2, 5, 8, HELd);
+    R(cx - 12, hy + 5, 24, 2, HELd); R(cx - 12, hy + 5, 24, 1, '#ca8a04');
+    R(cx - 3, hy - 3, 6, 4, '#fef9c3'); R(cx - 2, hy - 4, 4, 1, '#fff'); R(cx - 3, hy + 1, 6, 1, '#cbb23a');
+    // brazos
+    const SHy = ty + 4, sd0 = -1;
+    const lerp = (a, b, k) => a + (b - a) * k;
+    for (const sd of [-1, 1]) {
+      let fx = sd * 14, fyy = fy - 34 + bob + (sd > 0 ? (Math.sin(t * 3.1) > 0.3 ? 0 : 1) : 0), sz = 8;
+      if (P.block > 0) { fx = lerp(fx, sd * 6, P.block); fyy = lerp(fyy, fy - 47, P.block); }
+      if (P.K) { fx = sd * 17; fyy = fy - 56 - (Math.sin(t * 8 + sd) > 0 ? 2 : 0); }
+      if (sd === sd0 && P.atk > 0) {
+        const cockX = sd * 22, cockY = fy - 50;
+        if (P.fist <= 0) { fx = lerp(fx, cockX, Math.min(1, P.atk)); fyy = lerp(fyy, cockY, Math.min(1, P.atk)); }
+        else { const k = ease(P.fist); fx = lerp(cockX, sd * 50, k); fyy = lerp(cockY, fy - 4, k); sz = 8 + Math.round(10 * k); }
+      }
+      const sx = cx + sd * 14, sy = SHy, ex = cx + fx, ey = fyy, n = Math.max(2, Math.ceil(Math.hypot(ex - sx, ey - sy) / 1.5));
+      for (let i = 0; i <= n; i++) { const u = i / n, w = Math.max(5, Math.round(7 + (sz - 8) * u * .6)); const c = suit(.1 + .3 * u); R(sx + (ex - sx) * u - w / 2, sy + (ey - sy) * u - w / 2, w, w, c); R(sx + (ex - sx) * u - w / 2, sy + (ey - sy) * u - w / 2, 1, w, shade(c, 1.2)); }
+      R(ex - sz / 2, ey - sz / 2, sz, sz, SK); R(ex - sz / 2, ey - sz / 2, sz, 2, SKl); R(ex - sz / 2, ey + sz / 2 - 2, sz, 2, SKd); R(ex + sz / 2 - 2, ey - sz / 2, 2, sz, SKd);
+      for (let k = 1; k < 3; k++) R(ex - sz / 2 + Math.round(k * sz / 3), ey - sz / 2 + 1, 1, Math.max(2, sz / 3), SKd);
+      R(ex - sz / 2, ey - sz / 2, sz, 1, '#7a4a10'); R(ex - sz / 2, ey + sz / 2, sz, 1, '#7a4a10');
+    }
+    T = prev;
+    if (hurt > .05) { gr.save(); gr.globalCompositeOperation = 'source-atop'; gr.fillStyle = 'rgba(255,255,255,' + Math.min(.85, hurt * 1.1).toFixed(3) + ')'; gr.fillRect(0, 0, LW, LH); gr.restore(); }
+    ctx.drawImage(lr, 0, 0, LW * PIX, LH * PIX);
+  }
+
+  // ---------- Reglas (las mismas del juego) ----------
+  const MOLE_HP = 3, MOLE_DAMAGE = 0.5, LIFE_MAX = 6;
+  // Arma: ?arma=puno (por defecto) | espada | pico   y   ?bono=0.5 (bonus de la herramienta, como toolBonus() del juego)
+  // Daño base del juego: manos 0,5 · pico 1 · espada 1,5 (la espada y el pico suman el bonus)
+  const QA = new URLSearchParams(location.search).get('arma');
+  let ARMA = 'puno';   // solo con los puños
+  let BONO = ARMA === 'puno' ? 0 : (parseFloat(new URLSearchParams(location.search).get('bono')) || 0);
+  const DANOS = { puno: 0.5, pico: 1, espada: 1.5 };
+  let DANO = 0.5;   // cada golpe acertado quita 0,5
+  // Modo incrustado (?emb=1): dentro del mapa. Avisa al mapa de cada golpe / daño / final y recibe el estado real (vida, vida del topo, arma).
+  const EMB = false;   // aquí no se usa el canal del combate contra el topo
+  const emb = window.parent !== window;
+  const avisar = (t, extra) => { if (EMB) { try { parent.postMessage(Object.assign({ juego: 'combate', t }, extra || {}), '*'); } catch (e) {} } };
+  const HP_INI = 6;
+  const fmt = v => String(v).replace('.', ',');
+  const QS = new URLSearchParams(location.search);
+  const VIDA_INI = 6;
+  // ---------- Minijuego de precisión ----------
+  const ARC_MIN = 0.16 * Math.PI, ARC_MAX = 0.84 * Math.PI, ANCHO0 = 0.15 * Math.PI;
+  const SHRINK_MS = 3000, ANG_SPEED = 4.10, TOL = 0.015, DEBOUNCE = 80;
+  const S = { hp: HP_INI, vida: VIDA_INI, ini: 6, iniRiv: 6, rname: '', rc1: '#3b82f6', rv: null, fase: 'idle', ang: ARC_MAX, dir: -1, centro: 0, ancho: ANCHO0, ms: 0, anim: null, last: 0, lastIn: 0, fin: null, res: null, msgs: [], sparks: [], shake: -9, golpeado: -9, hshake: [], frag: [], hpPrev: null, tocado: false, mano: 1, zarpa: -1 };
+  window.__combate = S;
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+
+
+  // ---------- Sonido (sintetizado con WebAudio, sin archivos) ----------
   let AC = null, NB = null;
   const aud = () => { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; };
   function tono(f0, f1, dur, tipo, vol, delay) {
@@ -90,271 +396,347 @@
     gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
     o.connect(gn); gn.connect(a.destination); o.start(t); o.stop(t + dur + .03);
   }
-  function ruido(dur, f0, f1, vol, delay) {
+  function ruido(dur, f0, f1, vol, delay, q) {
     const a = aud(); if (!a) return; const t = a.currentTime + (delay || 0);
     if (!NB) { NB = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const src = a.createBufferSource(); src.buffer = NB; src.loop = true;
-    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q || 1.2;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
     const gn = a.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
     src.connect(f); f.connect(gn); gn.connect(a.destination); src.start(t); src.stop(t + dur + .03);
   }
   const SND = {
-    swing: () => ruido(.18, 1800, 500, .22),
-    golpe: () => { tono(140, 40, .22, 'sine', .7); ruido(.1, 1200, 200, .35); },
-    bloqueo: () => { tono(1250, 1180, .3, 'triangle', .14); tono(1870, 1830, .2, 'sine', .08); ruido(.05, 4500, 4500, .22); },
-    tic: () => tono(900, 900, .04, 'square', .05),
-    ganar: () => { [523, 659, 784, 1046].forEach((f, i) => tono(f, f, .16, 'square', .08, i * .11)); },
-    perder: () => { [392, 330, 262, 196].forEach((f, i) => tono(f, f * .98, .2, 'triangle', .1, i * .13)); }
+    swing:   () => ARMA === 'espada' ? (ruido(.16, 2500, 6000, .3, 0, 2.5), tono(1400, 2600, .12, 'sine', .05)) : ARMA === 'pico' ? (ruido(.28, 220, 700, .4, 0, .8), tono(120, 70, .25, 'sine', .15)) : ruido(.2, 500, 2000, .28),
+    golpe:   () => {
+      if (ARMA === 'espada') { ruido(.12, 5000, 1500, .45, 0, 2); tono(2200, 1200, .22, 'triangle', .1); tono(220, 90, .14, 'sine', .5); }
+      else if (ARMA === 'pico') { tono(110, 32, .35, 'sine', 1); ruido(.16, 1400, 150, .6); tono(90, 40, .28, 'square', .12); tono(2400, 1800, .1, 'triangle', .06); }
+      else { tono(160, 45, .2, 'sine', .8); ruido(.1, 1800, 300, .45); }
+    },
+    chillido:() => { tono(900, 1600, .1, 'square', .07); tono(1600, 700, .16, 'square', .06, .1); },
+    bloqueo: () => { if (ARMA !== 'puno') { tono(1250, 1200, .45, 'triangle', .16); tono(1870, 1830, .3, 'sine', .09); ruido(.06, 4500, 4500, .3); } tono(520, 360, .1, 'square', .13); tono(800, 600, .08, 'triangle', .12, .02); ruido(.05, 3500, 3500, .2); },
+    // tres garras: tres cortes secos y agudos, uno tras otro, más un raspón grave
+    zarpazo: () => { [0, .05, .1].forEach((d, i) => { ruido(.11, 6500 - i * 700, 2600, .3, d, 6); tono(2400 - i * 300, 900, .08, 'sawtooth', .035, d); }); ruido(.22, 900, 250, .22, .08, 1.5); },
+    dano:    () => { tono(120, 40, .32, 'sine', .9); ruido(.14, 1000, 200, .45); tono(300, 150, .18, 'square', .06, .02); },
+    muerte:  () => { tono(700, 90, .6, 'square', .1); ruido(.4, 900, 120, .2, .1); },
+    victoria:() => [392, 494, 587, 784].forEach((f, i) => tono(f, f, .22, 'triangle', .22, i * .12)),
+    derrota: () => { tono(300, 70, .9, 'sawtooth', .22); tono(220, 50, 1, 'square', .1, .15); }
   };
 
-  // ---------- Dibujo pixel art ----------
-  function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
-  let bg = null;
-  function buildBg() {
-    bg = document.createElement('canvas'); bg.width = LW; bg.height = LH;
-    const b = bg.getContext('2d');
-    b.fillStyle = '#120d0a'; b.fillRect(0, 0, LW, LH);
-    for (let y = 0; y < LH; y += 6) for (let x = -((y / 6) % 2) * 7; x < LW; x += 14) {
-      b.fillStyle = ((x * 7 + y * 3) & 8) ? '#1a120e' : '#17100c'; b.fillRect(x, y, 13, 5);
-    }
-    const gr = b.createLinearGradient(0, 0, 0, LH * 0.75);
-    gr.addColorStop(0, 'rgba(255,214,150,.20)'); gr.addColorStop(1, 'rgba(255,196,130,0)');
-    b.fillStyle = gr; b.beginPath(); b.moveTo(LW / 2 - 8, 0); b.lineTo(LW / 2 + 8, 0); b.lineTo(LW / 2 + 60, LH * 0.75); b.lineTo(LW / 2 - 60, LH * 0.75); b.closePath(); b.fill();
-    // suelo de la mina
-    const gy = Math.floor(LH * 0.72);
-    b.fillStyle = '#3a2412'; b.fillRect(0, gy, LW, LH - gy);
-    b.fillStyle = '#5a3a1e'; b.fillRect(0, gy, LW, 2);
-    for (let i = 0; i < LW; i += 7) { b.fillStyle = (i * 13) % 3 ? '#2d1a0c' : '#4a2f18'; b.fillRect(i, gy + 3 + (i * 5) % 9, 3, 1); }
-    b.fillStyle = '#1a0f07'; b.fillRect(0, gy + 14, LW, LH);
-    const vg = b.createRadialGradient(LW / 2, LH * 0.55, 10, LW / 2, LH * 0.55, Math.max(LW, LH) * 0.7);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)');
-    b.fillStyle = vg; b.fillRect(0, 0, LW, LH);
+  function nuevaRonda() {
+    const h = ANCHO0 / 2;
+    S.centro = ARC_MIN + h + Math.random() * (ARC_MAX - ARC_MIN - ANCHO0);
+    S.ancho = ANCHO0; S.ms = 0; S.fase = 'apuntar'; S.anim = null; S.res = null;
   }
-  function resize() {
-    cv.width = innerWidth; cv.height = innerHeight;
-    LW = Math.ceil(innerWidth / PIX); LH = Math.ceil(innerHeight / PIX);
-    lo.width = LW; lo.height = LH; buildBg();
+  function reiniciar() { S.hp = HP_INI; S.vida = VIDA_INI; S.fin = null; S.msgs = []; S.sparks = []; nuevaRonda(); }
+  const MIN_VIDA = 0.5;
+  function golpear(tSeg) {
+    if (S.fase !== 'apuntar') return;
+    const h = S.ancho / 2;
+    const ok = S.ancho > 0 && S.ang >= S.centro - h - TOL && S.ang <= S.centro + h + TOL;
+    S.res = ok ? 'ok' : 'mal';
+    if (M) { M.seqYo++; if (M.modo === 'online') send({ t: 'pulso', n: 10 + M.seqYo * 2 + (ok ? 1 : 0) }); }
+    S.fase = 'anim'; S.anim = { tipo: ok ? 'acierto' : 'fallo', t0: tSeg, mano: S.mano, zarpa: S.zarpa }; S.mano = -S.mano; S.zarpa = -S.zarpa;   // alterna mano derecha / izquierda
   }
+  function entrada(e) {
+    if (e && e.target && e.target.closest && e.target.closest('.overlay.on')) return;
+    if (e && e.preventDefault) e.preventDefault();
+    const n = performance.now(); if (n - S.lastIn < DEBOUNCE) return; S.lastIn = n;
+    S.tocado = true; aud();
+    if (!M || S.fin || S.fase !== 'apuntar') return;
+    golpear(n / 1000);
+  }
+  addEventListener('pointerdown', entrada);
+  addEventListener('keydown', e => { if ((e.code === 'Space' || e.key === ' ') && !e.repeat) entrada(e); });
+  const msg = (txt, color, x, y, dur) => S.msgs.push({ txt, color, x, y, t0: performance.now() / 1000, dur: dur || 1.1 });
+  function chispas(x, y, n, col) { const t0 = performance.now() / 1000; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 90 + Math.random() * 190; S.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t0, col }); } }
+  function terminar(tipo) { SND[tipo](); S.fase = 'fin'; S.fin = { tipo, t: performance.now() }; finPartida(tipo === 'victoria'); }
 
-  // Luchador: sprite de 24x24 celdas (cuerpo en las columnas 4-11; "adelante" = +x). dir > 0 mira a la derecha.
-  const hexRGB = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-  const mez = (c1, c2, k) => { const A = hexRGB(c1), B = hexRGB(c2); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',') + ')'; };
-  const SW = 24, SH = 24;
-  function armarLuchador(c1, c2, p) {
-    const grid = []; for (let y = 0; y < SH; y++) grid.push(new Array(SW).fill(null));
-    const P = (x, y, c) => { if (x >= 0 && x < SW && y >= 0 && y < SH) grid[y][x] = c; };
-    const t1 = c1 || '#475569', t2 = c2 || t1, by = p.bob || 0, piel = '#fcd9b0';
-    const sl = k => mez(t1, t2, k);
-    // casco
-    for (let x = 5; x <= 10; x++) P(x, 1 + by, '#eab308');
-    for (let x = 4; x <= 11; x++) P(x, 2 + by, '#eab308');
-    for (let x = 3; x <= 12; x++) { P(x, 3 + by, '#eab308'); P(x, 4 + by, '#ca8a04'); }
-    P(7, 1 + by, '#fff7b0'); P(8, 1 + by, '#fff7b0'); P(7, 2 + by, '#fde047'); P(8, 2 + by, '#fde047'); P(5, 2 + by, '#fde047'); P(4, 3 + by, '#fde047');
-    // cara
-    for (let y = 5; y <= 8; y++) for (let x = 4; x <= 11; x++) P(x, y + by, piel);
-    for (let y = 5; y <= 8; y++) P(4, y + by, '#e8bf90');
-    const ojo = p.arma === 'golpeado' ? '#c08a5a' : '#2a1608';
-    P(8, 6 + by, ojo); P(10, 6 + by, ojo); P(5, 6 + by, ojo);
-    P(8, 8 + by, p.arma === 'golpeado' ? '#7a3a22' : '#c08a5a'); P(9, 8 + by, p.arma === 'golpeado' ? '#7a3a22' : '#c08a5a');
-    // torso
-    for (let i = 0; i < 7; i++) for (let x = 4; x <= 11; x++) P(x, 9 + i + (i < 5 ? by : 0), sl(i / 6));
-    for (let x = 4; x <= 11; x++) P(x, 14 + by, '#5a3a1e'); P(7, 14 + by, '#fde047'); P(8, 14 + by, '#fde047');
-    // brazo de atrás (siempre abajo)
-    for (let i = 0; i < 6; i++) { P(2, 9 + i + by, sl(i / 6)); P(3, 9 + i + by, sl(i / 6)); }
-    P(2, 15 + by, piel); P(3, 15 + by, piel);
-    // brazo de adelante
-    const a = p.arma;
-    if (a === 'golpe') {            // puño estirado hacia el rival
-      const L = Math.max(1, Math.round(7 * (p.ext || 1)));
-      for (let k = 0; k < L; k++) { P(12 + k, 9 + by, sl(.1)); P(12 + k, 10 + by, sl(.2)); }
-      for (let yy = 8; yy <= 11; yy++) for (let xx = 12 + L; xx <= 14 + L; xx++) P(xx, yy + by, piel);
-      P(12 + L, 8 + by, '#e8bf90'); P(12 + L, 11 + by, '#c9966a');
-    } else if (a === 'guardia') {   // antebrazos cruzados delante de la cara
-      for (let yy = 4; yy <= 11; yy++) { P(12, yy + by, sl(.1)); P(13, yy + by, sl(.2)); }
-      for (let yy = 3; yy <= 6; yy++) for (let xx = 12; xx <= 14; xx++) P(xx, yy + by, piel);
-      P(14, 7 + by, '#e8bf90');
-    } else if (a === 'victoria') {
-      for (let yy = 4; yy <= 9; yy++) { P(13, yy + by, sl(.1)); P(12, yy + 1 + by, sl(.1)); }
-      P(13, 3 + by, piel); P(13, 2 + by, piel); P(14, 3 + by, piel); P(14, 2 + by, piel);
-    } else {                        // reposo / golpeado
-      for (let i = 0; i < 6; i++) { P(12, 9 + i + by, sl(i / 6)); P(13, 9 + i + by, sl(i / 6)); }
-      P(12, 15 + by, piel); P(13, 15 + by, piel);
+  // Puño del minero (capa aparte, se dibuja por encima del topo). q: 0 = reposo, 1 = golpe completo, <0 = tomar impulso.
+  function drawPuno(cx, wy, bob, q, tx, ty, sd) {
+    T = g2;
+    const SK = '#f0b020', SKl = '#ffd24d', SKd = '#c98a10';
+    const top = wy - 36 + bob, sx = cx + sd * 17, sy = top + 9, rx = cx + sd * 27, ry = wy - 6;
+    const qq = Math.max(0, q), f = 1 - .5 * qq;                    // al alejarse de la cámara, el puño se encoge
+    const hx = rx + (tx - rx) * q, hy = ry + (ty - ry) * q;
+    const n = Math.max(2, Math.ceil(Math.hypot(hx - sx, hy - sy)));
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, px = sx + (hx - sx) * u, py = sy + (hy - sy) * u, w = Math.max(4, Math.round(12 * (1 - .45 * u * qq)));
+      const c = u > 0.88 ? SK : trajeEn(0.15 + 0.5 * u);
+      R(px - w / 2, py - w / 2, w, w, c);
+      const e2 = Math.max(1, Math.round(w / 6));
+      R(px - w / 2, py - w / 2, e2, w, shade(c, 1.2)); R(px + w / 2 - e2, py - w / 2, e2, w, shade(c, .72));
     }
-    // piernas y botas
-    for (let y = 16; y <= 20; y++) for (const x of [4, 5, 6, 9, 10, 11]) P(x, y, '#3a2412');
-    for (const x of [3, 4, 5, 6, 9, 10, 11, 12]) P(x, 21, '#2a1608');
-    // contorno
-    const out = grid.map(r => r.slice());
-    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) if (!grid[y][x]) {
-      if ((y > 0 && grid[y - 1][x]) || (y < SH - 1 && grid[y + 1][x]) || (x > 0 && grid[y][x - 1]) || (x < SW - 1 && grid[y][x + 1])) out[y][x] = '#1a0f07';
-    }
-    return out;
-  }
-  function dibujaLuchador(cx, gy, sc, c1, c2, dir, p, blanco) {
-    const grid = armarLuchador(c1, c2, p);
-    const ox = Math.round(cx - (SW / 2) * sc + (p.dx || 0) * sc * dir), oy = Math.round(gy - 22 * sc);
-    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
-      const c = grid[y][x]; if (!c) continue;
-      const xx = dir > 0 ? x : SW - 1 - x;
-      rect(ox + xx * sc, oy + y * sc, sc, sc, blanco ? '#fff4e0' : c);
-    }
-    rect(cx - 12 * sc * .55, gy + 1, 24 * sc * .55, 2, 'rgba(0,0,0,.4)');
-  }
-
-  // Corazones pequeños (5x5): lleno / medio / vacío
-  const HRT = ['01010', '11111', '11111', '01110', '00100'];
-  function dibujaCorazones(x, y, medios, total, alDerecha) {
-    const n = Math.ceil(total / 2), w = n * 6 - 1, x0 = alDerecha ? x - w : x;
-    for (let i = 0; i < n; i++) {
-      const rest = medios - i * 2, st = rest >= 2 ? 2 : (rest === 1 ? 1 : 0);
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
-        if (HRT[r][c] !== '1') continue;
-        const lleno = st === 2 || (st === 1 && c <= 2);
-        rect(x0 + i * 6 + c, y + r, 1, 1, lleno ? (r === 1 && c < 2 ? '#fda4af' : (c > 2 ? '#be123c' : '#f43f5e')) : '#2f2018');
+    if (ARMA !== 'puno') {                                  // herramienta en la mano: gira desde atrás hacia el topo mientras el brazo avanza
+      const sw = Math.max(0, Math.min(1, (q + .12) / .95)), ang = (1 - sw) * 1.3 * sd, vx = Math.sin(ang), vy = -Math.cos(ang);
+      const Lt = (ARMA === 'espada' ? 34 : 28) * f, put = (d, w, c, off) => { const o = off || 0; R(hx + vx * d - w / 2 - vy * o, hy + vy * d - w / 2 + vx * o, w, w, c); };
+      const mw = Math.max(2, Math.round(3 * f));
+      if (ARMA === 'espada') {
+        for (let d = 2; d < 9 * f; d += 1) put(d, mw, '#6b4423');                            // empuñadura
+        for (let o = -5; o <= 5; o++) put(9 * f, Math.max(2, mw - 1), o % 3 ? '#c9963e' : '#fde68a', o * f);   // guarda
+        for (let d = 10 * f; d < Lt; d += 1) { const u = (d - 10 * f) / (Lt - 10 * f), w = Math.max(2, Math.round(6 * f * (1 - u * .7))); put(d, w, u > .1 ? '#d1d5db' : '#9ca3af'); put(d, Math.max(1, Math.round(w / 3)), '#f8fafc', -w * .25); }
+      } else {
+        for (let d = 2; d < Lt; d += 1) { put(d, mw, '#7a4a22'); put(d, 1, '#a8682e', -1); }                // mango
+        for (let o = -9; o <= 9; o++) { const cur = Math.abs(o) * Math.abs(o) / 40; put(Lt - cur * f, Math.max(3, Math.round(5 * f)), Math.abs(o) > 6 ? '#e5e7eb' : '#9ca3af', o * f); }   // cabeza de pico
+        put(Lt, Math.round(6 * f), '#6b7280', 0);
       }
     }
+    const fw = Math.round(16 * f), fh = Math.round(14 * f), t3 = Math.max(1, Math.round(3 * f));
+    R(hx - fw / 2, hy - fh / 2, fw, fh, SK); R(hx - fw / 2, hy - fh / 2, fw, t3, SKl); R(hx - fw / 2, hy + fh / 2 - t3, fw, t3, SKd); R(hx + fw / 2 - t3, hy - fh / 2, t3, fh, SKd);
+    for (let k = 0; k < 3; k++) R(hx - fw / 2 + Math.round((3 + k * 5) * f), hy - fh / 2 + Math.round(f), 1, Math.max(2, Math.round(5 * f)), SKd);
+    R(hx - fw / 2, hy - fh / 2, fw, 1, '#7a4a10'); R(hx - fw / 2, hy + fh / 2, fw, 1, '#7a4a10');
+    T = g;
   }
 
-  // ---------- Partida ----------
-  const colorDe = s => ['#3b82f6', '#22c55e', '#a855f7', '#f97316', '#14b8a6', '#ec4899', '#eab308'][[...String(s)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7];
-  function nuevaPartida(modo, vYo, vRiv, primero) {
-    M = { modo, hp: [vYo, vRiv], ini: [vYo, vRiv], turno: primero ? 'yo' : 'rival', seqYo: 0, seqRiv: 0, fase: 'espera', anim: null, cola: [], barra: null,
-          t0: performance.now(), tFase: performance.now(), fin: null, finEnviado: false, cpuAt: 0, rivalName: '' };
-    S.parts = []; S.fx = null; S.finShown = false; S.danoEnviado = false;
+  // ---------- Corazón pixel art (9x8) ----------
+  const HEART = ['011000110', '111101111', '111111111', '111111111', '011111110', '001111100', '000111000', '000010000'].map(r => r.split('').map(Number));
+  function heartCol(r, c) { return r === 1 && (c === 1 || c === 2) ? '#fecaca' : r === 2 && c === 1 ? '#fca5a5' : r >= 5 ? '#b91c1c' : (c >= 6 ? '#dc2626' : '#ef4444'); }
+  // estado: 2 = lleno, 1 = medio (mitad izquierda), 0 = vacío
+  function dibujaCorazon(x, y, px, estado) {
+    ctx.fillStyle = '#1a0f06';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) if (HEART[r][c]) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) ctx.fillRect(x + c * px + dx * Math.max(1, px / 3), y + r * px + dy * Math.max(1, px / 3), px, px);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
+      if (!HEART[r][c]) continue;
+      const lleno = estado === 2 || (estado === 1 && c <= 4);
+      ctx.fillStyle = lleno ? heartCol(r, c) : (r === 1 && c < 4 ? '#4a2a22' : '#3a1d17');
+      ctx.fillRect(x + c * px, y + r * px, px, px);
+    }
   }
-  function iniciarTurno() {
+
+  function resize() {
+    W = cv.width = innerWidth; H = cv.height = innerHeight; mc.width = W; mc.height = H;
+    LW = Math.ceil(W / PIX); LH = Math.ceil(H / PIX);
+    lo.width = LW; lo.height = LH + 48; lb.width = LW; lb.height = LH; lo2.width = LW; lo2.height = LH + 48; buildBg();
+  }
+
+  const FONT = 'ui-monospace, Menlo, Consolas, monospace';
+  function texto(txt, x, y, px, col, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.font = '900 ' + px + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, px * 0.22); ctx.strokeStyle = '#1a0f06'; ctx.strokeText(txt, x, y);
+    ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.restore();
+  }
+  function barra(x, y, w, h, frac, col) {
+    ctx.fillStyle = '#1a0f06'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    ctx.fillStyle = '#4a2f18'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = col; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), h);
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), Math.max(1, h * 0.28));
+  }
+
+  function frame(now) {
+    uiTick(now);
+    const t = now / 1000, dt = Math.min(0.05, Math.max(0, (now - (S.last || now)) / 1000)); S.last = now;
+    const horizon = Math.round(LH * 0.30), moleFoot = Math.round(LH * 0.64);
+    const s = Math.min(W / 160, H / 300) * 1.75;
+    const mx = W * 0.64, myy = moleFoot * PIX - 27 * s;
+
+    // ---- lógica ----
+    let fxE = -1, fxSd = 1, q = 0, Lm = 0, hurt = 0, dead = 0, mhit = 0, rBlock = 0, rAtk = 0, rFist = 0, rK = 0;
+    if (S.fase === 'apuntar') {
+      S.ang += S.dir * ANG_SPEED * dt;
+      if (S.ang <= ARC_MIN) { S.ang = ARC_MIN; S.dir = 1; } else if (S.ang >= ARC_MAX) { S.ang = ARC_MAX; S.dir = -1; }
+      S.ms += dt * 1000; S.ancho = ANCHO0 * Math.max(0, 1 - S.ms / SHRINK_MS);
+      if (S.ancho <= 0) golpear(t);
+    } else if (S.fase === 'anim') {
+      const A = S.anim, e = S.fijo != null ? S.fijo : t - A.t0;
+      if (A.tipo === 'acierto') {
+        q = e < .12 ? -.12 * ease(e / .12) : e < .30 ? -.12 + 1.07 * ease((e - .12) / .18) : e < .42 ? .95 : .95 * (1 - ease((e - .42) / .3));
+        Lm = e < .30 ? ease((e - .02) / .28) : e < .42 ? 1 : 1 - ease((e - .42) / .38);
+        if (e >= .14 && !A.sw) { A.sw = true; SND.swing(); }
+        if (e >= .30 && !A.ap) { A.ap = true; SND.golpe(); SND.chillido(); S.hp = Math.max(MIN_VIDA, S.hp - DANO); S.shake = t; chispas(mx, myy - 10 * s, 14, '#fde047'); msg('-' + fmt(DANO), '#fde047', mx + 14 * s, myy - 22 * s); }
+        fxE = e; fxSd = A.mano;
+        hurt = e > .3 ? Math.max(0, 1 - (e - .3) / .5) : 0;
+        if (e >= 1.0) finTurnoMio();
+      } else {
+        q = e < .12 ? -.12 * ease(e / .12) : e < .30 ? -.12 + .92 * ease((e - .12) / .18) : e < .5 ? .8 : e < .8 ? .8 * (1 - ease((e - .5) / .3)) : 0;
+        Lm = e < .30 ? ease((e - .02) / .28) : e < .5 ? 1 : e < .85 ? 1 - ease((e - .5) / .35) : 0;
+        rBlock = e < .1 ? 0 : e < .25 ? ease((e - .1) / .15) : e < 1.0 ? 1 : e < 1.15 ? 1 - ease((e - 1.0) / .15) : 0;
+        if (e >= .14 && !A.sw) { A.sw = true; SND.swing(); }
+        if (e >= .3 && !A.m1) { A.m1 = true; SND.bloqueo(); S.shake = t - .05; chispas(mx, myy - 10 * s, 8, '#bfdbfe'); msg('¡BLOQUEADO!', '#bfdbfe', W / 2, H * 0.30, 1.3); }
+        if (e >= 1.15) finTurnoMio();
+      }
+    } else if (S.fase === 'rival') {
+      const R = S.rv;
+      if (!R.go) {
+        if (M && M.modo === 'cpu' && t >= R.cpuAt) { R.hit = Math.random() < .5; R.go = true; R.t0 = t; }
+        else if (M && M.modo === 'online' && M.cola.length) { R.hit = M.cola.shift(); M.seqRiv++; R.go = true; R.t0 = t; }
+        else if (M && M.modo === 'online' && t - R.espera > 16 && !M.fin) { rivalAbandona(); }
+      }
+      if (R.go) {
+        const r = t - R.t0;
+        rAtk = r < .35 ? r / .35 : r < .5 ? 1 + (r - .35) / .15 : r < .9 ? 2 : r < 1.2 ? 2 * (1 - ease((r - .9) / .3)) : 0;
+        rFist = r < .35 ? 0 : r < .5 ? (r - .35) / .15 : r < .9 ? 1 : r < 1.2 ? 1 - ease((r - .9) / .3) : 0;
+        if (r >= .35 && !R.sw) { R.sw = true; SND.swing(); }
+        if (r >= .5 && !R.ap) {
+          R.ap = true;
+          if (R.hit) { SND.dano(); S.vida = Math.max(MIN_VIDA, S.vida - DANO); S.golpeado = t; S.shake = t; msg('-' + fmt(DANO), '#f87171', W * 0.28, H * 0.62, 1.2); }
+          else { SND.bloqueo(); S.shake = t - .1; chispas(W * 0.3, H * 0.62, 8, '#bfdbfe'); msg('¡BLOQUEADO!', '#bfdbfe', W / 2, H * 0.30, 1.3); }
+        }
+        mhit = R.hit && r >= .5 && r < .95 ? 1 - (r - .5) / .45 : 0;
+        if (r >= 1.3) finTurnoRival();
+      }
+    }
+    if (S.fin && S.fin.tipo === 'victoria') dead = 1; else if (S.fin) rK = 1;
+    const rPose = { block: rBlock, atk: rAtk, fist: rFist, dead, K: rK };
+    const shk = t - S.shake < .3 ? (1 - (t - S.shake) / .3) : 0;
+    const amp = ARMA === 'pico' ? 18 : 10, sx = (Math.random() - .5) * amp * shk, sy = (Math.random() - .5) * amp * shk;
+    const mShake = Math.round((Math.random() - .5) * 3 * mhit);
+
+    // ---- capa pixelada: pared, suelo, minero ----
+    const cx0 = Math.round(LW * 0.31), cx = cx0 + mShake, wy = LH + 3;
+    // al acercarse al topo el minero avanza en diagonal (arriba y un poco a la derecha), se achica y deja ver más cuerpo
+    const K = 1 - .17 * Lm, DX = 20 * Lm, DY = -100 * Lm, PVX = cx0 * PIX;
+    const aPant = (lx, ly) => [PVX + DX + (lx - PVX) * K, H + DY + (ly - H) * K];
+    g.clearRect(0, 0, LW, LH + 48); g2.clearRect(0, 0, LW, LH + 48); gB.drawImage(bg, 0, 0);
+    const lp = aPant(cx0 * PIX, ((LH + 3) - 36 - 24 - 10) * PIX), lampY0 = lp[1] / PIX, lampX0 = lp[0] / PIX, mxL = Math.round(LW * 0.7), myL = moleFoot - 14;
+    const gb = gB.createLinearGradient(lampX0, lampY0, mxL, myL);
+    gb.addColorStop(0, 'rgba(255,244,170,.34)'); gb.addColorStop(1, 'rgba(255,244,170,.06)');
+    gB.fillStyle = gb; gB.beginPath(); gB.moveTo(lampX0 - 3, lampY0); gB.lineTo(lampX0 + 3, lampY0 + 1);
+    gB.lineTo(mxL + 20, myL + 16); gB.lineTo(mxL - 18, myL - 18); gB.closePath(); gB.fill();
+    const bob = Math.sin(t * 2.2) > 0.2 ? 1 : 0;
+    const mano = S.anim ? S.anim.mano : 1;
+    drawMinero(cx, wy, bob, q !== 0 ? mano : 0);
+    if (q !== 0) { const tl = [(PVX + ((mx - 4) - PVX - DX) / K) / PIX, (H + ((myy - 9 * s) - H - DY) / K) / PIX]; drawPuno(cx, wy, bob, q, tl[0], tl[1], mano); }
+
+    // ---- escena principal ----
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0b0603'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(sx, sy);
+    ctx.drawImage(lb, 0, 0, LW * PIX, LH * PIX);
+    const halo = ctx.createRadialGradient(mx, myy, 6, mx, myy, 60 * s);
+    halo.addColorStop(0, 'rgba(255,240,170,.20)'); halo.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = halo; ctx.fillRect(mx - 70 * s, myy - 70 * s, 140 * s, 140 * s);
+    // rival (minero de frente), dibujado en una capa pixelada propia
+    const px = mx - W * .06 * rFist, py = myy;
+    drawRival(px, py, s, t, rPose, hurt);
+    ctx.save(); ctx.translate(PVX + DX, H + DY); ctx.scale(K, K); ctx.translate(-PVX, -H);
+    ctx.drawImage(lo2, 0, 0, LW * PIX, (LH + 48) * PIX);   // el brazo que golpea queda detrás del cuerpo del minero
+    ctx.drawImage(lo, 0, 0, LW * PIX, (LH + 48) * PIX);    // el minero va por delante del topo
+    ctx.restore();
+    ctx.restore();
+    if (mhit > 0) { ctx.fillStyle = 'rgba(200,20,20,' + (0.38 * mhit).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    // chispas
+    S.sparks = S.sparks.filter(p => t - p.t0 < .55);
+    for (const p of S.sparks) { const u = t - p.t0; ctx.globalAlpha = 1 - u / .55; ctx.fillStyle = p.col; ctx.fillRect(p.x + p.vx * u, p.y + p.vy * u + 300 * u * u, 5, 5); }
+    ctx.globalAlpha = 1;
+
+    // ---- Vida del topo: corazones pixel art (cada corazón = 1 de vida, y se rompen por mitades) ----
+    const hpx = Math.max(4, Math.round(W * .0115)), hw = 9 * hpx, hgap = hpx * 2, hh = 8 * hpx;
+    const NH = M ? Math.max(1, Math.ceil(S.iniRiv)) : 0, hx0 = Math.round(mx - (NH * hw + (NH - 1) * hgap) / 2), hy0 = Math.round(myy - 31 * s - hh - 8);
+    if (S.hpPrev == null) S.hpPrev = S.hp;
+    if (S.hp < S.hpPrev) {                           // se perdió vida: romper las mitades perdidas
+      for (let k = Math.round(S.hp * 2); k < Math.round(S.hpPrev * 2); k++) {
+        const hi = Math.floor(k / 2), der = k % 2 === 1, x0 = hx0 + hi * (hw + hgap);
+        S.hshake[hi] = t;
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
+          if (!HEART[r][c] || (der ? c < 5 : c > 4)) continue;
+          S.frag.push({ x: x0 + c * hpx, y: hy0 + r * hpx, vx: (c - 4) * 22 + (Math.random() - .5) * 70 + (der ? 25 : -25), vy: -90 - Math.random() * 130, col: heartCol(r, c), t0: t, sz: hpx });
+        }
+      }
+    }
+    S.hpPrev = S.hp;
+    for (let i = 0; i < NH; i++) {
+      const v = S.hp - i, sh = t - (S.hshake[i] || -9) < .35 ? (Math.random() - .5) * 5 * (1 - (t - S.hshake[i]) / .35) : 0;
+      dibujaCorazon(hx0 + i * (hw + hgap) + sh, hy0, hpx, v >= 1 ? 2 : v >= .5 ? 1 : 0);
+    }
+    S.frag = S.frag.filter(f => t - f.t0 < .75);
+    for (const f of S.frag) { const u = t - f.t0; ctx.globalAlpha = Math.max(0, 1 - u / .75); ctx.fillStyle = u < .07 ? '#fff' : f.col; ctx.fillRect(Math.round(f.x + f.vx * u), Math.round(f.y + f.vy * u + 620 * u * u), f.sz, f.sz); }
+    ctx.globalAlpha = 1;
+
+    if (M) {
+      const mpx = Math.max(3, Math.round(hpx * .62)), mw = 9 * mpx, mg = mpx * 1.6, n2 = Math.max(1, Math.ceil(S.ini));
+      const mx0 = Math.round(W - 10 - (n2 * mw + (n2 - 1) * mg)), my0 = Math.round(H - 8 * mpx - 12);
+      for (let i = 0; i < n2; i++) { const v = S.vida - i; dibujaCorazon(mx0 + i * (mw + mg), my0, mpx, v >= 1 ? 2 : v >= .5 ? 1 : 0); }
+      texto('TÚ', mx0 + (n2 * mw + (n2 - 1) * mg) / 2, my0 - 12, Math.max(11, W * .033), '#fbbf24');
+      texto(S.rname, mx, hy0 - 14, Math.max(11, W * .036), '#bfdbfe');
+    }
+
+    // ---- barra de precisión (pixel art), arriba del todo para no tapar al topo ni sus corazones ----
+    const apx = hpx, arx = Math.min(W * .44, 420);
+    const hyBase = Math.round(myy - 31 * s - hh - 6) - 18;
+    const ary = Math.max(18, Math.min(H * .2, arx * .45, (hyBase - 18 - 3 * apx - 30) / .52));
+    const acx = W / 2, acy = 18 - .48 * ary;
+    const celda = (v) => Math.round(v / apx) * apx;
+    const brocha = (set, x, y, r) => { const cx0 = Math.round(x / apx), cy0 = Math.round(y / apx); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + .6) set.set((cx0 + dx) + ',' + (cy0 + dy), [cx0 + dx, cy0 + dy]); };
+    const pintar = (set, col) => { ctx.fillStyle = col; for (const [cx1, cy1] of set.values()) ctx.fillRect(cx1 * apx, cy1 * apx, apx, apx); };
+    const trazo = (a0, a1, r, tipo) => { const st = new Map(); for (let an = a0; an <= a1 + 1e-6; an += .004) brocha(st, acx + arx * Math.cos(an), acy + ary * Math.sin(an), r); return st; };
+    const clave = W + 'x' + H + 'x' + Math.round(ary);
+    if (S.trackKey !== clave) {               // la pista (madera) no cambia: se dibuja una vez en un lienzo aparte
+      S.trackKey = clave;
+      const tc = document.createElement('canvas'); tc.width = W; tc.height = Math.ceil(acy + ary + 6 * apx); S.track = tc;
+      const prev = ctx; ctx = tc.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      pintar(trazo(ARC_MIN, ARC_MAX, 3), '#1a0f06');
+      const mad = trazo(ARC_MIN, ARC_MAX, 2);
+      for (const [cx1, cy1] of mad.values()) { ctx.fillStyle = (cy1 * apx + apx / 2 < acy + ary * Math.sin(Math.atan2((cy1 * apx - acy) / ary, (cx1 * apx - acx) / arx)) - apx * .9) ? '#8a5a2b' : '#6b4423'; ctx.fillRect(cx1 * apx, cy1 * apx, apx, apx); }
+      pintar(trazo(ARC_MIN, ARC_MAX, 1), '#3a2410');
+      ctx = prev;
+    }
+    const act = M && (S.fase === 'apuntar' || (S.fase === 'anim'));
+    ctx.save(); ctx.globalAlpha = S.fase === 'fin' ? .25 : 1;
+    ctx.drawImage(S.track, 0, 0);
+    if (S.ancho > 0.0005 && act) {            // zona verde (o roja si falló)
+      const z = trazo(S.centro - S.ancho / 2, S.centro + S.ancho / 2, 1), mal = S.res === 'mal';
+      pintar(z, mal ? '#dc2626' : '#65a30d');
+      const luz = new Map(); for (const [k, v] of z) if (!z.has(v[0] + ',' + (v[1] + 1))) luz.set(k, v);    // borde superior más claro
+      pintar(luz, mal ? '#f87171' : '#bef264');
+    }
+    if (act) {                                // bola pixelada
+      const bx = acx + arx * Math.cos(S.ang), by = acy + ary * Math.sin(S.ang), bs = new Map();
+      if (S.res) { const ha = new Map(); brocha(ha, bx, by, 4); ctx.globalAlpha = .45; pintar(ha, S.res === 'ok' ? '#34d399' : '#fb7185'); ctx.globalAlpha = S.fase === 'fin' ? .25 : 1; }
+      pintar((brocha(bs, bx, by, 3), bs), '#1a0f06');
+      const b2 = new Map(); brocha(b2, bx, by, 2); pintar(b2, '#e2e8f0');
+      const b3 = new Map(); for (const [k, v] of b2) if ((v[0] - Math.round(bx / apx)) + (v[1] - Math.round(by / apx)) <= 0) b3.set(k, v); pintar(b3, '#ffffff');
+    }
+    ctx.restore();
+    if (M && S.fase === 'rival') texto('TURNO DEL RIVAL', W / 2, acy + ary * .55, Math.max(14, W * .05), '#fbbf24');
+    if (!S.tocado && S.fase === 'apuntar') texto('TOCA CUANDO LA BOLA ESTÉ EN LO VERDE', W / 2, acy + ary + 4 * apx + 12, Math.max(11, W * .033), '#fde68a');
+
+    // mensajes flotantes
+    S.msgs = S.msgs.filter(m => t - m.t0 < m.dur);
+    for (const m of S.msgs) { const u = (t - m.t0) / m.dur; texto(m.txt, m.x, m.y - u * 34, Math.max(16, W * .06), m.color, 1 - u * u); }
+
+    // fin
+    if (S.fin) {
+      ctx.fillStyle = S.fin.tipo === 'victoria' ? 'rgba(0,0,0,.45)' : 'rgba(40,0,0,.6)'; ctx.fillRect(0, 0, W, H);
+      texto(S.fin.tipo === 'victoria' ? '¡GANASTE!' : 'PERDISTE', W / 2, H * .42, Math.max(20, W * .075), S.fin.tipo === 'victoria' ? '#fde047' : '#f87171');
+    }
+    requestAnimationFrame(frame);
+  }
+
+
+  // ======================= Partida, menús y mesa online =======================
+  const $ = id => document.getElementById(id);
+  const send = m => { if (emb) { try { parent.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} } };
+  let saldo = emb ? 0 : 9, M = null;
+  const U = { pantalla: 'menu', modo: 'cpu', apuesta: 1, vista: null, vistaAt: 0, online: false, vida: 12, duelId: '', finShown: false, danoEnviado: false };
+  const MIN_PELEA = 3;   // medios corazones para poder pelear (1,5 ❤)
+  const colorDe = n => ['#3b82f6', '#22c55e', '#a855f7', '#f97316', '#14b8a6', '#ec4899', '#eab308'][[...String(n)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7];
+  const puedePelear = () => U.vida >= MIN_PELEA;
+
+  function nuevaPartida(modo, vYo, vRiv, primero, rname, rc1) {
+    M = { modo, bet: 0, ini: [vYo, vRiv], seqYo: 0, seqRiv: 0, cola: [], fin: null, ff: false };
+    S.vida = vYo / 2; S.hp = vRiv / 2; S.ini = Math.ceil(vYo / 2); S.iniRiv = Math.ceil(vRiv / 2);
+    S.rname = rname; S.rc1 = rc1; S.fin = null; S.msgs = []; S.sparks = []; S.hpPrev = null; S.frag = []; S.res = null; S.anim = null; S.rv = null;
+    U.danoEnviado = false;
+    const m = M, t0 = performance.now();
+    m.pausaHasta = modo === 'cpu' ? t0 + 1400 : 0;
+    S.fase = 'idle';
+    setTimeout(() => { if (M === m && !S.fin) { m.pausaHasta = 0; primero ? nuevaRonda() : startRival(); } }, modo === 'cpu' ? 1400 : 60);
+  }
+  function startRival() { S.fase = 'rival'; S.anim = null; S.res = null; S.rv = { go: false, hit: false, cpuAt: performance.now() / 1000 + .7 + Math.random() * .6, espera: performance.now() / 1000 }; }
+  function finTurnoMio() { S.anim = null; if (S.hp <= MIN_VIDA) terminar('victoria'); else startRival(); }
+  function finTurnoRival() { S.rv = null; if (S.vida <= MIN_VIDA) terminar('derrota'); else nuevaRonda(); }
+  function rivalAbandona() { if (M) M.ff = true; terminar('victoria'); }
+  function finPartida(gane) {
     if (!M || M.fin) return;
-    const now = performance.now();
-    if (M.hp[0] <= 1 || M.hp[1] <= 1) { terminar(); return; }
-    M.tFase = now;
-    if (M.turno === 'yo') {
-      const c = 0.16 + Math.random() * 0.68;
-      M.fase = 'apunta'; M.barra = { t0: now, p: Math.random(), dir: Math.random() < .5 ? -1 : 1, c, ancho: ZONA0 };
-    } else {
-      M.fase = 'espera'; M.barra = null;
-      if (M.modo === 'cpu') M.cpuAt = now + 700 + Math.random() * 600;
-    }
-  }
-  function lanzar(quien, acierto) {
-    const now = performance.now();
-    M.fase = 'anim'; M.barra = null; M.anim = { quien, hit: acierto, t0: now, aplicado: false };
-    SND.swing();
-  }
-  function aplicarImpacto() {
-    const a = M.anim; a.aplicado = true;
-    if (a.hit) {
-      const v = a.quien === 'yo' ? 1 : 0;
-      M.hp[v] = Math.max(1, M.hp[v] - 1);
-      SND.golpe(); S.shake = 9; S.flash = .35;
-      chispas(a.quien === 'yo' ? 1 : -1, 9, ['#fff3c4', '#fbbf24', '#f97316']);
-      S.fx = { txt: '¡GOLPE!', t0: performance.now(), col: '#fde047' };
-    } else {
-      SND.bloqueo(); S.shake = 3;
-      chispas(a.quien === 'yo' ? 1 : -1, 6, ['#e2e8f0', '#fff', '#94a3b8']);
-      S.fx = { txt: '¡BLOQUEADO!', t0: performance.now(), col: '#cbd5e1' };
-    }
-  }
-  function chispas(lado, n, cols) {   // lado > 0: salen hacia la derecha del centro
-    const cx = LW / 2, gy = LH * 0.72;
-    for (let i = 0; i < n; i++) S.parts.push({ x: cx + lado * 4, y: gy - 24 - Math.random() * 10, vx: lado * (6 + Math.random() * 22) + (Math.random() - .5) * 10, vy: -(6 + Math.random() * 22), s: 1 + (Math.random() < .3 ? 1 : 0), c: cols[Math.floor(Math.random() * cols.length)], life: .5 + Math.random() * .4 });
-  }
-  function terminar() {
-    if (M.fin) return;
-    const gane = M.hp[1] <= 1;
-    M.fin = { gane, t0: performance.now() };
-    S.shake = 8; S.flash = .5; (gane ? SND.ganar : SND.perder)();
-    const dano = Math.max(0, M.ini[0] - M.hp[0]) / 2;
-    if (!S.danoEnviado) { S.danoEnviado = true; send({ t: 'dano', n: dano }); }
+    M.fin = { gane };
+    if (!U.danoEnviado) { U.danoEnviado = true; send({ t: 'dano', n: Math.max(0, M.ini[0] / 2 - S.vida) }); }
     if (M.modo === 'cpu') {
       if (emb) send({ t: 'fin_cpu', gane });
       else onMsg({ juego: 'parque', t: 'pago', apuesta: M.bet, sello: gane ? 2 : 0, ganado: gane ? M.bet * 2 : 0, saldo: saldo + (gane ? M.bet * 2 : 0) });
-    } else { send({ t: 'veredicto', gane }); }
+    } else send({ t: 'veredicto', gane });
     send({ t: 'estado', jugando: false });
   }
-  function toque(e) {
-    if (e && e.target && e.target.closest && e.target.closest('.overlay.on')) return;
-    if (!M || M.fase !== 'apunta' || M.fin) return;
-    const now = performance.now(), b = M.barra;
-    if (now - b.t0 < DEBOUNCE) return;
-    const ok = b.ancho > 0 && Math.abs(b.p - b.c) <= b.ancho / 2 + TOL;
-    resolverMio(ok);
-  }
-  function resolverMio(ok) {
-    M.seqYo++;
-    if (M.modo === 'online') send({ t: 'pulso', n: 10 + M.seqYo * 2 + (ok ? 1 : 0) });
-    lanzar('yo', ok);
-  }
-  addEventListener('pointerdown', toque);
-  addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toque(); } });
 
-  function pasoPartida(now, dt) {
-    if (!M) return;
-    // barra de precisión
-    if (M.fase === 'apunta' && M.barra) {
-      const b = M.barra;
-      b.p += b.dir * BARRA_VEL * dt; if (b.p <= 0) { b.p = 0; b.dir = 1; } else if (b.p >= 1) { b.p = 1; b.dir = -1; }
-      b.ancho = ZONA0 * Math.max(0, 1 - (now - b.t0) / SHRINK_MS);
-      if (now - b.t0 >= SHRINK_MS + 150) resolverMio(false);   // se consumió la barra: golpe sin acierto
-    }
-    // CPU
-    if (M.modo === 'cpu' && M.fase === 'espera' && M.turno === 'rival' && now >= M.cpuAt) lanzar('rival', Math.random() < .5);
-    // online: golpe del rival que llegó por el canal
-    if (M.modo === 'online' && M.fase === 'espera' && M.turno === 'rival' && M.cola.length) { const h = M.cola.shift(); lanzar('rival', h); M.seqRiv++; }
-    // abandono del rival (no actúa en 16 s)
-    if (M.modo === 'online' && M.fase === 'espera' && M.turno === 'rival' && !M.fin && now - M.tFase > 16000) { M.fin = { gane: true, ff: true, t0: now }; send({ t: 'dano', n: Math.max(0, M.ini[0] - M.hp[0]) / 2 }); S.danoEnviado = true; send({ t: 'veredicto', gane: true }); send({ t: 'estado', jugando: false }); }
-    // animación
-    if (M.fase === 'anim' && M.anim) {
-      const t = now - M.anim.t0;
-      if (!M.anim.aplicado && t >= T_IMPACT) aplicarImpacto();
-      if (t >= T_TOTAL) { M.anim = null; M.turno = M.turno === 'yo' ? 'rival' : 'yo'; M.fase = 'espera'; iniciarTurno(); }
-    }
-  }
-  function posesDe(now) {
-    // devuelve { yo: {...pose}, rival: {...pose} }
-    const bob = (Math.floor(now / 450) % 2) ? 1 : 0;
-    const R = { yo: { bob, arma: 'reposo', dx: 0 }, rival: { bob: (Math.floor(now / 450 + 1) % 2) ? 1 : 0, arma: 'reposo', dx: 0 } };
-    if (M && M.fin) { const gano = M.fin.gane; R.yo.arma = gano ? 'victoria' : 'golpeado'; R.rival.arma = gano ? 'golpeado' : 'victoria'; if (!gano) R.yo.dx = -2; else R.rival.dx = -2; return R; }
-    if (M && M.anim) {
-      const a = M.anim, t = now - a.t0, A = R[a.quien], D = R[a.quien === 'yo' ? 'rival' : 'yo'];
-      if (t < T_WIND) { A.dx = -2 * (t / T_WIND); }
-      else if (t < T_WIND + 130) { const k = (t - T_WIND) / 130; A.arma = 'golpe'; A.ext = .3 + .7 * k; A.dx = -2 + 7 * k; }
-      else if (t < 800) { A.arma = 'golpe'; A.ext = 1; A.dx = 5; }
-      else { const k = (t - 800) / (T_TOTAL - 800); A.arma = k < .4 ? 'golpe' : 'reposo'; A.ext = 1 - k; A.dx = 5 * (1 - k); }
-      if (t >= T_WIND - 60 && t < 850 && !a.hit) D.arma = 'guardia';
-      if (a.hit && t >= T_IMPACT && t < 900) { D.arma = 'golpeado'; D.dx = -3 * Math.min(1, (t - T_IMPACT) / 100) * (t > 700 ? 1 - (t - 700) / 200 : 1); }
-    }
-    return R;
-  }
-
-  function drawScene(now) {
-    g.clearRect(0, 0, LW, LH); g.drawImage(bg, 0, 0);
-    const cx = Math.floor(LW / 2), gy = Math.floor(LH * 0.72), sc = LW >= 110 ? 3 : 2;
-    rect(cx - 1, 0, 2, 7, '#3b2a1c'); rect(cx - 6, 7, 12, 4, '#6b4a2b'); rect(cx - 5, 7, 10, 1, '#a9794a'); rect(cx - 4, 11, 8, 2, '#fde68a');
-    const sep = Math.round(LW * 0.25);
-    const P = posesDe(now);
-    const blancoYo = M && M.anim && M.anim.hit && M.anim.quien === 'rival' && now - M.anim.t0 > T_IMPACT && now - M.anim.t0 < T_IMPACT + 90;
-    const blancoRiv = M && M.anim && M.anim.hit && M.anim.quien === 'yo' && now - M.anim.t0 > T_IMPACT && now - M.anim.t0 < T_IMPACT + 90;
-    dibujaLuchador(cx - sep, gy, sc, S.c1, S.c2, 1, P.yo, blancoYo);
-    dibujaLuchador(cx + sep, gy, sc, S.rivC1, null, -1, P.rival, blancoRiv);
-    S.parts.forEach(q => rect(q.x, q.y, q.s, q.s, q.c));
-    if (M) {
-      dibujaCorazones(3, 16, M.hp[0], M.ini[0], false);
-      dibujaCorazones(LW - 3, 16, M.hp[1], M.ini[1], true);
-      // barra de precisión (solo en mi turno)
-      if (M.fase === 'apunta' && M.barra) {
-        const b = M.barra, bw = Math.min(LW - 20, 84), bx = cx - Math.floor(bw / 2), by = Math.floor(LH * 0.30);
-        rect(bx - 2, by - 2, bw + 4, 9, '#1a0f07'); rect(bx - 1, by - 1, bw + 2, 7, '#6b4423'); rect(bx, by, bw, 5, '#2a1608');
-        rect(bx, by + 4, bw, 1, '#1a0f07');
-        if (b.ancho > 0) { const zw = Math.max(1, Math.round(bw * b.ancho)), zx = bx + Math.round(bw * b.c - zw / 2); rect(zx, by, zw, 5, '#22c55e'); rect(zx, by, zw, 1, '#86efac'); }
-        const px = bx + Math.round(bw * b.p);
-        rect(px - 1, by - 2, 3, 9, '#1a0f07'); rect(px, by - 1, 1, 7, '#fde047'); rect(px - 1, by - 2, 3, 1, '#fff7b0');
-      }
-    }
-    if (S.flash > 0) { g.fillStyle = 'rgba(255,230,180,' + (S.flash * 0.35) + ')'; g.fillRect(0, 0, LW, LH); }
-  }
-
-  // ---------- Pantallas (tarjetas) ----------
+  // ---------- Tarjetas ----------
   const card = $('card'), ov = $('ov');
   let lastKey = '';
   const ESP = /<b class="esp"[^>]*>.*?<\/b>/g;
@@ -369,30 +751,28 @@
   }
   function hide() { ov.classList.remove('on'); lastKey = ''; }
   const coin = n => n + ' 🪙';
-  const hearts = h => String(h / 2).replace('.', ',') + ' ❤';
-  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  const fmt = s => s == null ? '' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-  const puedePelear = () => S.vida >= MIN_VIDA;
-
+  const corazones = h => String(h / 2).replace('.', ',') + ' ❤';
+  const esc = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const fmtT = x => x == null ? '' : Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
   function pMenu() {
-    S.pantalla = 'menu'; S.modo = 'cpu'; M = null;
+    U.pantalla = 'menu'; U.modo = 'cpu'; M = null; S.fase = 'idle'; S.fin = null;
     show(`<h1>A PUÑOS</h1>
       <p>Acierta en lo verde para golpear. Si fallas, tu rival bloquea</p>
       <p class="dim">Nadie cae de golpe: la pelea termina al llegar a 0,5 ❤</p>
       <button class="px go" data-a="cpu" ${puedePelear() ? '' : 'disabled'}>🤖 Contra la CPU</button>
-      <button class="px" data-a="duelo" ${emb && S.online && puedePelear() ? '' : 'disabled'}>🥊 Pelea online</button>
+      <button class="px" data-a="duelo" ${emb && U.online && puedePelear() ? '' : 'disabled'}>🥊 Pelea online</button>
       ${puedePelear() ? '' : '<p class="dim">Necesitas al menos 1,5 ❤ para pelear</p>'}
-      <div class="tag">Tienes ${coin(saldo)} · ${hearts(S.vida)}</div>`);
+      <div class="tag">Tienes ${coin(saldo)} · ${corazones(U.vida)}</div>`);
   }
   function pCpu() {
-    S.pantalla = 'cpu';
+    U.pantalla = 'cpu';
     show(`<h1>CONTRA LA CPU</h1>
       <p>Pelean con tu vida: cada golpe quita 0,5 ❤. Gana quien deje al otro en 0,5</p>
       <p style="color:#fde68a">Si ganas, recibes el doble de tu apuesta</p>
       <div class="row" style="align-items:center"><span style="color:#fbbf24">APUESTA</span>
-        <button class="px ${S.apuesta === 1 ? 'sel' : ''}" data-a="ap1">🪙 1</button><button class="px ${S.apuesta === 2 ? 'sel' : ''}" data-a="ap2">🪙 2</button></div>
-      <div class="tag">Tienes ${coin(saldo)} · ${hearts(S.vida)}</div>
-      <button class="px go" data-a="jugarcpu" ${saldo >= S.apuesta && puedePelear() ? '' : 'disabled'}>¡A pelear!</button>
+        <button class="px ${U.apuesta === 1 ? 'sel' : ''}" data-a="ap1">🪙 1</button><button class="px ${U.apuesta === 2 ? 'sel' : ''}" data-a="ap2">🪙 2</button></div>
+      <div class="tag">Tienes ${coin(saldo)} · ${corazones(U.vida)}</div>
+      <button class="px go" data-a="jugarcpu" ${saldo >= U.apuesta && puedePelear() ? '' : 'disabled'}>¡A pelear!</button>
       <button class="px alt" data-a="menu">⬅ Menú</button>`);
   }
   function listaCola(v) {
@@ -400,15 +780,15 @@
     return '<div class="list">' + v.cola.map((c, i) => (i + 1) + '. ' + (c.yo ? '<b>' : '') + esc(c.nombre) + (c.yo ? ' (tú)</b>' : '')).join('<br>') + '</div>';
   }
   function pLobby() {
-    const v = S.vista;
-    S.pantalla = 'lobby'; S.modo = 'online';
+    const v = U.vista;
+    U.pantalla = 'lobby'; U.modo = 'online';
     if (!v || !v.ret) { show('<h1>PELEA</h1><p>Buscando mesa…</p><button class="px alt" data-a="menu">⬅ Menú</button>'); return; }
     const sal = v.saldo;
     if (v.rol === 'retador') {
       const def = v.ret.bet != null;
       const opts = [0, 1, 2, 3].slice(0, v.betMax + 1).map(n => `<button class="px ${def && v.ret.bet === n ? 'sel' : ''}" data-a="def${n}" ${n > sal ? 'disabled' : ''}>${n === 0 ? 'Gratis' : '🪙 ' + n}</button>`).join('');
       show(`<h1>ERES EL RETADOR</h1>
-        <p>${def ? 'Tu reto está publicado. Esperando rival… <b class="esp" style="color:#fde68a">' + fmt(v.espera) + '</b>' : 'Define tu apuesta para que los demás puedan retarte <b class="esp" style="color:#fde68a">' + fmt(v.espera) + '</b>'}</p>
+        <p>${def ? 'Tu reto está publicado. Esperando rival… <b class="esp" style="color:#fde68a">' + fmtT(v.espera) + '</b>' : 'Define tu apuesta para que los demás puedan retarte <b class="esp" style="color:#fde68a">' + fmtT(v.espera) + '</b>'}</p>
         <div class="row">${opts}</div>
         <p class="dim">En cola (${v.cola.length}):</p>${listaCola(v)}
         <div class="tag">Tienes ${coin(sal)}</div>
@@ -418,8 +798,8 @@
       show(`<h1>RETADOR</h1>
         <p style="font-size:1rem;color:#f3a65c">${esc(v.ret.nombre)}</p>
         <p>${b == null ? 'Está definiendo su apuesta…' : (b === 0 ? 'Reta sin apuesta (por diversión)' : 'Reta con una apuesta de <b style="color:#fde68a">' + coin(b) + '</b>')}</p>
-        <button class="px go" data-a="aceptar" ${(b == null || sal < b) ? 'disabled' : ''}>🥊 Aceptar pelea</button>
-        ${b != null && sal < b ? '<p class="dim">Necesitas ' + coin(b) + ' para aceptar</p>' : ''}
+        <button class="px go" data-a="aceptar" ${(b == null || sal < b || !puedePelear()) ? 'disabled' : ''}>🥊 Aceptar pelea</button>
+        ${b != null && sal < b ? '<p class="dim">Necesitas ' + coin(b) + ' para aceptar</p>' : ''}${!puedePelear() ? '<p class="dim">Necesitas 1,5 ❤ para pelear</p>' : ''}
         <p class="dim">Cola de espera (${v.cola.length}):</p>${listaCola(v)}
         <div class="tag">Tienes ${coin(sal)}</div>
         <button class="px alt" data-a="menu">⬅ Salir de la mesa</button>`);
@@ -429,127 +809,92 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const a = b.dataset.a;
     if (a === 'cpu') { send({ t: 'modo', modo: 'cpu' }); pCpu(); }
-    else if (a === 'duelo') { S.modo = 'online'; S.vista = null; send({ t: 'modo', modo: 'duelo' }); pLobby(); }
-    else if (a === 'menu') { send({ t: 'modo', modo: 'cpu' }); S.vista = null; M = null; pMenu(); }
-    else if (a === 'ap1' || a === 'ap2') { S.apuesta = a === 'ap1' ? 1 : 2; pCpu(); }
-    else if (a === 'jugarcpu') { if (emb) send({ t: 'apostar', monto: S.apuesta }); else onMsg({ juego: 'parque', t: 'apuesta_ok', monto: S.apuesta, saldo: saldo - S.apuesta }); }
-    else if (a === 'otra') { pCpu(); }
+    else if (a === 'duelo') { U.modo = 'online'; U.vista = null; send({ t: 'modo', modo: 'duelo' }); pLobby(); }
+    else if (a === 'menu') { send({ t: 'modo', modo: 'cpu' }); U.vista = null; pMenu(); }
+    else if (a === 'ap1' || a === 'ap2') { U.apuesta = a === 'ap1' ? 1 : 2; pCpu(); }
+    else if (a === 'jugarcpu') { if (emb) send({ t: 'apostar', monto: U.apuesta }); else onMsg({ juego: 'parque', t: 'apuesta_ok', monto: U.apuesta, saldo: saldo - U.apuesta }); }
+    else if (a === 'otra') pCpu();
     else if (a === 'aceptar') send({ t: 'aceptar' });
     else if (a && a.startsWith('def')) send({ t: 'definir', monto: Number(a.slice(3)) });
   });
-
-  // ---------- Partida CPU ----------
   function iniciaCpu(bet) {
-    S.modo = 'cpu'; S.pantalla = 'partida'; S.rivC1 = '#3b82f6';
-    nuevaPartida('cpu', S.vida, S.vida, true); M.bet = bet;
-    hide(); $('nm-l').textContent = 'TÚ'; $('nm-r').textContent = 'CPU'; $('pot').textContent = 'Apuesta ' + coin(bet) + ' · ganas ' + coin(bet * 2);
+    U.modo = 'cpu'; U.pantalla = 'partida'; hide();
+    nuevaPartida('cpu', U.vida, U.vida, true, 'CPU', '#3b82f6'); M.bet = bet;
+    $('pot').textContent = 'Apuesta ' + coin(bet) + ' · ganas ' + coin(bet * 2);
     send({ t: 'estado', jugando: true });
-    M.fase = 'espera'; M.tFase = performance.now() + 1400; M.cuentaHasta = performance.now() + 1400;
   }
   function pFinCpu(d) {
     const gano = d.ganado > 0 || (d.sello || 0) > 0;
-    const perdidos = M ? Math.max(0, M.ini[0] - M.hp[0]) : 0;
+    const perdidos = M ? Math.max(0, M.ini[0] / 2 - S.vida) * 2 : 0;
     show(`<h1>${gano ? '¡GANASTE!' : 'PERDISTE'}</h1>
-      <div class="tbl"><div><span>Apostaste</span><b>${coin(d.apuesta)}</b></div><div><span>Vida perdida</span><b>${hearts(perdidos)}</b></div><div class="w"><span>Ganaste</span><b>${coin(d.ganado)}</b></div></div>
+      <div class="tbl"><div><span>Apostaste</span><b>${coin(d.apuesta)}</b></div><div><span>Vida perdida</span><b>${corazones(perdidos)}</b></div><div class="w"><span>Ganaste</span><b>${coin(d.ganado)}</b></div></div>
       <div class="tag">Tienes ${coin(d.saldo)}</div>
       <button class="px go" data-a="otra">Otra pelea</button><button class="px alt" data-a="menu">⬅ Menú</button>`);
+    $('pot').textContent = '';
   }
-
-  // ---------- Mensajes del mapa ----------
   function onMsg(d) {
     if (!d || d.juego !== 'parque') return;
-    if (d.t === 'saldo') { saldo = d.n; if (S.pantalla === 'menu') pMenu(); else if (S.pantalla === 'cpu') pCpu(); }
-    else if (d.t === 'vida') { S.vida = Math.round(d.n * 2); if (S.pantalla === 'menu') pMenu(); else if (S.pantalla === 'cpu') pCpu(); }
-    else if (d.t === 'online') { S.online = !!d.ok; if (S.pantalla === 'menu') pMenu(); }
-    else if (d.t === 'perfil') { if (d.c1) S.c1 = d.c1; S.c2 = d.c2 || null; }
+    if (d.t === 'saldo') { saldo = d.n; if (U.pantalla === 'menu') pMenu(); else if (U.pantalla === 'cpu') pCpu(); }
+    else if (d.t === 'vida') { U.vida = Math.round(d.n * 2); if (U.pantalla === 'menu') pMenu(); else if (U.pantalla === 'cpu') pCpu(); }
+    else if (d.t === 'online') { U.online = !!d.ok; if (U.pantalla === 'menu') pMenu(); }
     else if (d.t === 'apuesta_ok') { saldo = d.saldo; iniciaCpu(d.monto); }
     else if (d.t === 'apuesta_no') { saldo = d.saldo; pCpu(); }
-    else if (d.t === 'pago') { saldo = d.saldo; setTimeout(() => { if (S.modo === 'cpu' && M && M.fin) pFinCpu(d); }, 1500); }
+    else if (d.t === 'pago') { saldo = d.saldo; setTimeout(() => { if (U.modo === 'cpu' && M && M.fin) pFinCpu(d); }, 1700); }
     else if (d.t === 'mesa') onMesa(d);
     else if (d.t === 'pulsos') onPulsos(d.rival);
   }
   addEventListener('message', e => { if (emb && e.source === parent) onMsg(e.data); });
-
   function onPulsos(v) {
     if (!M || M.modo !== 'online' || !v || v < 12 || v >= 1000) return;
     const seq = Math.floor((v - 10) / 2), hit = (v - 10) % 2 === 1;
-    if (seq === M.seqRiv + M.cola.length + 1) M.cola.push(hit);   // solo se aceptan en orden
+    if (seq === M.seqRiv + M.cola.length + 1) M.cola.push(hit);   // solo en orden
   }
   function onMesa(v) {
-    if (S.modo !== 'online') return;
+    if (U.modo !== 'online') return;
     saldo = v.saldo;
-    const had = S.vista && S.vista.duelo;
-    S.vista = v; S.vistaAt = performance.now();
+    U.vista = v; U.vistaAt = performance.now();
     if (v.duelo) {
       const du = v.duelo;
-      if (du.id !== S.duelId) { S.duelId = du.id; M = null; S.rivC1 = colorDe(du.rivalName); }
-      if (S.pantalla !== 'partida') { S.pantalla = 'partida'; hide(); send({ t: 'estado', jugando: true }); }
-      $('nm-l').textContent = 'TÚ'; $('nm-r').textContent = du.rivalName;
+      if (du.id !== U.duelId) { U.duelId = du.id; M = null; S.fase = 'idle'; S.fin = null; U.finShown = false; }
+      if (U.pantalla !== 'partida') { U.pantalla = 'partida'; hide(); send({ t: 'estado', jugando: true }); }
       $('pot').textContent = du.bet > 0 ? 'Pozo ' + coin(du.pozo) : 'Pelea por diversión';
-      // arranca cuando termina la cuenta atrás y ya se conocen las dos vidas
-      if (!M && du.fase === 'go' && du.vidaYo != null && du.vidaRival != null) {
-        nuevaPartida('online', du.vidaYo, du.vidaRival, !!du.primero); iniciarTurno();
-      }
-      if (du.fase === 'fin' && !S.finShown) {
-        S.finShown = true;
+      if (!M && du.fase === 'go' && du.vidaYo != null && du.vidaRival != null) nuevaPartida('online', du.vidaYo, du.vidaRival, !!du.primero, du.rivalName, colorDe(du.rivalName));
+      if (du.fase === 'fin' && !U.finShown) {
+        U.finShown = true;
         const w = du.w === 'yo';
-        if (M && !M.fin) { M.fin = { gane: w, t0: performance.now(), ff: du.ff }; (w ? SND.ganar : SND.perder)(); }
-        if (!S.danoEnviado && M) { S.danoEnviado = true; send({ t: 'dano', n: Math.max(0, M.ini[0] - M.hp[0]) / 2 }); }
+        if (M && !M.fin) { S.fin = { tipo: w ? 'victoria' : 'derrota', t: performance.now() }; S.fase = 'fin'; SND[w ? 'victoria' : 'derrota'](); finPartida(w); }
         setTimeout(() => {
-          if (!(S.vista && S.vista.duelo && S.vista.duelo.fase === 'fin')) return;
-          const d2 = S.vista.duelo;
-          const perdidos = M ? Math.max(0, M.ini[0] - M.hp[0]) : 0;
+          if (!(U.vista && U.vista.duelo && U.vista.duelo.fase === 'fin')) return;
+          const d2 = U.vista.duelo, perdidos = M ? Math.max(0, M.ini[0] / 2 - S.vida) * 2 : 0;
           show(`<h1>${w ? '¡GANASTE!' : 'PERDISTE'}</h1>
             <p>${d2.ff ? (w ? 'Tu rival abandonó la pelea' : 'Abandonaste la pelea') : ''}</p>
-            <div class="tbl"><div><span>Pozo</span><b>${coin(d2.pozo)}</b></div><div><span>Vida perdida</span><b>${hearts(perdidos)}</b></div><div class="w"><span>${w ? 'Ganaste' : 'Perdiste'}</span><b>${d2.bet > 0 ? coin(w ? d2.pozo : d2.bet) : '—'}</b></div></div>
+            <div class="tbl"><div><span>Pozo</span><b>${coin(d2.pozo)}</b></div><div><span>Vida perdida</span><b>${corazones(perdidos)}</b></div><div class="w"><span>${w ? 'Ganaste' : 'Perdiste'}</span><b>${d2.bet > 0 ? coin(w ? d2.pozo : d2.bet) : '—'}</b></div></div>
             <p class="dim">${w ? 'Ahora eres el retador…' : 'Saliendo de la mesa…'}</p>`);
-        }, 1600);
+        }, 1900);
       }
     } else {
-      if (S.pantalla === 'partida') send({ t: 'estado', jugando: false });
-      M = null; S.duelId = '';
-      $('nm-l').textContent = $('nm-r').textContent = ''; $('pot').textContent = '';
+      if (U.pantalla === 'partida') send({ t: 'estado', jugando: false });
+      M = null; S.fase = 'idle'; S.fin = null; U.duelId = ''; $('pot').textContent = '';
       pLobby();
     }
-    if (!v.duelo && S.pantalla === 'lobby') pLobby();
+    if (!v.duelo && U.pantalla === 'lobby') pLobby();
   }
-
-  // ---------- Bucle ----------
-  let last = performance.now();
-  function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (M && !M.fin) {
-      if (M.modo === 'cpu' && M.cuentaHasta && now < M.cuentaHasta) { /* pausa inicial */ }
-      else { if (M.cuentaHasta) { M.cuentaHasta = 0; iniciarTurno(); } pasoPartida(now, dt); }
+  function uiTick(now) {
+    const big = $('big');
+    let txt = '';
+    if (U.pantalla === 'partida' && !S.fin) {
+      const d = U.vista && U.vista.duelo;
+      if (M && M.modo === 'cpu' && M.pausaHasta && now < M.pausaHasta) txt = '¡PELEA!';
+      else if (U.modo === 'online' && d && d.fase === 'cuenta') txt = String(Math.max(1, Math.ceil((d.ms - (now - U.vistaAt)) / 1000)));
     }
-    S.shake = Math.max(0, S.shake - dt * 14); S.flash = Math.max(0, S.flash - dt * 1.6);
-    S.parts = S.parts.filter(q => { q.life -= dt; q.vy += 60 * dt; q.x += q.vx * dt; q.y += q.vy * dt; return q.life > 0; });
-    drawScene(now);
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#070504'; ctx.fillRect(0, 0, cv.width, cv.height);
-    const sx = S.shake > 0.5 ? Math.round((Math.random() - .5) * S.shake * 2) : 0, sy = S.shake > 0.5 ? Math.round((Math.random() - .5) * S.shake * 2) : 0;
-    ctx.drawImage(lo, sx, sy, LW * PIX, LH * PIX);
-    const big = $('big'), tp = $('tap');
-    let txt = '', col = '#fde047';
-    if (S.pantalla === 'partida') {
-      const d = S.vista && S.vista.duelo;
-      if (M && M.modo === 'cpu' && M.cuentaHasta && now < M.cuentaHasta) txt = '¡PELEA!';
-      else if (S.modo === 'online' && d && d.fase === 'cuenta') txt = String(Math.max(1, Math.ceil((d.ms - (now - S.vistaAt)) / 1000)));
-      else if (S.fx && now - S.fx.t0 < 900) { txt = S.fx.txt; col = S.fx.col; }
-      else if (M && M.fase === 'espera' && M.turno === 'rival' && !M.fin) { txt = 'TURNO DEL RIVAL'; col = '#fbbf24'; }
-    }
-    if (txt) { big.style.display = 'block'; big.textContent = txt; big.style.color = col; big.style.fontSize = txt.length > 4 ? '28px' : '64px'; }
-    else big.style.display = 'none';
-    tp.style.display = (M && M.fase === 'apunta' && !M.fin) ? 'block' : 'none';
-    requestAnimationFrame(loop);
+    if (txt) { big.style.display = 'block'; big.textContent = txt; big.style.fontSize = txt.length > 4 ? '28px' : '64px'; } else big.style.display = 'none';
   }
 
   addEventListener('resize', resize);
   resize(); pMenu();
-  if (emb) send({ t: 'listo' });
-  else onMsg({ juego: 'parque', t: 'vida', n: 6 });
-  requestAnimationFrame(loop);
-  window.__d3 = { S, onMsg, get M() { return M; } };
+  if (emb) send({ t: 'listo' }); else onMsg({ juego: 'parque', t: 'vida', n: 6 });
+  window.__d3 = { U, onMsg, get M() { return M; } };
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>

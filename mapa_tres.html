@@ -3333,6 +3333,7 @@
       t.uses -= 1;
       if (t.uses <= 0) removeHeldTool();
       healSelf(h.amt);
+      if (ty === 'apple') { eatAnim = { t0: performance.now(), bites: 0 }; playEat(); }
       near.forEach(function(id) { if (mp.api.curaEnviar) mp.api.curaEnviar(id, h.amt).catch(function() {}); });
       updateUI();
     }
@@ -4765,7 +4766,7 @@
       }
 
       // Comiendo: la carne sube a la boca y se va acabando en tres mordiscos
-      if (held === 'cooked' && p === miner && eatAnim) {
+      if ((held === 'cooked' || held === 'apple') && p === miner && eatAnim) {
         const u = Math.min(1, (performance.now() - eatAnim.t0) / EAT_MS);
         const biteAt = [0.1, 0.33, 0.56];
         while (eatAnim.bites < 3 && u >= biteAt[eatAnim.bites]) {
@@ -4780,13 +4781,20 @@
         ctx.translate(5, -6 + Math.sin(u * Math.PI * 6) * 1.5);
         ctx.rotate(-0.5);
         ctx.scale(left, left);
-        ctx.strokeStyle = '#f5f5f4';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(-1, 6); ctx.lineTo(3, 0); ctx.stroke();
-        ctx.fillStyle = '#b45309';
-        ctx.beginPath(); ctx.ellipse(4, -4, 7, 5.5, -0.8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#d97706';
-        ctx.beginPath(); ctx.ellipse(3, -5, 4, 2.5, -0.8, 0, Math.PI * 2); ctx.fill();
+        if (held === 'apple') {
+          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(4, -4, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#f87171'; ctx.fillRect(1.5, -7.5, 2, 2);
+          ctx.fillStyle = '#78350f'; ctx.fillRect(3.5, -11, 1.5, 3);
+          ctx.fillStyle = '#22c55e'; ctx.fillRect(5, -11, 3, 1.6);
+        } else {
+          ctx.strokeStyle = '#f5f5f4';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-1, 6); ctx.lineTo(3, 0); ctx.stroke();
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath(); ctx.ellipse(4, -4, 7, 5.5, -0.8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath(); ctx.ellipse(3, -5, 4, 2.5, -0.8, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
         if (u >= 1) eatAnim = null;
         ctx.restore();
