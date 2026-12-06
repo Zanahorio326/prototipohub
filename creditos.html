@@ -9,7 +9,11 @@
   body { font-family: ui-monospace, 'Courier New', monospace; color: #e8d3ad; }
   #escena { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
   /* marco de madera del juego */
-  #marco { position: fixed; inset: 10px; border: 4px solid #c9963e; box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #000, inset 0 0 60px rgba(0,0,0,.65); pointer-events: none; z-index: 3; }
+  #muro { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 6; }
+  #toca { position: fixed; z-index: 8; left: 0; right: 0; top: 13%; text-align: center; pointer-events: none; font: 900 24px ui-monospace, 'Courier New', monospace; letter-spacing: 3px; color: #fde047; animation: parp 1s steps(1) infinite;
+          text-shadow: 3px 0 0 #3b1204, -3px 0 0 #3b1204, 0 3px 0 #3b1204, 0 -3px 0 #3b1204, 4px 4px 0 #000; }
+  @keyframes parp { 0%, 70% { opacity: 1; } 71%, 100% { opacity: .25; } }
+  #marco { z-index: 7 !important; position: fixed; inset: 10px; border: 4px solid #c9963e; box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #000, inset 0 0 60px rgba(0,0,0,.65); pointer-events: none; z-index: 3; }
   #vista { position: fixed; inset: 14px; overflow: hidden; z-index: 2; -webkit-mask-image: linear-gradient(transparent 0, #000 12%, #000 80%, transparent 100%); mask-image: linear-gradient(transparent 0, #000 12%, #000 80%, transparent 100%); }
   #rollo { position: absolute; left: 0; right: 0; top: 0; text-align: center; padding: 0 22px; box-sizing: border-box; will-change: transform; }
   .aviso { max-width: 420px; margin: 0 auto; font-size: 12px; line-height: 1.55; color: #b9a27a; }
@@ -26,12 +30,19 @@
             font: 900 14px ui-monospace, 'Courier New', monospace; letter-spacing: 2px; color: #fff; text-shadow: 2px 2px 0 #000; cursor: pointer;
             background: #6b4423; border: 3px solid #000; box-shadow: 0 0 0 2px #c9963e, inset 3px 3px 0 rgba(255,255,255,.28), inset 0 -5px 0 #4a2f16; }
   #volver:active { transform: translateX(-50%) translateY(2px); }
+  #insta { position: fixed; z-index: 4; left: 50%; bottom: 158px; transform: translateX(-50%); display: none; width: max-content; max-width: calc(100% - 56px); box-sizing: border-box; padding: 10px 16px; text-align: center; text-decoration: none;
+           font: 900 12px ui-monospace, 'Courier New', monospace; letter-spacing: 1.5px; color: #fff; text-shadow: 2px 2px 0 #000;
+           background: #a21caf; border: 3px solid #000; box-shadow: 0 0 0 2px #fde047, inset 3px 3px 0 rgba(255,255,255,.3), inset 0 -5px 0 #701a75; }
+  #insta small { display: block; margin-top: 3px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: #fde68a; }
+  #insta:active { transform: translateX(-50%) translateY(2px); }
   #saltar { position: fixed; z-index: 4; right: 24px; top: 24px; padding: 6px 10px; font: 700 11px ui-monospace, monospace; letter-spacing: 1px; color: #e8d3ad;
             background: rgba(0,0,0,.45); border: 2px solid #c9963e; cursor: pointer; }
 </style>
 </head>
 <body>
 <canvas id="escena"></canvas>
+<canvas id="muro"></canvas>
+<div id="toca">TOCA LA PANTALLA</div>
 <div id="marco"></div>
 <div id="vista">
   <div id="rollo">
@@ -62,7 +73,8 @@
     <div class="fin" id="fin">¡Gracias<br>por jugar!</div>
   </div>
 </div>
-<div id="saltar">TOCA: ACELERAR</div>
+<div id="saltar" style="display:none">TOCA: ACELERAR</div>
+<a id="insta" href="https://www.instagram.com/cientifi_ko?lqvp=eW9jMG4xcW82eXNx" target="_blank" rel="noopener noreferrer">SÍGUENOS · ZANAHORIO STUDIOS<small>Instagram</small></a>
 <button id="volver" type="button">VOLVER</button>
 
 <script>
@@ -100,19 +112,123 @@
   function medir() { y = Math.min(y, 1e9); tope = fin.offsetTop + fin.offsetHeight / 2 - vista.clientHeight * 0.45; }
   function reiniciar() { y = -vista.clientHeight * 0.9; medir(); }
   addEventListener('resize', medir);
+  // ---------- Introducción: una muralla de piedra que se rompe a picotazos (3 golpes) ----------
+  var mc = document.getElementById('muro'), mg = mc.getContext('2d'), toca = document.getElementById('toca'), marcoEl = document.getElementById('marco');
+  var MW, MH, MT = 16, introListo = false, golpes = 0, rompiendo = false, piezas = [], tSwing = -1, tHit = -1, sacudida = 0, chispas = [], ox, oy, grietas = [];
+  function sem(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  var pico = document.createElement('canvas'); pico.width = 20; pico.height = 24;
+  (function() {
+    var q = pico.getContext('2d');
+    function r(c, x, y, w, h) { q.fillStyle = c; q.fillRect(x, y, w, h); }
+    r('#5e2b0b', 9, 7, 3, 17); r('#92400e', 9, 7, 2, 17); r('#3b1204', 11, 7, 1, 17);           // mango
+    r('#1e293b', 1, 3, 18, 4); r('#94a3b8', 2, 3, 16, 3); r('#cbd5e1', 4, 3, 10, 1);             // cabeza de hierro
+    r('#1e293b', 0, 5, 3, 4); r('#94a3b8', 1, 5, 2, 3); r('#1e293b', 17, 5, 3, 4); r('#94a3b8', 17, 5, 2, 3);   // puntas
+    r('#1e293b', 0, 8, 2, 3); r('#94a3b8', 1, 8, 1, 2); r('#1e293b', 18, 8, 2, 3); r('#94a3b8', 18, 8, 1, 2); r('#1e293b', 0, 11, 1, 1); r('#1e293b', 19, 11, 1, 1);   // puntas curvas
+    r('#475569', 8, 6, 5, 3); r('#64748b', 9, 6, 3, 2);                                           // unión
+  })();
+  function ajustarMuro() {
+    MW = Math.ceil(innerWidth / PX); MH = Math.ceil(innerHeight / PX); mc.width = MW; mc.height = MH;
+    ox = MW - 54; oy = MH - 38;
+    // grietas: ramas irregulares que salen del punto de impacto, cada golpe revela más
+    grietas = [];
+    for (var k = 0; k < 3; k++) {
+      var ramas = [];
+      for (var b = 0; b < 3 + k * 2; b++) {
+        var ang = Math.PI * (0.55 + sem(b * 3 + k * 17) * 0.95) + (k ? 0 : 0.2), largo = 16 + k * 18 + sem(b + k * 9) * 14, px = ox, py = oy, pts = [[px, py]];
+        for (var s2 = 0; s2 < largo; s2 += 3) { ang += (sem(s2 + b * 7 + k * 31) - 0.5) * 0.9; px += Math.cos(ang) * 3; py += Math.sin(ang) * 3; pts.push([Math.round(px), Math.round(py)]); }
+        ramas.push(pts);
+      }
+      grietas.push(ramas);
+    }
+  }
+  ajustarMuro(); addEventListener('resize', ajustarMuro);
+  function dibujaPiedra(g, x, y, c, f) {   // misma piedra del juego: gris azulado liso con motas más oscuras y claras
+    g.fillStyle = '#64748b'; g.fillRect(x, y, MT, MT);
+    var h = sem(c * 31 + f * 17);
+    g.fillStyle = h > 0.5 ? '#5b6b82' : '#6c7b92'; g.fillRect(x, y, MT, MT);
+    for (var i = 0; i < 4; i++) {
+      var sx = Math.floor(sem(c * 7 + f * 13 + i) * (MT - 4)), sy = Math.floor(sem(c * 11 + f * 5 + i * 3) * (MT - 3));
+      g.fillStyle = i % 2 ? '#475569' : '#7d8ca3'; g.fillRect(x + sx, y + sy, 3 + (i % 2), 2 + (i % 2));
+    }
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x, y + MT - 1, MT, 1);
+  }
+  function linea(g, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], n = Math.max(Math.abs(dx), Math.abs(dy)) || 1;
+    for (var i = 0; i <= n; i++) g.fillRect(Math.round(a[0] + dx * i / n), Math.round(a[1] + dy * i / n), 1, 1);
+  }
+  function muro(t, dt) {
+    if (!mc.parentNode) return;
+    mg.clearRect(0, 0, MW, MH);
+    var cols = Math.ceil(MW / MT), fils = Math.ceil(MH / MT), sx = 0, sy = 0;
+    if (sacudida > 0) { sacudida = Math.max(0, sacudida - dt * 40); sx = Math.round((Math.random() - 0.5) * sacudida); sy = Math.round((Math.random() - 0.5) * sacudida); }
+    mg.save(); mg.translate(sx, sy);
+    if (!rompiendo) {
+      for (var f = 0; f < fils; f++) for (var c = 0; c < cols; c++) dibujaPiedra(mg, c * MT, f * MT, c, f);
+      // grietas (se agrietan más con cada golpe)
+      mg.fillStyle = 'rgba(0,0,0,0.62)';
+      for (var k = 0; k < golpes && k < 3; k++) {
+        var crece = k === golpes - 1 && tHit >= 0 ? Math.min(1, (t - tHit) / 160) : 1;
+        grietas[k].forEach(function(r) { var n = Math.max(1, Math.round((r.length - 1) * crece)); for (var i = 0; i < n; i++) { linea(mg, r[i], r[i + 1]); linea(mg, [r[i][0] + 1, r[i][1]], [r[i + 1][0] + 1, r[i + 1][1]]); } });
+      }
+    } else {
+      var vivas = 0;
+      piezas.forEach(function(p) {
+        if (t < p.t0) { dibujaPiedra(mg, p.x, p.y, p.c, p.f); vivas++; return; }
+        p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y < MH + MT) { dibujaPiedra(mg, Math.round(p.x), Math.round(p.y), p.c, p.f); vivas++; }
+      });
+      if (!vivas) { mc.parentNode.removeChild(mc); toca.style.display = 'none'; introListo = true; saltar.style.display = 'block'; reiniciar(); return; }
+    }
+    // chispas y polvo
+    chispas = chispas.filter(function(p) { return p.vida > 0; });
+    chispas.forEach(function(p) { p.vida -= dt; p.vy += 220 * dt; p.x += p.vx * dt; p.y += p.vy * dt; mg.fillStyle = p.col; mg.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); });
+    // picota (abajo a la derecha): reposa inclinada y se balancea al golpear
+    if (!rompiendo) {
+      var ang = -0.5 + Math.sin(t / 420) * 0.03;
+      if (tSwing >= 0) {
+        var u = (t - tSwing) / 280;
+        if (u >= 1) tSwing = -1; else ang = u < 0.35 ? -0.5 + 0.9 * (u / 0.35) : 0.4 - 1.1 * ((u - 0.35) / 0.65) * 1.0 + (u > 0.8 ? 0.0 : 0);
+      }
+      mg.save(); mg.translate(MW - 24, MH - 8); mg.rotate(ang); mg.imageSmoothingEnabled = false; mg.drawImage(pico, -20, -48, 40, 48); mg.restore();
+    }
+    mg.restore();
+  }
+  function golpear(t) {
+    if (introListo || rompiendo || (tSwing >= 0 && t - tSwing < 160)) return;
+    golpes++; tSwing = t; tHit = t + 100; sacudida = golpes === 3 ? 7 : 3;
+    setTimeout(function() {
+      for (var i = 0; i < 14; i++) chispas.push({ x: ox, y: oy, vx: (Math.random() - 0.7) * 90, vy: -Math.random() * 90, vida: 0.35 + Math.random() * 0.35, s: Math.random() > 0.6 ? 2 : 1, col: ['#fde047', '#cbd5e1', '#94a3b8', '#e2e8f0'][i % 4] });
+      if (window.__golpe) window.__golpe(golpes);
+    }, 100);
+    if (golpes >= 3) {
+      rompiendo = true; toca.style.display = 'none'; var cols = Math.ceil(MW / MT), fils = Math.ceil(MH / MT);
+      for (var f = 0; f < fils; f++) for (var c = 0; c < cols; c++) {
+        var x = c * MT, yy = f * MT, d = Math.hypot(x - ox, yy - oy);
+        piezas.push({ x: x, y: yy, c: c, f: f, vx: (x - ox) * 0.25 + (Math.random() - 0.5) * 30, vy: -60 - Math.random() * 80, t0: t + 180 + d * 2.2 });
+      }
+      for (var j = 0; j < 40; j++) chispas.push({ x: ox + (Math.random() - 0.5) * 40, y: oy + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 220, vy: -Math.random() * 160, vida: 0.7 + Math.random() * 0.5, s: 2, col: j % 2 ? '#94a3b8' : '#64748b' });
+    }
+  }
+  addEventListener('pointerdown', function() {
+    if (introListo || rompiendo) return;
+    if (window.__musica) window.__musica();   // el primer golpe arranca la música (hace falta un toque del jugador)
+    golpear(performance.now());
+  });
+  addEventListener('keydown', function(e) { if (!introListo && !rompiendo && (e.key === ' ' || e.key === 'Enter')) { if (window.__musica) window.__musica(); golpear(performance.now()); } });
   function bucle(t) {
     var dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t;
-    if (!terminado) {
+    muro(t, dt);
+    if (!terminado && introListo) {
       y += dt * (rapido ? 190 : 42);
-      if (y >= tope) { y = tope; terminado = true; volver.style.display = 'block'; saltar.style.display = 'none'; }
+      if (y >= tope) { y = tope; terminado = true; volver.style.display = 'block'; document.getElementById('insta').style.display = 'block'; saltar.style.display = 'none'; }
     }
     rollo.style.transform = 'translateY(' + (-y).toFixed(1) + 'px)';
     escena(t);
     requestAnimationFrame(bucle);
   }
-  ['pointerdown'].forEach(function(n) { addEventListener(n, function() { rapido = true; }); });
+  ['pointerdown'].forEach(function(n) { addEventListener(n, function() { if (introListo) rapido = true; }); });
   ['pointerup', 'pointercancel'].forEach(function(n) { addEventListener(n, function() { rapido = false; }); });
-  addEventListener('keydown', function(e) { if (e.key === ' ' || e.key === 'ArrowDown') rapido = true; });
+  addEventListener('keydown', function(e) { if (introListo && (e.key === ' ' || e.key === 'ArrowDown')) rapido = true; });
   addEventListener('keyup', function() { rapido = false; });
   volver.addEventListener('click', function(e) {
     e.stopPropagation();
@@ -124,6 +240,678 @@
   // empieza cuando el texto ya está medido
   reiniciar(); setTimeout(reiniciar, 300);
   requestAnimationFrame(function(t) { ultimo = t; bucle(t); });
+})();
+</script>
+
+<script>
+(function () {
+      // Tabla de frecuencias en Hz (Re Mayor, Re Mixolidio e intercambios modales Bbmaj7 / C)
+      const FREQ = {
+        D2: 73.42,  E2: 82.41,  Fs2: 92.50, G2: 98.00,  A2: 110.00, Bb2: 116.54, B2: 123.47, C3: 130.81, Cs3: 138.59,
+        D3: 146.83, E3: 164.81, F3: 174.61, Fs3: 185.00, G3: 196.00, A3: 220.00, Bb3: 233.08, B3: 246.94, C4: 261.63, Cs4: 277.18,
+        D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, A4: 440.00, Bb4: 466.16, B4: 493.88, C5: 523.25, Cs5: 554.37,
+        D5: 587.33, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, B5: 987.77, Cs6: 1108.73, D6: 1174.66
+      };
+
+      // Duración exacta de 2:00: 44 compases a 88 BPM en 4/4 (44 * 4 * (60/88) = 120.0 s)
+      const BPM = 88;
+      const STEP_SEC = (60 / BPM) / 2; // 0.340909... s por corchea
+      const TOTAL_BARS = 44;
+      const TOTAL_STEPS = TOTAL_BARS * 8; // 352 corcheas = 120.0 segundos exactos
+      const TOTAL_DURATION = TOTAL_STEPS * STEP_SEC;
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.round(sec));
+        const min = Math.floor(s / 60);
+        const rem = s % 60;
+        return min + ':' + (rem < 10 ? '0' : '') + rem;
+      }
+
+
+      // Progresión armónica cinematográfica en Re Mayor / Mixolidio con acordes prestados
+      const CHORDS = {
+        D:       { bass: 'D2',  fifth: 'A2',  arp: ['D3', 'A3', 'D4', 'Fs4', 'A4', 'Fs4', 'D4', 'A3'] },
+        A_Cs:    { bass: 'Cs3', fifth: 'A3',  arp: ['Cs3', 'A3', 'E4', 'A4', 'Cs5', 'A4', 'E4', 'A3'] },
+        Bm:      { bass: 'B2',  fifth: 'Fs3', arp: ['B2', 'Fs3', 'D4', 'Fs4', 'B4', 'Fs4', 'D4', 'Fs3'] },
+        G:       { bass: 'G2',  fifth: 'D3',  arp: ['G2', 'D3', 'B3', 'D4', 'G4', 'D4', 'B3', 'D3'] },
+        D_Fs:    { bass: 'Fs2', fifth: 'D3',  arp: ['Fs2', 'D3', 'A3', 'D4', 'Fs4', 'D4', 'A3', 'D3'] },
+        Em7:     { bass: 'E2',  fifth: 'B2',  arp: ['E3', 'B3', 'D4', 'G4', 'B4', 'G4', 'D4', 'B3'] },
+        A7sus4:  { bass: 'A2',  fifth: 'E3',  arp: ['A2', 'E3', 'D4', 'G4', 'A4', 'G4', 'D4', 'E3'] },
+        A:       { bass: 'A2',  fifth: 'E3',  arp: ['A2', 'E3', 'Cs4', 'E4', 'A4', 'E4', 'Cs4', 'E3'] },
+        Bbmaj7:  { bass: 'Bb2', fifth: 'F3',  arp: ['Bb2', 'F3', 'D4', 'F4', 'A4', 'F4', 'D4', 'F3'] },
+        C:       { bass: 'C3',  fifth: 'G3',  arp: ['C3', 'G3', 'E4', 'G4', 'B4', 'G4', 'E4', 'G3'] },
+        Dmaj9:   { bass: 'D2',  fifth: 'A2',  arp: ['D3', 'A3', 'E4', 'Fs4', 'A4', 'Cs5', 'E5', 'Fs5'] }
+      };
+
+      // Tema A (compases 5-12): Melodía íntima y nostálgica de créditos iniciales
+      const THEME_A_1 = ['Fs4', null, 'A4', 'B4', 'A4', null, 'Fs4', 'E4'];
+      const THEME_A_2 = ['E4', null, 'Fs4', 'A4', 'E4', null, null, null];
+      const THEME_A_3 = ['D4', null, 'Fs4', 'B4', 'A4', null, 'G4', 'Fs4'];
+      const THEME_A_4 = ['G4', null, 'Fs4', 'E4', 'D4', null, null, null];
+      const THEME_A_5 = ['A4', null, 'B4', 'Cs5', 'D5', null, 'A4', 'Fs4'];
+      const THEME_A_6 = ['G4', null, 'Fs4', 'E4', 'Fs4', null, 'G4', null];
+      const THEME_A_7 = ['A4', null, 'G4', 'Fs4', 'E4', null, 'D4', 'E4'];
+      const THEME_A_8 = ['E4', null, 'Cs4', 'E4', 'D4', null, null, null];
+
+      // Tema B (compases 13-20): Ascenso luminoso y esperanzador
+      const THEME_B_1 = ['D5', null, 'Cs5', 'B4', 'A4', null, 'Fs4', 'A4'];
+      const THEME_B_2 = ['B4', null, 'Cs5', 'D5', 'Cs5', null, 'A4', null];
+      const THEME_B_3 = ['D5', null, 'E5', 'Fs5', 'E5', null, 'D5', 'Cs5'];
+      const THEME_B_4 = ['B4', null, 'A4', 'G4', 'A4', null, null, null];
+      const THEME_B_5 = ['B4', null, 'A4', 'G4', 'Fs4', null, 'G4', 'A4'];
+      const THEME_B_6 = ['B4', null, 'Cs5', 'D5', 'E5', null, 'Fs5', null];
+      const THEME_B_7 = ['E5', null, 'D5', 'Cs5', 'B4', null, 'A4', 'G4'];
+      const THEME_B_8 = ['A4', null, 'G4', 'Fs4', 'E4', null, null, null];
+
+      // Puente Emocional (compases 21-24): Giro armónico Bbmaj7 -> C -> A7sus4 -> A
+      const BRIDGE_1  = ['F4', null, 'A4', 'C5', 'D5', null, 'C5', 'A4'];
+      const BRIDGE_2  = ['G4', null, 'A4', 'B4', 'C5', null, 'D5', 'E5'];
+      const BRIDGE_3  = ['D5', null, 'Cs5', 'B4', 'A4', null, 'B4', 'Cs5'];
+      const BRIDGE_4  = ['E5', null, 'D5', 'Cs5', 'A4', 'B4', 'Cs5', 'E5'];
+
+      // Gran Final (compases 25-36): Tema principal una octava más aguda con contramelodía
+      const FINALE_1  = ['Fs5', null, 'A5', 'B5', 'A5', null, 'Fs5', 'E5'];
+      const FINALE_2  = ['E5', null, 'Fs5', 'A5', 'E5', null, null, null];
+      const FINALE_3  = ['D5', null, 'Fs5', 'B5', 'A5', null, 'G5', 'Fs5'];
+      const FINALE_4  = ['G5', null, 'Fs5', 'E5', 'D5', null, null, null];
+      const FINALE_5  = ['A5', null, 'B5', 'Cs6', 'D6', null, 'A5', 'Fs5'];
+      const FINALE_6  = ['G5', null, 'Fs5', 'E5', 'Fs5', null, 'G5', null];
+      const FINALE_7  = ['A5', null, 'G5', 'Fs5', 'E5', null, 'D5', 'E5'];
+      const FINALE_8  = ['Fs5', null, 'E5', 'Cs5', 'D5', null, null, null];
+      const FINALE_9  = ['D5', null, 'E5', 'Fs5', 'G5', null, 'A5', 'B5'];
+      const FINALE_10 = ['A5', null, 'Fs5', 'D5', 'E5', null, 'Fs5', null];
+      const FINALE_11 = ['G5', null, 'Fs5', 'E5', 'D5', null, 'Cs5', 'E5'];
+      const FINALE_12 = ['D5', null, null, null, null, null, null, null];
+
+      // Contramelodía expresiva para el Gran Final (compases 25-36)
+      const COUNTER_1  = [null, null, 'D4', null, 'Cs4', null, 'A3', null];
+      const COUNTER_2  = ['Cs4', null, 'E4', null, 'A4', null, 'Gs4', 'A4'];
+      const COUNTER_3  = ['B3', null, 'D4', null, 'Fs4', null, 'E4', 'D4'];
+      const COUNTER_4  = ['B3', null, 'D4', 'G4', 'Fs4', null, 'E4', null];
+      const COUNTER_5  = ['Fs4', null, 'G4', 'A4', 'B4', null, 'Fs4', 'D4'];
+      const COUNTER_6  = ['E4', null, 'D4', 'B3', 'D4', null, 'E4', null];
+      const COUNTER_7  = ['Fs4', null, 'E4', 'D4', 'Cs4', null, 'B3', 'Cs4'];
+      const COUNTER_8  = ['D4', null, 'Cs4', 'A3', 'B3', null, 'Cs4', null];
+      const COUNTER_9  = ['B3', null, 'Cs4', 'D4', 'E4', null, 'Fs4', 'G4'];
+      const COUNTER_10 = ['Fs4', null, 'D4', 'A3', 'Cs4', null, 'D4', null];
+      const COUNTER_11 = ['E4', null, 'D4', 'Cs4', 'B3', null, 'A3', 'Cs4'];
+      const COUNTER_12 = ['A3', null, null, null, null, null, null, null];
+
+      // Construcción exacta de los 44 compases
+      function buildScore() {
+        return [
+          // Compases 1-4: Prólogo (arpegios de arpa/celesta)
+          { section: 'intro', chord: 'D',      mel: [null, null, null, null, null, null, null, null], counter: null },
+          { section: 'intro', chord: 'A_Cs',   mel: [null, null, null, null, null, null, null, null], counter: null },
+          { section: 'intro', chord: 'Bm',     mel: [null, null, null, null, null, null, null, null], counter: null },
+          { section: 'intro', chord: 'G',      mel: [null, null, null, null, 'A4', null, 'Fs4', 'E4'], counter: null },
+
+          // Compases 5-12: Tema A — Íntimo y reflexivo
+          { section: 'themeA', chord: 'D',     mel: THEME_A_1, counter: null },
+          { section: 'themeA', chord: 'A_Cs',  mel: THEME_A_2, counter: null },
+          { section: 'themeA', chord: 'Bm',    mel: THEME_A_3, counter: null },
+          { section: 'themeA', chord: 'G',     mel: THEME_A_4, counter: null },
+          { section: 'themeA', chord: 'D_Fs',  mel: THEME_A_5, counter: null },
+          { section: 'themeA', chord: 'Em7',   mel: THEME_A_6, counter: null },
+          { section: 'themeA', chord: 'A7sus4',mel: THEME_A_7, counter: null },
+          { section: 'themeA', chord: 'A',     mel: THEME_A_8, counter: null },
+
+          // Compases 13-20: Tema B — Ascenso luminoso con entrada suave de percusión
+          { section: 'themeB', chord: 'G',     mel: THEME_B_1, counter: null },
+          { section: 'themeB', chord: 'A',     mel: THEME_B_2, counter: null },
+          { section: 'themeB', chord: 'Bm',    mel: THEME_B_3, counter: null },
+          { section: 'themeB', chord: 'D_Fs',  mel: THEME_B_4, counter: null },
+          { section: 'themeB', chord: 'G',     mel: THEME_B_5, counter: null },
+          { section: 'themeB', chord: 'D_Fs',  mel: THEME_B_6, counter: null },
+          { section: 'themeB', chord: 'Em7',   mel: THEME_B_7, counter: null },
+          { section: 'themeB', chord: 'A7sus4',mel: THEME_B_8, counter: null },
+
+          // Compases 21-24: Puente Emocional (Bbmaj7 -> C -> A7sus4 -> A)
+          { section: 'bridge', chord: 'Bbmaj7',mel: BRIDGE_1, counter: null },
+          { section: 'bridge', chord: 'C',     mel: BRIDGE_2, counter: null },
+          { section: 'bridge', chord: 'A7sus4',mel: BRIDGE_3, counter: null },
+          { section: 'bridge', chord: 'A',     mel: BRIDGE_4, counter: null },
+
+          // Compases 25-36: Gran Final / Clímax triunfal (octava arriba + contramelodía + batería completa)
+          { section: 'finale', chord: 'D',     mel: FINALE_1,  counter: COUNTER_1 },
+          { section: 'finale', chord: 'A_Cs',  mel: FINALE_2,  counter: COUNTER_2 },
+          { section: 'finale', chord: 'Bm',    mel: FINALE_3,  counter: COUNTER_3 },
+          { section: 'finale', chord: 'G',     mel: FINALE_4,  counter: COUNTER_4 },
+          { section: 'finale', chord: 'D_Fs',  mel: FINALE_5,  counter: COUNTER_5 },
+          { section: 'finale', chord: 'Em7',   mel: FINALE_6,  counter: COUNTER_6 },
+          { section: 'finale', chord: 'A7sus4',mel: FINALE_7,  counter: COUNTER_7 },
+          { section: 'finale', chord: 'D',     mel: FINALE_8,  counter: COUNTER_8 },
+          { section: 'finale', chord: 'G',     mel: FINALE_9,  counter: COUNTER_9 },
+          { section: 'finale', chord: 'D_Fs',  mel: FINALE_10, counter: COUNTER_10 },
+          { section: 'finale', chord: 'Em7',   mel: FINALE_11, counter: COUNTER_11 },
+          { section: 'finale', chord: 'D',     mel: FINALE_12, counter: COUNTER_12 },
+
+          // Compases 37-44: Cierre / Desenlace con sensación de ritardando y acorde final Dmaj9 sostenido
+          { section: 'outro',  chord: 'G',     mel: ['B4', null, 'A4', 'G4', 'Fs4', null, 'D4', null], counter: null },
+          { section: 'outro',  chord: 'D_Fs',  mel: ['E4', null, 'Fs4', 'A4', 'Fs4', null, null, null], counter: null },
+          { section: 'outro',  chord: 'Em7',   mel: ['G4', null, 'Fs4', 'E4', 'D4', null, 'Cs4', null], counter: null },
+          { section: 'outro',  chord: 'A7sus4',mel: ['E4', null, null, null, 'D4', null, null, null], counter: null },
+          { section: 'outro',  chord: 'Bbmaj7',mel: ['F4', null, null, null, 'A4', null, null, null], counter: null },
+          { section: 'outro',  chord: 'C',     mel: ['G4', null, null, null, 'E4', null, null, null], counter: null },
+          { section: 'outro',  chord: 'Dmaj9', mel: ['Fs4', null, null, null, null, null, null, null], counter: null },
+          { section: 'outro',  chord: 'Dmaj9', mel: [null, null, null, null, null, null, null, null], counter: null }
+        ];
+      }
+
+      const SCORE = buildScore();
+
+      // Estado del sintetizador Web Audio nativo
+      let audioCtx = null;
+      let masterGain = null;
+      let noiseBuffer = null;
+      let windSource = null;
+      let windLfo = null;
+
+      let isPlaying = false;
+      let loopEnabled = true;
+      let currentStep = 0;
+      let nextStepTime = 0;
+      let schedulerId = null;
+      let pulseEnergy = 0;
+      let currentSection = 'intro';
+
+      // Inicialización síncrona dentro del clic en Play para arranque instantáneo
+      function initAudioSync() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.78;
+          masterGain.connect(audioCtx.destination);
+
+          // Buffer de ruido blanco precalculado de 2 segundos para brisa y batería 8-bit
+          const sampleRate = audioCtx.sampleRate;
+          const length = sampleRate * 2;
+          noiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      // 1. Voz Principal: Flauta/Synth Lead 8-bit cálida (onda cuadrada filtrada ~1800Hz con vibrato sutil)
+      function playLeadFlute8Bit(freq, time, duration, isClimax, isOutro) {
+        if (!audioCtx || !masterGain) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freq * 0.985, time);
+          osc.frequency.exponentialRampToValueAtTime(freq, time + 0.022);
+
+          // Vibrato expresivo retardado
+          const vib = audioCtx.createOscillator();
+          const vibGain = audioCtx.createGain();
+          vib.type = 'sine';
+          vib.frequency.setValueAtTime(isClimax ? 5.8 : 5.0, time);
+          vibGain.gain.setValueAtTime(0.0001, time);
+          vibGain.gain.setValueAtTime(0.0001, time + 0.14);
+          vibGain.gain.linearRampToValueAtTime(freq * (isClimax ? 0.008 : 0.007), time + Math.min(0.32, duration * 0.8));
+          vib.connect(vibGain);
+          vibGain.connect(osc.frequency);
+
+          // Filtro paso bajo suave (~1800Hz, ligeramente más abierto en el Gran Final)
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(isClimax ? 2150 : (isOutro ? 1500 : 1800), time);
+
+          const peak = isClimax ? 0.115 : (isOutro ? 0.085 : 0.105);
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(peak, time + 0.018);
+          env.gain.setValueAtTime(peak * 0.84, time + Math.max(0.04, duration - 0.04));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + duration + 0.04);
+
+          osc.connect(filter);
+          filter.connect(env);
+          env.connect(masterGain);
+
+          osc.start(time);
+          vib.start(time);
+          osc.stop(time + duration + 0.05);
+          vib.stop(time + duration + 0.05);
+        } catch (e) {}
+      }
+
+      // 2. Contramelodía / Cuerdas Armónicas suaves (triángulo + cuadrada muy filtrada)
+      function playCounterPad8Bit(freq, time, duration) {
+        if (!audioCtx || !masterGain) return;
+        try {
+          const tri = audioCtx.createOscillator();
+          tri.type = 'triangle';
+          tri.frequency.setValueAtTime(freq, time);
+
+          const sq = audioCtx.createOscillator();
+          sq.type = 'square';
+          sq.frequency.setValueAtTime(freq * 1.002, time);
+
+          const sqGain = audioCtx.createGain();
+          sqGain.gain.value = 0.25;
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1250, time);
+
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(0.075, time + 0.045);
+          env.gain.setValueAtTime(0.062, time + Math.max(0.06, duration - 0.05));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + duration + 0.05);
+
+          tri.connect(filter);
+          sq.connect(sqGain);
+          sqGain.connect(filter);
+          filter.connect(env);
+          env.connect(masterGain);
+
+          tri.start(time);
+          sq.start(time);
+          tri.stop(time + duration + 0.06);
+          sq.stop(time + duration + 0.06);
+        } catch (e) {}
+      }
+
+      // 3. Arpegios de Arpa / Celesta Chiptune
+      function playHarpCelesta8Bit(freq, time, duration, accent, softScale) {
+        if (!audioCtx || !masterGain) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          osc.type = accent ? 'square' : 'triangle';
+          osc.frequency.setValueAtTime(freq, time);
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(accent ? 1900 : 1550, time);
+          filter.frequency.exponentialRampToValueAtTime(620, time + duration);
+
+          const peak = (accent ? 0.052 : 0.064) * (softScale || 1);
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(peak, time + 0.008);
+          env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+          osc.connect(filter);
+          filter.connect(env);
+          env.connect(masterGain);
+
+          osc.start(time);
+          osc.stop(time + duration + 0.02);
+        } catch (e) {}
+      }
+
+      // 4. Línea de Bajo Triangular Cálida
+      function playCinemaBass8Bit(freq, fifthFreq, time, duration, volumeScale) {
+        if (!audioCtx || !masterGain) return;
+        try {
+          const bass = audioCtx.createOscillator();
+          bass.type = 'triangle';
+          bass.frequency.setValueAtTime(freq, time);
+
+          const peak = 0.17 * (volumeScale || 1);
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.0001, time);
+          env.gain.linearRampToValueAtTime(peak, time + 0.025);
+          env.gain.setValueAtTime(peak * 0.85, time + Math.max(0.04, duration - 0.05));
+          env.gain.exponentialRampToValueAtTime(0.0001, time + duration + 0.03);
+
+          bass.connect(env);
+          env.connect(masterGain);
+          bass.start(time);
+          bass.stop(time + duration + 0.04);
+
+          if (fifthFreq) {
+            const fifth = audioCtx.createOscillator();
+            const fifthGain = audioCtx.createGain();
+            fifth.type = 'triangle';
+            fifth.frequency.setValueAtTime(fifthFreq, time);
+            fifthGain.gain.value = 0.30;
+            fifth.connect(fifthGain);
+            fifthGain.connect(env);
+            fifth.start(time);
+            fifth.stop(time + duration + 0.04);
+          }
+        } catch (e) {}
+      }
+
+      // Acorde final Dmaj9 cálido sostenido que se desvanece suavemente hacia el segundo 2:00
+      function playFinalDmaj9Chord(time, totalFadeDuration) {
+        if (!audioCtx || !masterGain) return;
+        const notes = [FREQ.D3, FREQ.A3, FREQ.E4, FREQ.Fs4, FREQ.Cs5];
+        notes.forEach(function (f, idx) {
+          try {
+            const osc = audioCtx.createOscillator();
+            osc.type = idx < 2 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(f, time);
+
+            const env = audioCtx.createGain();
+            const lvl = idx < 2 ? 0.08 : 0.045;
+            env.gain.setValueAtTime(0.0001, time);
+            env.gain.linearRampToValueAtTime(lvl, time + 0.25);
+            env.gain.setValueAtTime(lvl * 0.85, time + totalFadeDuration * 0.45);
+            env.gain.exponentialRampToValueAtTime(0.0001, time + totalFadeDuration);
+
+            osc.connect(env);
+            env.connect(masterGain);
+            osc.start(time);
+            osc.stop(time + totalFadeDuration + 0.05);
+          } catch (e) {}
+        });
+      }
+
+      // 5. Percusión 8-bit Cinematográfica (bombo triangular + caja/hi-hat de ruido filtrado)
+      function playCinemaDrum8Bit(time, isKick, isSnare, isFullClimax) {
+        if (!audioCtx || !masterGain) return;
+        try {
+          if (isKick) {
+            const kick = audioCtx.createOscillator();
+            const kEnv = audioCtx.createGain();
+            kick.type = 'triangle';
+            kick.frequency.setValueAtTime(isFullClimax ? 132 : 112, time);
+            kick.frequency.exponentialRampToValueAtTime(42, time + 0.11);
+
+            const kLvl = isFullClimax ? 0.19 : 0.12;
+            kEnv.gain.setValueAtTime(0.0001, time);
+            kEnv.gain.linearRampToValueAtTime(kLvl, time + 0.006);
+            kEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.13);
+
+            kick.connect(kEnv);
+            kEnv.connect(masterGain);
+            kick.start(time);
+            kick.stop(time + 0.14);
+          }
+
+          if (noiseBuffer) {
+            const src = audioCtx.createBufferSource();
+            src.buffer = noiseBuffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = isSnare ? 'bandpass' : 'highpass';
+            filter.frequency.setValueAtTime(isSnare ? 1450 : 5200, time);
+            filter.Q.value = isSnare ? 1.15 : 0.9;
+
+            const nEnv = audioCtx.createGain();
+            const dur = isSnare ? 0.11 : 0.032;
+            const lvl = isSnare
+              ? (isFullClimax ? 0.068 : 0.036)
+              : (isFullClimax ? 0.024 : 0.013);
+
+            nEnv.gain.setValueAtTime(0.0001, time);
+            nEnv.gain.linearRampToValueAtTime(lvl, time + 0.004);
+            nEnv.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+            src.connect(filter);
+            filter.connect(nEnv);
+            nEnv.connect(masterGain);
+            src.start(time);
+            src.stop(time + dur + 0.01);
+          }
+        } catch (e) {}
+      }
+
+      // Brisa cálida sutil de fondo
+      function startHorizonShimmer() {
+        if (!audioCtx || !noiseBuffer || windSource) return;
+        try {
+          windSource = audioCtx.createBufferSource();
+          windSource.buffer = noiseBuffer;
+          windSource.loop = true;
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 460;
+          filter.Q.value = 2.8;
+
+          windLfo = audioCtx.createOscillator();
+          const lfoGain = audioCtx.createGain();
+          windLfo.type = 'sine';
+          windLfo.frequency.value = 0.12;
+          lfoGain.gain.value = 170;
+          windLfo.connect(lfoGain);
+          lfoGain.connect(filter.frequency);
+
+          const windGain = audioCtx.createGain();
+          windGain.gain.value = 0.018;
+
+          windSource.connect(filter);
+          filter.connect(windGain);
+          windGain.connect(masterGain);
+
+          windSource.start();
+          windLfo.start();
+        } catch (e) {}
+      }
+
+      function stopHorizonShimmer() {
+        if (windSource) {
+          try { windSource.stop(); } catch (e) {}
+          windSource = null;
+        }
+        if (windLfo) {
+          try { windLfo.stop(); } catch (e) {}
+          windLfo = null;
+        }
+      }
+
+      // Calcula la duración sostenida de una nota en el arreglo
+      function getNoteSpan(stepIndex, trackKey) {
+        let span = 1;
+        for (let k = 1; k < 16; k++) {
+          const nextStep = stepIndex + k;
+          if (nextStep >= TOTAL_STEPS) break;
+          const nextBar = SCORE[Math.floor(nextStep / 8)];
+          const arr = nextBar[trackKey];
+          if (arr && arr[nextStep % 8] === null) {
+            span++;
+          } else {
+            break;
+          }
+        }
+        return span;
+      }
+
+      // Programación de cada corchea (0..351)
+      function scheduleStep(stepIndex, time) {
+        const barIndex = Math.floor(stepIndex / 8); // 0..43
+        const eighthIndex = stepIndex % 8;          // 0..7
+        const bar = SCORE[barIndex];
+        const chordObj = CHORDS[bar.chord];
+        const sec = bar.section;
+        currentSection = sec;
+
+        // 1. Arpegios de arpa/celesta
+        if (sec === 'outro') {
+          // Sensación gradual de ritardando en el cierre (compases 37-44): arpegios cada vez más espaciados
+          if (barIndex < 40) {
+            // Compases 37-40: negras en lugar de corcheas
+            if (eighthIndex % 2 === 0) {
+              const arpNote = chordObj.arp[eighthIndex];
+              if (arpNote && FREQ[arpNote]) {
+                playHarpCelesta8Bit(FREQ[arpNote], time, STEP_SEC * 2.2, eighthIndex === 0, 0.85);
+              }
+            }
+          } else if (barIndex < 42) {
+            // Compases 41-42: blancas espaciadas
+            if (eighthIndex === 0 || eighthIndex === 4) {
+              const arpNote = chordObj.arp[eighthIndex];
+              if (arpNote && FREQ[arpNote]) {
+                playHarpCelesta8Bit(FREQ[arpNote], time, STEP_SEC * 4.2, true, 0.75);
+              }
+            }
+          } else if (barIndex === 42) {
+            // Compás 43: arpegio lento ascendente final hacia Dmaj9
+            if (eighthIndex % 2 === 0) {
+              const arpNote = chordObj.arp[eighthIndex];
+              if (arpNote && FREQ[arpNote]) {
+                playHarpCelesta8Bit(FREQ[arpNote], time, STEP_SEC * 4.5, true, 0.7);
+              }
+            }
+          }
+        } else {
+          // Arpegio continuo en Prólogo, Tema A, Tema B, Puente y Gran Final
+          const arpNote = chordObj.arp[eighthIndex];
+          if (arpNote && FREQ[arpNote]) {
+            const octaveMult = (sec === 'finale') ? 2 : 1;
+            const arpDur = (sec === 'finale') ? 0.24 : 0.34;
+            playHarpCelesta8Bit(FREQ[arpNote] * octaveMult, time, arpDur, eighthIndex === 0 || eighthIndex === 4, 1);
+          }
+        }
+
+        // 2. Línea de bajo triangular
+        if (sec === 'themeA') {
+          // Bajo cálido en blancas (tiempos 1 y 3)
+          if (eighthIndex === 0 || eighthIndex === 4) {
+            const f = eighthIndex === 0 ? FREQ[chordObj.bass] : FREQ[chordObj.fifth];
+            playCinemaBass8Bit(f, eighthIndex === 0 ? FREQ[chordObj.fifth] : null, time, STEP_SEC * 3.85, 0.85);
+          }
+        } else if (sec === 'themeB' || sec === 'bridge') {
+          // Bajo con impulso cinematográfico en negras (0, 2, 4, 6)
+          if (eighthIndex % 2 === 0) {
+            const rootF = FREQ[chordObj.bass];
+            const fifthF = FREQ[chordObj.fifth];
+            const pattern = [rootF, fifthF, rootF, fifthF];
+            playCinemaBass8Bit(pattern[eighthIndex / 2], null, time, STEP_SEC * 1.85, 0.95);
+          }
+        } else if (sec === 'finale') {
+          // Gran Final: bajo enérgico de octavas y quintas marcando el paso triunfal
+          const rootF = FREQ[chordObj.bass];
+          const fifthF = FREQ[chordObj.fifth];
+          const drivePattern = [rootF, rootF, fifthF, rootF * 2, rootF, fifthF, rootF * 2, fifthF];
+          playCinemaBass8Bit(drivePattern[eighthIndex], null, time, STEP_SEC * 0.88, 1.15);
+        } else if (sec === 'outro' && barIndex < 42) {
+          // Bajo sosteniendo redondas suaves en los primeros compases del cierre
+          if (eighthIndex === 0) {
+            playCinemaBass8Bit(FREQ[chordObj.bass], FREQ[chordObj.fifth], time, STEP_SEC * 7.8, 0.75);
+          }
+        }
+
+        // 3. Percusión 8-bit cinematográfica
+        if (sec === 'themeB' || sec === 'bridge') {
+          // Entrada suave de marcha en Tema B y Puente
+          const isKick = eighthIndex === 0 || eighthIndex === 4;
+          const isSnare = eighthIndex === 2 || eighthIndex === 6;
+          playCinemaDrum8Bit(time, isKick, isSnare, false);
+        } else if (sec === 'finale') {
+          // Batería completa en el Gran Final (compases 25-36)
+          if (barIndex === 35) {
+            // Compás 36: golpe final de platillo/bombo del clímax
+            if (eighthIndex === 0) {
+              playCinemaDrum8Bit(time, true, true, true);
+            }
+          } else {
+            const isKick = eighthIndex === 0 || eighthIndex === 3 || eighthIndex === 4;
+            const isSnare = eighthIndex === 2 || eighthIndex === 6;
+            playCinemaDrum8Bit(time, isKick, isSnare, true);
+          }
+        }
+
+        // 4. Melodía Principal
+        const melNote = bar.mel[eighthIndex];
+        if (melNote && FREQ[melNote]) {
+          const span = getNoteSpan(stepIndex, 'mel');
+          const isClimax = sec === 'finale';
+          const isOutro = sec === 'outro';
+          playLeadFlute8Bit(FREQ[melNote], time, span * STEP_SEC * 0.94, isClimax, isOutro);
+          pulseEnergy = isClimax ? 1.3 : (isOutro ? 0.65 : 1.0);
+        }
+
+        // 5. Contramelodía / Cuerdas armónicas en el Gran Final
+        if (bar.counter) {
+          const counterNote = bar.counter[eighthIndex];
+          if (counterNote && FREQ[counterNote]) {
+            const cSpan = getNoteSpan(stepIndex, 'counter');
+            playCounterPad8Bit(FREQ[counterNote], time, cSpan * STEP_SEC * 0.94);
+          }
+        }
+
+        // 6. Acorde final Dmaj9 sostenido en los compases 43-44 desvaneciéndose hasta el segundo 2:00
+        if (barIndex === 42 && eighthIndex === 0) {
+          playFinalDmaj9Chord(time, STEP_SEC * 15.8);
+          pulseEnergy = 0.85;
+        }
+      }
+
+      // Planificador lookahead cada 50 ms
+      function schedulerTick() {
+        if (!isPlaying || !audioCtx) return;
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const lookahead = 0.15;
+        if (nextStepTime < audioCtx.currentTime) {
+          nextStepTime = audioCtx.currentTime + 0.02;
+        }
+
+        while (nextStepTime < audioCtx.currentTime + lookahead) {
+          if (currentStep >= TOTAL_STEPS) {
+            if (loopEnabled) {
+              currentStep = 0;
+            } else {
+              pauseAudio(true);
+              return;
+            }
+          }
+
+          scheduleStep(currentStep, nextStepTime);
+          nextStepTime += STEP_SEC;
+          currentStep++;
+        }
+
+        updateProgressUI();
+      }
+
+      function updateProgressUI() {}
+      function startAudio() {
+        initAudioSync();
+        if (isPlaying) return;
+        isPlaying = true;
+        nextStepTime = audioCtx.currentTime + 0.03;
+        startHorizonShimmer();
+        clearInterval(schedulerId);
+        schedulerTick();
+        schedulerId = setInterval(schedulerTick, 50);
+      }
+      function pauseAudio(finished) {
+        isPlaying = false;
+        clearInterval(schedulerId);
+        schedulerId = null;
+        stopHorizonShimmer();
+        if (finished) currentStep = 0;
+      }
+      // Música de fondo: arranca sola si el navegador lo permite; si no, en el primer toque
+      var arrancada = false;
+      function intentar() {
+        if (arrancada) return;
+        try {
+          startAudio();
+          if (audioCtx && audioCtx.state === 'running') { arrancada = true; removeEventListener('pointerdown', intentar); removeEventListener('keydown', intentar); }
+        } catch (e) {}
+      }
+      window.__musica = intentar;
+      // sonido de cada golpe de la picota
+      window.__golpe = function(n) {
+        if (!audioCtx || !masterGain) return;
+        var t = audioCtx.currentTime + 0.005, grande = n >= 3;
+        try {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(grande ? 130 : 105, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.16);
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(grande ? 0.3 : 0.2, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + (grande ? 0.4 : 0.18));
+          o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + 0.45);
+          var s = audioCtx.createBufferSource(); s.buffer = noiseBuffer; var f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = grande ? 900 : 1900; f.Q.value = 0.8;
+          var ge = audioCtx.createGain(); ge.gain.setValueAtTime(0.0001, t); ge.gain.linearRampToValueAtTime(grande ? 0.22 : 0.12, t + 0.004); ge.gain.exponentialRampToValueAtTime(0.0001, t + (grande ? 0.5 : 0.1));
+          s.connect(f); f.connect(ge); ge.connect(masterGain); s.start(t); s.stop(t + 0.55);
+        } catch (e) {}
+      };
+      document.addEventListener('visibilitychange', function() { if (document.hidden) { if (audioCtx) audioCtx.suspend(); } else if (audioCtx && isPlaying) audioCtx.resume(); });
+      addEventListener('pagehide', function() { pauseAudio(false); if (audioCtx) audioCtx.close(); });
 })();
 </script>
 </body>
