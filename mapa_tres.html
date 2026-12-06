@@ -2860,7 +2860,7 @@
       if (txt !== playTxt) { playTxt = txt; b.textContent = txt; }
       b.classList.toggle('busy', busy);
     }
-    function parkMesaJ(j) { return j === 'dos' || j === 'tres'; }
+    function parkMesaJ(j) { return j === 'dos' || j === 'tres' || j === 'cuatro'; }
     function parkOnTiendas() { if (parkOpen && parkMesaJ(parkJuego)) mesaTick(); }
 
     // --- Abrir / cerrar ---
@@ -2945,11 +2945,12 @@
       if (d.t === 'listo') {
         parkSend({ t: 'saldo', n: oreCount('coin') });
         if (parkJuego === 'tres') { parkSend({ t: 'vida', n: life }); parkSend({ t: 'online', ok: parkOnline() }); }
+        if (parkJuego === 'cuatro') parkSend({ t: 'online', ok: parkOnline() });
         if (parkMesaJ(parkJuego)) { mesa.viewJson = ''; mesaTick(); }
       } else if (d.t === 'estado') {
         document.getElementById('btn-park-play').disabled = !!d.jugando;
       } else if (d.t === 'apostar') {
-        const monto = Math.max(1, Math.min(PARK_BET_MAX, Number(d.monto) | 0));
+        const monto = parkJuego === 'cuatro' ? Math.max(2, Math.min(3, Number(d.monto) | 0)) : Math.max(1, Math.min(PARK_BET_MAX, Number(d.monto) | 0));
         if (parkJuego === 'uno' && parkRondas >= UNO_MAX) { parkSend({ t: 'apuesta_no', saldo: oreCount('coin') }); return; }
         if (oreCount('coin') < monto) { parkSend({ t: 'apuesta_no', saldo: oreCount('coin') }); return; }
         removeOre('coin', monto);
@@ -2961,6 +2962,17 @@
           if (parkOnline() && parkIdx >= 0) mp.api.tiendaTx('s' + parkIdx, function(x) { if (!x || x.uid !== mp.uid) return x; x.n = parkRondas; x.t = tNow(); return x; }).catch(function() {});
         }
         parkSend({ t: 'apuesta_ok', monto: monto, saldo: oreCount('coin') });
+      } else if (parkJuego === 'cuatro' && d.t === 'fin') {
+        // Carrera contra la CPU: apuesta 2 → gana: devuelve 2 + 1 extra · apuesta 3 → devuelve 3 + 1 y 5 monedas chicas
+        const bet = parkBet; parkBet = 0;
+        if (bet < 1) return;
+        let monedas = 0, chicas = 0;
+        if (d.gane) { monedas = bet + 1; chicas = bet >= 3 ? 5 : 0; }
+        const gm = monedas > 0 ? addOre('coin', monedas) : 0, gc = chicas > 0 ? addOre('chica', chicas) : 0;
+        if (gm < monedas || gc < chicas) parkToast('Ranuras de minerales llenas: se perdió parte del premio');
+        if (gm > 0 || gc > 0) playGold();
+        updateUI();
+        parkSend({ t: 'pago', apuesta: bet, monedas: gm, chicas: gc, saldo: oreCount('coin') });
       } else if (d.t === 'fin' || d.t === 'fin_cpu') {
         const bet = parkBet; parkBet = 0;
         if (bet < 1) return;
@@ -2990,15 +3002,24 @@
                    wTimer: null, finAt: 0, retSince: 0, viewJson: '', normBusy: false, tick: null, claiming: false, sent: 0, lastN: 0 };
     function mesaNorm(d) {
       d.p = d.p || {};
-      if (d.ret && !d.p[d.ret]) { d.ret = null; d.bet = null; d.betAt = null; }
-      if (d.duelo && !d.duelo.w) {
+      if (d.ret && !d.p[d.ret]) { d.ret = null; d.bet = null; d.betAt = null; d.n = null; d.acc = null; }
+      if (d.acc) { d.acc = d.acc.filter(function(u) { return d.p[u] && u !== d.ret; }); if (!d.acc.length) d.acc = null; }
+      if (d.duelo && d.duelo.js) {
+        // Carrera (juego_cuatro): hasta 3 corredores; el último en pie gana. out[uid] = cuándo cayó o se fue.
+        const du = d.duelo; du.out = du.out || {};
+        if (!du.w) {
+          du.js.forEach(function(u) { if (!d.p[u] && !du.out[u]) { du.out[u] = tNow(); du.ff = 1; } });
+          const vivos = du.js.filter(function(u) { return !du.out[u]; });
+          if (vivos.length <= 1) du.w = vivos.length ? vivos[0] : du.js.slice().sort(function(a, b) { return du.out[b] - du.out[a]; })[0];
+        }
+      } else if (d.duelo && !d.duelo.w) {
         const pa = !!d.p[d.duelo.a], pb = !!d.p[d.duelo.b];
         if (!pa || !pb) { d.duelo.w = pa ? d.duelo.a : (pb ? d.duelo.b : 'x'); d.duelo.ff = 1; }
       }
       if (d.duelo && d.duelo.w === 'x') d.duelo = null;
       if (!d.ret && !d.duelo) {
         const ids = Object.keys(d.p).sort(function(a, b) { return (d.p[a].o || 0) - (d.p[b].o || 0); });
-        if (ids.length) { d.ret = ids[0]; d.bet = null; d.betAt = null; }
+        if (ids.length) { d.ret = ids[0]; d.bet = null; d.betAt = null; d.n = null; d.acc = null; }
       }
       if (!Object.keys(d.p).length && !d.duelo) return null;
       return d;
@@ -3012,6 +3033,7 @@
       await mp.api.tiendaTx('s' + idx, function(d) {
         d = d || {}; d.p = d.p || {};
         d.p[mp.uid] = { n: mp.name, o: tNow() };
+        if (parkJuego === 'cuatro') { const pf = PERFIL || {}; d.p[mp.uid].c = [pf.color || '#1d4ed8', pf.color2 || pf.color || '#1d4ed8']; }
         return mesaNorm(d);
       }).catch(function() {});
       clearInterval(mesa.tick); mesa.tick = setInterval(mesaTick, 250);
@@ -3053,6 +3075,7 @@
         }
       }
       if (!d.p || !d.p[me]) return;
+      if (parkJuego === 'cuatro') { mesaTickC(d, now, me); return; }
       const esRet = d.ret === me;
       if (esRet && !mesa.retSince) mesa.retSince = now;
       if (!esRet) mesa.retSince = 0;
@@ -3149,9 +3172,125 @@
       const js = JSON.stringify(view);
       if (js !== mesa.viewJson) { mesa.viewJson = js; parkSend(view); }
     }
+    // ----- Carrera TNT online (juego_cuatro): el retador elige 1 o 2 rivales y la apuesta (2 o 3 🪙 por jugador) -----
+    // tiendas/<mundo>/s<i>: p · ret · bet · n (rivales pedidos) · acc [uids aceptados] · duelo {id, js[], bet, t0, pg, out{}, w}
+    function mesaIniciarC(x) {
+      x.duelo = { id: 'c' + x.ret.slice(0, 4) + tNow(), js: [x.ret].concat(x.acc || []), bet: x.bet, t0: tNow() + DUEL_COUNT, out: {} };
+      x.acc = null;
+    }
+    function mesaTickC(d, now, me) {
+      const esRet = d.ret === me;
+      if (esRet && !mesa.retSince) mesa.retSince = now;
+      if (!esRet) mesa.retSince = 0;
+      const du = d.duelo || null;
+      let partida = null;
+      if (du && du.js && du.js.indexOf(me) >= 0) {
+        if (mesa.duelId !== du.id) {                      // partida nueva: cobro mi parte
+          mesa.duelId = du.id; mesa.pagado = false; mesa.cobrado = false; mesa.rivPos = {};
+          if (du.bet > 0) {
+            if (oreCount('coin') >= du.bet) { removeOre('coin', du.bet); mesa.pagado = true; updateUI(); }
+            else mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id) x.duelo.cancel = me; return x; }).catch(function() {});
+          } else mesa.pagado = true;
+          if (mesa.pagado) mp.api.tiendaSet('s' + mesa.idx + '/duelo/pg/' + me, 1).catch(function() {});
+          if (mesa.offPulso) mesa.offPulso();
+          mesa.offPulso = mp.api.pulsoWatch(du.id, function(v) { mesa.rivPos = v; parkSend({ t: 'rivales', pos: v }); });
+          mesa.retSince = 0;
+        }
+        if (du.cancel && !du.w) {
+          if (mesa.pagado && du.bet > 0 && !mesa.cobrado) { mesa.cobrado = true; addOre('coin', du.bet); updateUI(); }
+          if (du.js[0] === me) mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.duelo && x.duelo.id === du.id) { x.duelo = null; x.bet = null; x.betAt = null; x.n = null; x.acc = null; } return x; }).catch(function() {});
+          parkToast('Partida cancelada: falta de monedas');
+          mesa.duelId = '';
+        } else {
+          const fase = du.w ? 'fin' : (now < du.t0 ? 'cuenta' : 'go');
+          if (du.w && !mesa.cobrado) {
+            mesa.cobrado = true;
+            if (du.w === me) {
+              const pozo = du.bet * Math.max(1, Object.keys(du.pg || {}).length);   // mi apuesta de vuelta + la de los demás
+              if (pozo > 0) { const g = addOre('coin', pozo); if (g < pozo) parkToast('Ranuras llenas: se perdieron ' + (pozo - g) + ' 🪙'); else playGold(); updateUI(); }
+            }
+            clearTimeout(mesa.wTimer);
+            mesa.wTimer = setTimeout(function() {
+              if (!mesa.activo) return;
+              mp.api.pulsoBorrar(du.id).catch(function() {});
+              if (du.w === me) {
+                mp.api.tiendaTx('s' + mesa.idx, function(x) {
+                  if (!x || !x.duelo || x.duelo.id !== du.id) return x;
+                  x.ret = me; x.bet = null; x.betAt = null; x.n = null; x.acc = null; x.duelo = null;
+                  return mesaNorm(x);
+                }).catch(function() {});
+                mesa.duelId = ''; mesa.retSince = tNow(); mesa.viewJson = '';
+              } else { parkToast('Perdiste la carrera', 2200); closePark(); }
+            }, 3500);
+          }
+          const nom = function(u) { return (d.p[u] && d.p[u].n) || 'Minero'; };
+          partida = { id: du.id, fase: fase, ms: Math.max(0, du.t0 - now), bet: du.bet, pozo: du.bet * Math.max(1, Object.keys(du.pg || {}).length), slot: du.js.indexOf(me),
+                      jug: du.js.map(function(u, i) { return { uid: u, slot: i, nombre: nom(u), c1: d.p[u] && d.p[u].c && d.p[u].c[0], c2: d.p[u] && d.p[u].c && d.p[u].c[1], yo: u === me }; }),
+                      w: du.w ? (du.w === me ? 'yo' : nom(du.w)) : null, ff: !!du.ff };
+        }
+      }
+      // Tiempos del reto
+      let espera = null;
+      if (esRet && !du) {
+        const base = d.bet != null ? (d.betAt || mesa.retSince) : mesa.retSince;
+        const lim = d.bet != null ? DOS_WAIT : DOS_DEFINE;
+        espera = Math.max(0, base + lim - now);
+        if (espera <= 0 && mesa.retSince) {
+          if (d.bet != null && d.acc && d.acc.length >= 1) {          // se acabó la espera pero ya hay rivales: se empieza con ellos
+            mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.ret === me && !x.duelo && x.acc && x.acc.length) mesaIniciarC(x); return x; }).catch(function() {});
+          } else { parkToast(d.bet != null ? 'Nadie aceptó tu reto' : 'Tiempo agotado', 2400); closePark(); return; }
+        }
+      }
+      const ids = Object.keys(d.p).filter(function(u) { return u !== d.ret; }).sort(function(a, b) { return (d.p[a].o || 0) - (d.p[b].o || 0); });
+      const accN = d.acc ? d.acc.length : 0;
+      const view = {
+        t: 'mesa', rol: esRet ? 'retador' : 'retado', hayPartida: !!du,
+        ret: d.ret ? { nombre: (d.p[d.ret] && d.p[d.ret].n) || 'Retador', bet: d.bet == null ? null : d.bet, n: d.n || 0, acc: accN } : null,
+        cola: ids.map(function(u) { return { nombre: d.p[u].n || 'Minero', yo: u === me, acepto: !!(d.acc && d.acc.indexOf(u) >= 0) }; }),
+        espera: espera === null ? null : Math.ceil(espera / 1000), partida: partida, saldo: oreCount('coin')
+      };
+      const js = JSON.stringify(view);
+      if (js !== mesa.viewJson) { mesa.viewJson = js; parkSend(view); }
+    }
+    function mesaMsgC(d) {
+      if (d.t === 'modo') { if (d.modo === 'duelo') mesaUnirse(); else mesaSalir(); return; }
+      const dd = mesaD();
+      if (d.t === 'definir') {
+        const monto = Math.max(2, Math.min(3, Number(d.monto) | 0)), n = Math.max(1, Math.min(2, Number(d.n) | 0));
+        if (!dd || dd.ret !== mp.uid || dd.duelo) return;
+        if (oreCount('coin') < monto) { parkToast('No te alcanzan las monedas'); return; }
+        mp.api.tiendaTx('s' + mesa.idx, function(x) { if (x && x.ret === mp.uid && !x.duelo) { x.bet = monto; x.n = n; x.betAt = tNow(); x.acc = null; } return x; }).catch(function() {});
+      } else if (d.t === 'aceptar') {
+        if (!dd || dd.ret === mp.uid || dd.bet == null || dd.duelo) return;
+        if (oreCount('coin') < dd.bet) { parkToast('Necesitas ' + dd.bet + ' 🪙 para aceptar'); return; }
+        mp.api.tiendaTx('s' + mesa.idx, function(x) {
+          if (!x || !x.ret || x.ret === mp.uid || x.bet == null || x.duelo || !x.p || !x.p[mp.uid]) return;
+          const acc = x.acc || [];
+          if (acc.indexOf(mp.uid) >= 0 || acc.length >= (x.n || 1)) return;
+          acc.push(mp.uid); x.acc = acc;
+          if (acc.length >= (x.n || 1)) mesaIniciarC(x);
+          return x;
+        }).then(function(r) { if (!r.ok) parkToast('El reto ya no está disponible'); }).catch(function() {});
+      } else if (d.t === 'pos') {
+        if (!dd || !dd.duelo || dd.duelo.id !== mesa.duelId || dd.duelo.w) return;
+        const n = Math.max(0, Math.min(99999999, Number(d.n) | 0));
+        const t = tNow();
+        if (mesa.sent < t - 170) { mesa.sent = t; mp.api.pulsoSet(dd.duelo.id, n).catch(function() {}); }
+        else { clearTimeout(mesa.pTimer); mesa.pTimer = setTimeout(function() { mp.api.pulsoSet(dd.duelo.id, n).catch(function() {}); }, 180); }
+      } else if (d.t === 'cayo') {
+        if (!dd || !dd.duelo || dd.duelo.id !== mesa.duelId || dd.duelo.w) return;
+        const id = dd.duelo.id;
+        mp.api.tiendaTx('s' + mesa.idx, function(x) {
+          if (!x || !x.duelo || x.duelo.id !== id || x.duelo.w) return x;
+          x.duelo.out = x.duelo.out || {}; if (!x.duelo.out[mp.uid]) x.duelo.out[mp.uid] = tNow();
+          return mesaNorm(x);
+        }).catch(function() {});
+      }
+    }
     function mesaPulsosVista() { parkSend({ t: 'pulsos', yo: mesa.myN, rival: mesa.rivalN });
       if (parkJuego === 'tres' && mesa.rivalLife != null && mesa.viewJson) { mesa.viewJson = ''; mesaTick(); } }
     function mesaMsg(d) {
+      if (parkJuego === 'cuatro') { mesaMsgC(d); return; }
       if (d.t === 'dano') {
         const n = Math.min(Math.max(0, Number(d.n) || 0), 6, Math.max(0, life - 0.5));
         if (n > 0) { hurtMiner(n, true); updateUI(); parkSend({ t: 'vida', n: life }); }

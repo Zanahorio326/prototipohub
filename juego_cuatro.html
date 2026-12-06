@@ -50,6 +50,8 @@
     box-shadow: inset 0 -5px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); }
   .btn:active { transform: translateY(2px); }
   .btn.sec { background: #6b4423; height: 38px; font-size: 12px; }
+  #cuenta { position: fixed; top: 22%; left: 0; right: 0; text-align: center; font: 900 64px ui-monospace, monospace; color: #fde047; text-shadow: 4px 4px 0 #000; z-index: 4; pointer-events: none; }
+  #lobby .fila.l { flex-direction: column; gap: 2px; }
   @media (max-height: 520px) { .joy { width: 100px; height: 100px; } .salto { width: 70px; height: 70px; } }
 </style>
 </head>
@@ -70,6 +72,7 @@
   <button class="salto" id="salto">Saltar</button>
 </div>
 
+<div id="cuenta" class="oculto"></div>
 <div id="overlay">
   <div class="panel marco">
     <h1 id="titulo">Carrera TNT</h1>
@@ -77,8 +80,13 @@
       <button class="modo sel" data-modo="bots">Vs bots</button>
       <button class="modo" data-modo="solo">Solo</button>
     </div>
+    <div class="modos oculto" id="modosEmb">
+      <button class="modo sel" data-m="cpu">🤖 Vs CPU</button>
+      <button class="modo" data-m="online" id="mOnline">🌐 Online</button>
+    </div>
+    <div class="apuesta oculto" id="lobby"></div>
     <div class="apuesta oculto" id="apuesta">
-      <div class="fila"><span>Apuesta</span><button class="ap sel" data-ap="1">🪙 1</button><button class="ap" data-ap="2">🪙 2</button></div>
+      <div class="fila"><span>Apuesta</span><button class="ap sel" data-ap="2">🪙 2</button><button class="ap" data-ap="3">🪙 3</button></div>
       <div class="fila"><span>Tienes</span><b id="saldo">…</b><span>🪙</span></div>
       <div id="msg"></div>
     </div>
@@ -131,7 +139,7 @@
 
   let LW = 0, LH = 0, PIX = 3;
   let camX = 0, camY = 0;
-  let modo = 'bots', estado = 'menu';
+  let modo = 'bots', estado = 'menu', partidaAct = null;
   let tiles = [], limpio = [], player = null, bots = [], caidos = [], chispas = [];
   let keys = { up: false, down: false, left: false, right: false };
   let joy = { on: false, id: null, sx: 0, sy: 0, x: 0, y: 0 };
@@ -139,8 +147,9 @@
   let mejor = 0;
   // ===== Conexión con el parque (solo cuando va dentro del contenedor) =====
   const emb = window.parent !== window;
-  const PREMIO_1 = 2;                 // el 1.º lugar cobra la apuesta ×2; los demás pierden la apuesta
-  let apuesta = 1;
+  let apuesta = 2;
+  let enLinea = false, onlineOk = true, vista = null, partidaId = '', cayoEnv = false, ultN = -1, ultT = 0, selR = 1, selB = 2, lobbyHtml = '';
+  const SPAWN = [[6.5, 6.5], [13.5, 6.5], [9.5, 13.5]];
   const aviso = m => { try { window.parent.postMessage(Object.assign({ juego: 'parque' }, m), '*'); } catch (e) {} };
   try { mejor = parseFloat(localStorage.getItem('tnt_mejor') || '0') || 0; } catch (e) {}
 
@@ -207,6 +216,10 @@
     saltoBuf = 0; tiempo = 0; sacudida = 0; pisados = 0;
     player = nuevoCorredor(9.5, 9.5, { c1: PC1, c2: PC2 });
     bots = [];
+    if (modo === 'online' && partidaAct) {
+      const yo = partidaAct.jug.find(j => j.yo); player.x = SPAWN[yo.slot][0]; player.y = SPAWN[yo.slot][1]; cayoEnv = false; ultN = -1;
+      partidaAct.jug.forEach(j => { if (j.yo) return; const g = nuevoCorredor(SPAWN[j.slot][0], SPAWN[j.slot][1], { bot: true, c1: j.c1 || '#ef4444', c2: j.c2 || j.c1 || '#991b1b' }); g.net = true; g.uid = j.uid; g.tx = g.x; g.ty = g.y; bots.push(g); });
+    }
     if (modo === 'bots') { const sp = [[5.5, 5.5], [14.5, 5.5], [5.5, 14.5]]; BOTS.forEach((b, i) => bots.push(nuevoCorredor(sp[i][0], sp[i][1], { bot: true, c1: b.c1, c2: b.c2, speed: b.speed }))); }
     camX = isoX(player.x, player.y); camY = isoY(player.x, player.y, player.z) - 10;
     estado = 'playing'; last = performance.now();
@@ -308,10 +321,11 @@
       ? '<div><span>Lugar</span><b>' + (gano ? '1º 🏆' : (vivos + 1) + 'º') + '</b></div><div><span>Tiempo</span><b>' + fmt(tiempo) + '</b></div>'
       : '<div><span>Tiempo</span><b>' + fmt(tiempo) + '</b></div><div><span>Récord</span><b>' + fmt(mejor) + '</b></div>';
     $('btnJugar').textContent = 'Otra vez';
+    pinta();
     if (emb) {
       st.innerHTML += '<div><span>Premio</span><b id="premio">…</b></div>';
       aviso({ t: 'estado', jugando: false });
-      aviso({ t: 'fin', sello: gano ? PREMIO_1 : 0 });
+      aviso({ t: 'fin', gane: !!gano });
     }
     hud();
   }
@@ -326,7 +340,16 @@
     if (joy.on && (Math.abs(joy.x) > 0.01 || Math.abs(joy.y) > 0.01)) { sx = joy.x; sy = joy.y; }
     const syc = sy * 1.35;
     mover(player, sx + syc, syc - sx, saltoBuf > 0, dt);
-    for (const b of bots) { if (!b.alive) continue; const a = ia(b, dt); mover(b, a.vx, a.vy, a.j, dt); }
+    for (const b of bots) {
+      if (!b.alive) continue;
+      if (b.net) {                                   // rival en línea: se acerca a la posición recibida
+        const k2 = 1 - Math.exp(-14 * dt); b.x += (b.tx - b.x) * k2; b.y += (b.ty - b.y) * k2;
+        b.paso += dt * (b.mov ? 10 : 0); b.z = pisoZ(Math.min(b.level, FLOORS - 1)) ; if (b.level < FLOORS && b.jump === 0) activar(b.x, b.y, b.level, false);
+        continue;
+      }
+      const a = ia(b, dt); mover(b, a.vx, a.vy, a.j, dt);
+    }
+    if (modo === 'online') enviaPos();
 
     // Un piso se derrumba entero cuando ya nadie está en él ni arriba
     for (let l = 0; l < FLOORS - 1; l++) {
@@ -350,6 +373,10 @@
     camX += (isoX(player.x, player.y) - camX) * k;
     camY += (isoY(player.x, player.y, player.z) - 10 - camY) * k;
     hud();
+    if (modo === 'online') {
+      if (!player.alive && !cayoEnv) { cayoEnv = true; enviaPos(true); aviso({ t: 'cayo' }); $('cuenta').textContent = '💀'; $('cuenta').classList.remove('oculto'); }
+      return;
+    }
     if (!player.alive) { terminar(false); return; }
     if (modo === 'bots' && bots.every(b => !b.alive)) terminar(true);
   }
@@ -462,6 +489,7 @@
   const aPantallaXY = (x, y) => [Math.round(x - camX + LW / 2), Math.round(y - camY + LH / 2)];
 
   function bucle(now) {
+    if (estado === 'count') { dibujar(); raf = requestAnimationFrame(bucle); return; }
     if (estado !== 'playing') { dibujar(); return; }
     const dt = Math.min(0.04, Math.max(0, (now - last) / 1000)); last = now;
     actualizar(dt); dibujar();
@@ -470,6 +498,7 @@
 
   // ================= Menús y controles =================
   function pausa() {
+    if (modo === 'online') return;
     if (estado === 'playing') {
       estado = 'paused'; $('overlay').classList.remove('oculto'); $('titulo').textContent = 'Pausa';
       $('modos').style.display = 'none'; $('stats').classList.remove('on');
@@ -482,7 +511,8 @@
     $('overlay').classList.remove('oculto'); $('titulo').textContent = 'Carrera TNT';
     $('modos').style.display = emb ? 'none' : 'flex'; $('stats').classList.remove('on');
     $('btnJugar').textContent = 'Jugar'; $('btnSeguir').classList.add('oculto'); $('btnMenu').classList.add('oculto');
-    dibujar();
+    $('cuenta').classList.add('oculto');
+    pinta(); dibujar();
   }
   $('modos').addEventListener('click', e => { const b = e.target.closest('.modo'); if (!b) return; modo = b.dataset.modo; document.querySelectorAll('.modo').forEach(x => x.classList.toggle('sel', x === b)); });
   function jugar() {
@@ -499,11 +529,116 @@
     if (!emb || !d || e.source !== window.parent) return;
     if (d.t === 'saldo') $('saldo').textContent = d.n;
     else if (d.saldo != null) $('saldo').textContent = d.saldo;
-    if (d.t === 'jugar') jugar();
+    if (d.t === 'online') { onlineOk = !!d.ok; $('mOnline').disabled = !onlineOk; $('mOnline').style.opacity = onlineOk ? '' : '.45'; }
+    else if (d.t === 'mesa') onVista(d);
+    else if (d.t === 'rivales') onRivales(d.pos || {});
+    else if (d.t === 'jugar') jugar();
     else if (d.t === 'apuesta_ok') { nuevaPartida(); aviso({ t: 'estado', jugando: true }); }
     else if (d.t === 'apuesta_no') $('msg').textContent = 'No te alcanzan las monedas';
-    else if (d.t === 'pago') { const f = document.getElementById('premio'); if (f) f.textContent = d.ganado + ' 🪙'; }
+    else if (d.t === 'pago') { const f = document.getElementById('premio'); if (f) f.textContent = (d.monedas ? d.monedas + ' 🪙' : '0') + (d.chicas ? ' + ' + d.chicas + ' chicas' : ''); }
   });
+  // ================= En línea =================
+  function pinta() {
+    if (!emb) return;
+    const m = estado === 'menu', o = estado === 'over';
+    $('modosEmb').classList.toggle('oculto', !(m || (o && !enLinea)));
+    $('apuesta').classList.toggle('oculto', enLinea || !(m || o));
+    $('lobby').classList.toggle('oculto', !(enLinea && m));
+    if (enLinea || estado === 'paused') $('btnJugar').classList.add('oculto'); else $('btnJugar').classList.remove('oculto');
+    document.querySelectorAll('#modosEmb .modo').forEach(b => b.classList.toggle('sel', (b.dataset.m === 'online') === enLinea));
+  }
+  $('modosEmb').addEventListener('click', e => {
+    const b = e.target.closest('.modo'); if (!b || b.disabled || estado === 'playing' || estado === 'count') return;
+    const on = b.dataset.m === 'online';
+    if (on === enLinea) return;
+    enLinea = on; modo = on ? 'online' : 'bots'; vista = null; lobbyHtml = '';
+    aviso({ t: 'modo', modo: on ? 'duelo' : 'cpu' });
+    if (on) pintaLobby(); else if (estado === 'over') menu();
+    pinta();
+  });
+  function pintaLobby() {
+    const L = $('lobby'), v = vista;
+    let h = '', t = false;
+    if (!v) h = '<div class="fila">Conectando…</div>';
+    else {
+      const saldo = '<div class="fila"><span>Tienes</span><b>' + v.saldo + '</b><span>🪙</span></div>';
+      if (v.partida && !v.partida.jug.some(j => j.yo)) h = '<div class="fila">Partida en curso…</div>';
+      else if (v.rol === 'retador' && (!v.ret || v.ret.bet == null)) {
+        h = '<div class="fila"><span>Rivales</span><button class="ap' + (selR === 1 ? ' sel' : '') + '" data-r="1">1</button><button class="ap' + (selR === 2 ? ' sel' : '') + '" data-r="2">2</button></div>' +
+            '<div class="fila"><span>Apuesta</span><button class="ap' + (selB === 2 ? ' sel' : '') + '" data-b="2">🪙 2</button><button class="ap' + (selB === 3 ? ' sel' : '') + '" data-b="3">🪙 3</button></div>' +
+            saldo + '<div class="fila"><button class="btn" id="btnRetar" style="width:100%">Retar</button></div>'; t = true;
+      } else if (v.rol === 'retador') {
+        h = '<div class="fila">Esperando rivales <b>' + v.ret.acc + '/' + v.ret.n + '</b></div><div class="fila"><span>Apuesta</span><b>🪙 ' + v.ret.bet + '</b></div>' + saldo; t = true;
+      } else if (!v.ret || v.ret.bet == null) {
+        h = '<div class="fila">' + esc(v.ret ? v.ret.nombre : '…') + ' prepara el reto…</div>' + saldo;
+      } else {
+        const yo = v.cola.find(c => c.yo);
+        h = '<div class="fila"><b>' + esc(v.ret.nombre) + '</b> te reta</div><div class="fila"><span>Apuesta</span><b>🪙 ' + v.ret.bet + '</b><span>· rivales</span><b>' + v.ret.n + '</b></div>' + saldo +
+            (yo && yo.acepto ? '<div class="fila">Aceptado ✓</div>' : '<div class="fila"><button class="btn" id="btnAceptar" style="width:100%">Aceptar</button></div>');
+      }
+      if (t) h += '<div class="fila"><span>⏳</span><b id="lt">' + (v.espera == null ? '' : v.espera + 's') + '</b></div>';
+    }
+    if (h !== lobbyHtml) { lobbyHtml = h; L.innerHTML = h; }
+    else if (document.getElementById('lt') && v) document.getElementById('lt').textContent = v.espera == null ? '' : v.espera + 's';
+  }
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('lobby').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.r) { selR = Number(b.dataset.r); lobbyHtml = ''; pintaLobby(); }
+    else if (b.dataset.b) { selB = Number(b.dataset.b); lobbyHtml = ''; pintaLobby(); }
+    else if (b.id === 'btnRetar') aviso({ t: 'definir', monto: selB, n: selR });
+    else if (b.id === 'btnAceptar') aviso({ t: 'aceptar' });
+  });
+  function onVista(v) {
+    vista = v;
+    if (!enLinea) return;
+    const p = v.partida;
+    if (p && p.jug.some(j => j.yo)) {
+      if (partidaId !== p.id) {
+        partidaId = p.id; partidaAct = p; modo = 'online'; nuevaPartida();
+        estado = p.fase === 'cuenta' ? 'count' : 'playing'; last = performance.now();
+        if (estado === 'count') { $('cuenta').classList.remove('oculto'); }
+        else $('cuenta').classList.add('oculto');
+      }
+      if (estado === 'count') {
+        if (p.fase === 'cuenta') $('cuenta').textContent = Math.max(1, Math.ceil(p.ms / 1000));
+        else { estado = 'playing'; last = performance.now(); $('cuenta').classList.add('oculto'); }
+      }
+      if (p.fase === 'fin' && estado !== 'over') finOnline(p);
+    } else if (!p && partidaId) { partidaId = ''; partidaAct = null; modo = 'online'; menu(); }
+    pintaLobby(); pinta();
+  }
+  function finOnline(p) {
+    const gano = p.w === 'yo';
+    estado = 'over'; $('cuenta').classList.add('oculto');
+    $('overlay').classList.remove('oculto'); $('modos').style.display = 'none';
+    $('btnSeguir').classList.add('oculto'); $('btnMenu').classList.add('oculto'); $('btnJugar').classList.add('oculto');
+    if (gano) SFX.gana(); else SFX.pierde();
+    $('titulo').textContent = gano ? '¡Ganaste!' : 'Ganó ' + p.w;
+    const st = $('stats'); st.classList.add('on');
+    st.innerHTML = gano ? '<div><span>Premio</span><b>' + p.pozo + ' 🪙</b></div>' : '<div><span>Apuesta</span><b>-' + p.bet + ' 🪙</b></div>';
+    pinta();
+  }
+  function enviaPos(fuerza) {
+    if (!player) return;
+    const t = performance.now(); if (!fuerza && t - ultT < 120) return;
+    const cl = (v, m) => Math.max(0, Math.min(m, v));
+    const n = (((((cl(Math.round(player.x * 10), 200) * 201 + cl(Math.round(player.y * 10), 200)) * 5 + cl(player.level, 4)) * 8 + (player.cara == null ? 2 : player.cara)) * 2 + (player.jump > 0 ? 1 : 0)) * 2) + (player.alive ? 1 : 0);
+    if (n === ultN && !fuerza) return;
+    ultN = n; ultT = t; aviso({ t: 'pos', n });
+  }
+  function onRivales(pos) {
+    if (modo !== 'online' || !bots.length) return;
+    for (const b of bots) {
+      let n = Number(pos[b.uid]) | 0; if (!n) continue;
+      const alive = n % 2; n = (n - alive) / 2; const jump = n % 2; n = (n - jump) / 2; const face = n % 8; n = (n - face) / 8;
+      const lvl = n % 5; n = (n - lvl) / 5; const y10 = n % 201, x10 = (n - y10) / 201;
+      const nx = x10 / 10, ny = y10 / 10;
+      b.mov = Math.abs(nx - b.tx) + Math.abs(ny - b.ty) > 0.02;
+      b.tx = nx; b.ty = ny; b.cara = face; b.jump = jump ? 1 : 0; b.level = lvl;
+      if (!alive && b.alive) { b.alive = false; destruccion(); polvo(b.x, b.y, pisoZ(FLOORS - 1) - 1, b.c1, 10); }
+    }
+  }
   $('btnSeguir').addEventListener('click', () => { audio(); pausa(); });
   $('btnMenu').addEventListener('click', menu);
   $('btnPausa').addEventListener('click', () => { if (estado === 'playing' || estado === 'paused') pausa(); });
@@ -540,7 +675,7 @@
   window.addEventListener('resize', resize);
 
   iniciarGrilla();
-  if (emb) { modo = 'bots'; $('apuesta').classList.remove('oculto'); }
+  if (emb) { modo = 'bots'; $('apuesta').classList.remove('oculto'); $('modosEmb').classList.remove('oculto'); }
   resize();
   menu();
   if (emb) aviso({ t: 'listo' });
