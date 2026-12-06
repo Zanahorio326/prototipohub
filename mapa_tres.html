@@ -5315,7 +5315,7 @@
       const W = canvas.width;
       const top = -SKY_ROWS * TILE;
       const y0 = Math.min(top, camY) - P;
-      const X0 = Math.floor(camX / (P * 2)) * P * 2, XE = X0 + W + P * 2;
+      const X0 = Math.round(camX), XE = X0 + W + P * 2;   // el cielo es fijo respecto a la pantalla
       const bandH = Math.ceil((bot - top) / SKY_COLORS.length);
       const SKC = SKY_COLORS.map(function(c, i) { return nn > 0.005 ? mezcla(c, SKY_NIGHT[i], nn) : c; });
       ctx.fillStyle = SKC[0];
@@ -5329,29 +5329,33 @@
           for (let x = X0 + (i % 2) * P; x < XE; x += P * 2) ctx.fillRect(x, y + bandH - P, P, P);
         }
       }
-      // Estrellas, luna y sol (se mueven con la hora del día)
-      const altura = (top - 0) , alto = bot - top;
+      // Estrellas, luna, sol y nubes: están "en el infinito", así que quedan fijos respecto a la pantalla (nunca tiemblan al caminar);
+      // solo se mueven con la hora del día. Se dibujan con la misma cámara redondeada que el resto del mundo.
+      const CX = Math.round(camX), alto = bot - top;
+      const px = function(f) { return CX + Math.round(f * W / P) * P; };            // fracción de pantalla → x alineada a la rejilla de píxeles
+      const py = function(f) { return Math.round((top + f * alto) / P) * P; };      // fracción del cielo → y
       if (nn > 0.02) {
         const tt = performance.now() / 1000;
         for (let i = 0; i < 46; i++) {
-          const sx = X0 + (((Math.sin(i * 91.3) * 43758.5) % 1 + 1) % 1) * (XE - X0), sy = top + (((Math.sin(i * 17.7 + 3) * 24634.6) % 1 + 1) % 1) * alto * 0.78;
+          const fx = ((Math.sin(i * 91.3) * 43758.5) % 1 + 1) % 1, fy = (((Math.sin(i * 17.7 + 3) * 24634.6) % 1 + 1) % 1) * 0.78;
           if (((tt * 1.3 + i * 0.37) | 0) % 5 === 0) continue;
           ctx.fillStyle = 'rgba(254,243,199,' + (nn * (i % 3 ? 0.75 : 1)) + ')';
-          ctx.fillRect(Math.round(sx / P) * P, Math.round(sy / P) * P, i % 7 === 0 ? P * 1.5 : P, i % 7 === 0 ? P * 1.5 : P);
+          const sz = i % 7 === 0 ? P * 2 : P;
+          ctx.fillRect(px(fx), py(fy), sz, sz);
         }
-        const mf = HORA.noche, mx = camX + W * (0.1 + 0.8 * mf), my = bot - Math.sin(Math.PI * mf) * alto * 0.68 - P * 6, mr = P * 4;
+        const mf = HORA.noche, mx = px(0.1 + 0.8 * mf), my = Math.round((bot - Math.sin(Math.PI * mf) * alto * 0.68 - P * 6) / P) * P, mr = P * 4;
         ctx.globalAlpha = Math.min(1, nn * 1.2);
-        for (let dy = -mr; dy <= mr; dy += P) { const w = Math.floor(Math.sqrt(mr * mr - dy * dy) / P) * P; ctx.fillStyle = '#e8eefc'; ctx.fillRect(Math.round((mx - w) / P) * P, Math.round((my + dy) / P) * P, w * 2, P); }
-        ctx.fillStyle = '#b7c3df'; ctx.fillRect(Math.round((mx - P * 2) / P) * P, Math.round((my - P) / P) * P, P * 2, P * 2); ctx.fillRect(Math.round((mx + P) / P) * P, Math.round((my + P * 1.5) / P) * P, P * 1.5, P * 1.5);
+        for (let dy = -mr; dy <= mr; dy += P) { const w = Math.floor(Math.sqrt(mr * mr - dy * dy) / P) * P; ctx.fillStyle = '#e8eefc'; ctx.fillRect(mx - w, my + dy, w * 2, P); }
+        ctx.fillStyle = '#b7c3df'; ctx.fillRect(mx - P * 2, my - P, P * 2, P * 2); ctx.fillRect(mx + P, my + P * 2, P * 2, P * 2);
         ctx.globalAlpha = 1;
       }
       if (nn < 0.98) {
-        const df = HORA.dia, sxx = camX + W * (0.08 + 0.84 * df), syy = bot - Math.sin(Math.PI * df) * alto * 0.7 - P * 4, sr = P * 4;
+        const df = HORA.dia, sxx = px(0.08 + 0.84 * df), syy = Math.round((bot - Math.sin(Math.PI * df) * alto * 0.7 - P * 4) / P) * P, sr = P * 4;
         ctx.globalAlpha = 1 - nn;
         const baja = Math.sin(Math.PI * df) < 0.35;   // cerca del horizonte se vuelve anaranjado
-        for (let dy = -sr - P; dy <= sr + P; dy += P) { const w = Math.floor(Math.sqrt(Math.max(0, (sr + P) * (sr + P) - dy * dy)) / P) * P; ctx.fillStyle = baja ? 'rgba(251,146,60,0.55)' : 'rgba(253,224,71,0.35)'; ctx.fillRect(Math.round((sxx - w) / P) * P, Math.round((syy + dy) / P) * P, w * 2, P); }
-        for (let dy = -sr; dy <= sr; dy += P) { const w = Math.floor(Math.sqrt(sr * sr - dy * dy) / P) * P; ctx.fillStyle = baja ? '#fb923c' : '#fde047'; ctx.fillRect(Math.round((sxx - w) / P) * P, Math.round((syy + dy) / P) * P, w * 2, P); }
-        ctx.fillStyle = baja ? '#fed7aa' : '#fff7ae'; ctx.fillRect(Math.round((sxx - P * 1.5) / P) * P, Math.round((syy - P * 2) / P) * P, P * 2, P * 2);
+        for (let dy = -sr - P; dy <= sr + P; dy += P) { const w = Math.floor(Math.sqrt(Math.max(0, (sr + P) * (sr + P) - dy * dy)) / P) * P; ctx.fillStyle = baja ? 'rgba(251,146,60,0.55)' : 'rgba(253,224,71,0.35)'; ctx.fillRect(sxx - w, syy + dy, w * 2, P); }
+        for (let dy = -sr; dy <= sr; dy += P) { const w = Math.floor(Math.sqrt(sr * sr - dy * dy) / P) * P; ctx.fillStyle = baja ? '#fb923c' : '#fde047'; ctx.fillRect(sxx - w, syy + dy, w * 2, P); }
+        ctx.fillStyle = baja ? '#fed7aa' : '#fff7ae'; ctx.fillRect(sxx - P * 2, syy - P * 2, P * 2, P * 2);
         ctx.globalAlpha = 1;
       }
       // Colinas lejanas, en escalones
@@ -5369,7 +5373,7 @@
       CLOUDS.forEach(function(c) {
         const u = Math.max(3, Math.round(P * c.s));
         const cw = 12 * u;
-        const x0 = Math.floor(camX) + Math.floor(((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw);
+        const x0 = CX + Math.round((((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw) / u) * u;
         const y1 = Math.round(c.y * TILE * SKY_ROWS / 4);
         CLOUD_SHAPE.forEach(function(r, j) {
           ctx.fillStyle = mezcla(j === CLOUD_SHAPE.length - 1 ? '#d6e9fb' : '#ffffff', j === CLOUD_SHAPE.length - 1 ? '#25305a' : '#34406e', nn);
