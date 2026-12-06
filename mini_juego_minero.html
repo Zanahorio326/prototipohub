@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Codderland</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1a0f07">
+  <link rel="icon" type="image/png" href="iconos/icono-192.png">
+  <link rel="apple-touch-icon" href="iconos/icono-192.png">
   <style>
     html, body { margin: 0; height: 100%; background: #0b1220; overflow: hidden; font-family: system-ui, sans-serif; color: #e2e8f0; }
     iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -130,8 +134,8 @@
     #vistaManiqui { image-rendering: pixelated; display: block; }
     #panelCreditos { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: #1a0f07; z-index: 5; }
     #panelCreditos.abierto { display: flex; }
-    #panelCreditos .tarjeta { min-height: 320px; display: flex; flex-direction: column; }
-    #panelCreditos .vacio { flex: 1; min-height: 200px; }
+    #panelCreditos { padding: 0; }
+    #creditosFrame { width: 100%; height: 100%; border: 0; display: block; }
     #panelCreditos h2 { margin: 0 0 8px; text-align: center; font-size: 32px; line-height: 32px; font-weight: 400; color: #fde047; text-shadow: 4px 4px 0 #3b1204; }
 
     /* ===== Compacto: sin textos redundantes y sin scroll ===== */
@@ -211,12 +215,7 @@
       <div id="msg"></div>
       <button type="button" class="sec" id="creditos" style="display:block">Créditos</button>
     </div>
-    <div id="panelCreditos">
-      <div class="tarjeta">
-        <h2>Créditos</h2>
-        <div class="vacio"></div>
-        <button type="button" class="sec2" id="creditosVolver">Volver</button>
-      </div>
+    <div id="panelCreditos"><iframe id="creditosFrame" title="Créditos"></iframe></div>
     </div>
   </div>
 
@@ -400,8 +399,11 @@
       });
     }
     setInterval(function() { if (!$('perfil').classList.contains('oculto') && !document.hidden) pintarManiqui(); }, 100);
-    $('creditos').addEventListener('click', function() { $('panelCreditos').classList.add('abierto'); });
-    $('creditosVolver').addEventListener('click', function() { $('panelCreditos').classList.remove('abierto'); });
+    $('creditos').addEventListener('click', function() { $('creditosFrame').src = 'creditos.html'; $('panelCreditos').classList.add('abierto'); });
+    window.addEventListener('message', function(e) {
+      if (e.origin !== location.origin || !e.data || e.data.tipo !== 'creditos-cerrar') return;
+      $('panelCreditos').classList.remove('abierto'); $('creditosFrame').src = 'about:blank';
+    });
     function actualizar() {
       const base = ncol === 2 && c2 ? c2 : c1;
       $('vistaTag').textContent = inNombre.value || '····';
@@ -1544,5 +1546,6 @@
       
     })();
   </script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', function() { navigator.serviceWorker.register('sw.js').catch(function() {}); });</script>
 </body>
 </html>

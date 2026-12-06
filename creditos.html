@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Créditos</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0f1e; overflow: hidden; -webkit-user-select: none; user-select: none; }
+  body { font-family: ui-monospace, 'Courier New', monospace; color: #e8d3ad; }
+  #escena { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  /* marco de madera del juego */
+  #marco { position: fixed; inset: 10px; border: 4px solid #c9963e; box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #000, inset 0 0 60px rgba(0,0,0,.65); pointer-events: none; z-index: 3; }
+  #vista { position: fixed; inset: 14px; overflow: hidden; z-index: 2; -webkit-mask-image: linear-gradient(transparent 0, #000 12%, #000 80%, transparent 100%); mask-image: linear-gradient(transparent 0, #000 12%, #000 80%, transparent 100%); }
+  #rollo { position: absolute; left: 0; right: 0; top: 0; text-align: center; padding: 0 22px; box-sizing: border-box; will-change: transform; }
+  .aviso { max-width: 420px; margin: 0 auto; font-size: 12px; line-height: 1.55; color: #b9a27a; }
+  .marca { margin-top: 90px; font: 900 34px/1.1 ui-monospace, 'Courier New', monospace; color: #fde047; letter-spacing: 3px;
+           text-shadow: 3px 0 0 #3b1204, -3px 0 0 #3b1204, 0 3px 0 #3b1204, 0 -3px 0 #3b1204, 3px 3px 0 #3b1204, -3px 3px 0 #3b1204, 5px 5px 0 #000; }
+  .rol { margin-top: 64px; font-size: 12px; letter-spacing: 3px; color: #c9963e; text-transform: uppercase; }
+  .nom { margin-top: 10px; font: 900 21px/1.2 ui-monospace, 'Courier New', monospace; color: #fff; letter-spacing: 1px; text-shadow: 2px 2px 0 #000; }
+  .sep { width: 64px; height: 4px; margin: 56px auto 0; background: repeating-linear-gradient(90deg, #c9963e 0 8px, transparent 8px 12px); }
+  .test { max-width: 400px; margin: 12px auto 0; font-size: 12.5px; line-height: 1.6; color: #b9a27a; }
+  .test b { color: #e8d3ad; }
+  .fin { margin-top: 110px; font: 900 26px/1.25 ui-monospace, 'Courier New', monospace; color: #fde047; letter-spacing: 2px;
+         text-shadow: 3px 0 0 #3b1204, -3px 0 0 #3b1204, 0 3px 0 #3b1204, 0 -3px 0 #3b1204, 4px 4px 0 #000; }
+  #volver { position: fixed; z-index: 4; left: 50%; bottom: 34px; transform: translateX(-50%); display: none; padding: 12px 22px;
+            font: 900 14px ui-monospace, 'Courier New', monospace; letter-spacing: 2px; color: #fff; text-shadow: 2px 2px 0 #000; cursor: pointer;
+            background: #6b4423; border: 3px solid #000; box-shadow: 0 0 0 2px #c9963e, inset 3px 3px 0 rgba(255,255,255,.28), inset 0 -5px 0 #4a2f16; }
+  #volver:active { transform: translateX(-50%) translateY(2px); }
+  #saltar { position: fixed; z-index: 4; right: 24px; top: 24px; padding: 6px 10px; font: 700 11px ui-monospace, monospace; letter-spacing: 1px; color: #e8d3ad;
+            background: rgba(0,0,0,.45); border: 2px solid #c9963e; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="escena"></canvas>
+<div id="marco"></div>
+<div id="vista">
+  <div id="rollo">
+    <div class="aviso">Esta lista de créditos corresponde a un borrador preliminar y podría modificarse antes del lanzamiento definitivo del videojuego.</div>
+
+    <div class="marca">ZANAHORIO<br>STUDIOS</div>
+
+    <div class="rol">Diseño y Código</div>
+    <div class="nom">Zanahorio326</div>
+
+    <div class="rol">Arte</div>
+    <div class="nom">Zanahorio326</div>
+
+    <div class="rol">Música</div>
+    <div class="nom">Zanahorio326</div>
+
+    <div class="sep"></div>
+
+    <div class="rol">Agradecimientos a beta testers ocasionales</div>
+    <div class="nom">Comunidad</div>
+
+    <div class="sep"></div>
+
+    <div class="rol">Testers oficiales</div>
+    <div class="test">aquí aparecerán los testers oficiales, quienes más ayudaron</div>
+    <div class="test"><b>Se requiere jugar al menos dos horas por semana desde el 7 de diciembre de 2026, hasta el lanzamiento del videojuego para aparecer aquí en la versión final.</b></div>
+
+    <div class="fin" id="fin">¡Gracias<br>por jugar!</div>
+  </div>
+</div>
+<div id="saltar">TOCA: ACELERAR</div>
+<button id="volver" type="button">VOLVER</button>
+
+<script>
+(function() {
+  // ---------- Escena de fondo: cielo nocturno, estrellas y minero caminando sobre bloques ----------
+  var cv = document.getElementById('escena'), g = cv.getContext('2d'), W, H, PX = 3;
+  function ajustar() { W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX); cv.width = W; cv.height = H; }
+  ajustar(); addEventListener('resize', ajustar);
+  function R(c, x, y, w, h) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+  var estrellas = []; for (var i = 0; i < 70; i++) estrellas.push([Math.random(), Math.random() * 0.7, Math.random() * 3000]);
+  function escena(t) {
+    var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#05081a'); gr.addColorStop(0.7, '#14213d'); gr.addColorStop(1, '#2a1a3a');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    estrellas.forEach(function(s) { if (((t + s[2]) / 700 | 0) % 4) R('#fde68a', s[0] * W, s[1] * H, 1, 1); });
+    R('#fef9c3', W * 0.78, H * 0.1, 7, 7); R('#05081a', W * 0.78 + 3, H * 0.1 - 1, 6, 6);                  // luna
+    var gy = H - 26, off = Math.floor(t / 55) % 16;
+    for (var i = -1; i < W / 16 + 2; i++) {                                                              // suelo que se desliza
+      var x = i * 16 - off;
+      R('#4ade80', x, gy, 16, 3); R('#16a34a', x, gy + 3, 16, 1); R('#92400e', x, gy + 4, 16, 30); R('#78350f', x + 15, gy, 1, 34); R('#5e2b0b', x, gy + 12, 16, 1);
+      if (i % 3 === 0) R('#6b3009', x + 5, gy + 7, 3, 2);
+    }
+    var w = Math.floor(t / 120) % 4, bob = (w === 1 || w === 3) ? -1 : 0, mx = Math.round(W / 2 - 4), my = gy + bob;   // minero de perfil
+    R('#1e3a8a', mx + 1, my - 3, 2, 3 - (w === 1 ? 1 : 0)); R('#1e3a8a', mx + 4, my - 3, 2, 3 - (w === 3 ? 1 : 0));
+    R('#1d4ed8', mx, my - 9, 7, 4); R('#1e3a8a', mx, my - 6, 7, 3);
+    R('#fbbf24', mx + 1, my - 15, 6, 6); R('#1e293b', mx + 5, my - 12, 1, 2);
+    R('#eab308', mx, my - 18, 8, 3); R('#ca8a04', mx, my - 18, 8, 1); R('#fef08a', mx + 7, my - 17, 2, 1);
+    R('#fbbf24', mx + 6, my - 8 + (w === 0 ? 1 : 0), 2, 3);
+    R('#a16207', mx - 3, my - 12, 1, 8); R('#94a3b8', mx - 5, my - 14, 5, 1); R('#64748b', mx - 5, my - 13, 1, 1); R('#64748b', mx - 1, my - 13, 1, 1);
+  }
+
+  // ---------- Texto que sube como en el final de una película ----------
+  var vista = document.getElementById('vista'), rollo = document.getElementById('rollo'), fin = document.getElementById('fin');
+  var volver = document.getElementById('volver'), saltar = document.getElementById('saltar');
+  var y = 0, ultimo = performance.now(), rapido = false, tope = 0, terminado = false;
+  function medir() { y = Math.min(y, 1e9); tope = fin.offsetTop + fin.offsetHeight / 2 - vista.clientHeight * 0.45; }
+  function reiniciar() { y = -vista.clientHeight * 0.9; medir(); }
+  addEventListener('resize', medir);
+  function bucle(t) {
+    var dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t;
+    if (!terminado) {
+      y += dt * (rapido ? 190 : 42);
+      if (y >= tope) { y = tope; terminado = true; volver.style.display = 'block'; saltar.style.display = 'none'; }
+    }
+    rollo.style.transform = 'translateY(' + (-y).toFixed(1) + 'px)';
+    escena(t);
+    requestAnimationFrame(bucle);
+  }
+  ['pointerdown'].forEach(function(n) { addEventListener(n, function() { rapido = true; }); });
+  ['pointerup', 'pointercancel'].forEach(function(n) { addEventListener(n, function() { rapido = false; }); });
+  addEventListener('keydown', function(e) { if (e.key === ' ' || e.key === 'ArrowDown') rapido = true; });
+  addEventListener('keyup', function() { rapido = false; });
+  volver.addEventListener('click', function(e) {
+    e.stopPropagation();
+    try { if (window.parent !== window) { window.parent.postMessage({ tipo: 'creditos-cerrar' }, '*'); return; } } catch (x) {}
+    try { if (history.length > 1) { history.back(); return; } } catch (x) {}
+    location.href = 'mini_juego_minero.html';
+  });
+  volver.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+  // empieza cuando el texto ya está medido
+  reiniciar(); setTimeout(reiniciar, 300);
+  requestAnimationFrame(function(t) { ultimo = t; bucle(t); });
+})();
+</script>
+</body>
+</html>

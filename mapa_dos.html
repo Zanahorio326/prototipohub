@@ -4920,7 +4920,7 @@
       loadingEl.style.display = 'flex'; loadingEl.classList.remove('hide');
       const go = function() {
         try { if (window.parent !== window) { window.parent.location.reload(); return; } } catch (e) {}
-        location.href = 'index.html';
+        location.href = 'mini_juego_minero.html';
       };
       const jobs = [];
       if (cloud && cloudLoaded) jobs.push(cloud.save(getSaveData()));
@@ -6414,6 +6414,7 @@
         p.tx = d.x * TILE;
         p.ty = d.y * TILE;
         p.held = d.held || null;
+        p.ro = d.ro === 1;
         p.name = d.name || p.name;
         p.color = validColor(d.color) ? d.color : p.color;
         p.color2 = validColor(d.color2) ? d.color2 : null;
@@ -6452,13 +6453,15 @@
         held: heldType() || '',
         mapa: MAP_ID,
         sw: swingCount,
+        ro: miner.rolling ? 1 : 0,   // está en plena voltereta (los demás lo ven rodar)
         name: mp.name,
         color: PERFIL ? PERFIL.color : '',
         color2: PERFIL && PERFIL.color2 ? PERFIL.color2 : '',
         ncol: PERFIL ? PERFIL.ncol : 1
       };
       const str = JSON.stringify(data);
-      const changed = str !== mp.lastSentStr && now - mp.lastSend >= 600;
+      const roCambio = data.ro !== mp.lastRo && now - mp.lastSend >= 120;   // al empezar o terminar una voltereta se avisa de inmediato
+      const changed = str !== mp.lastSentStr && (now - mp.lastSend >= 600 || roCambio);
       if (now - (mp.lastRecon || 0) >= 10000) { mp.lastRecon = now; reconcileWorld(true); }   // cada 10 s compruebo que sigo en el mundo vigente
       if (now - mp.lastAlive >= 15000) {   // latido del mundo: mientras haya jugadores, el mundo sigue vivo
         mp.lastAlive = now;
@@ -6466,7 +6469,7 @@
       }
       if (changed || now - mp.lastSend >= 8000) {   // si nada cambia, igual avisa que sigue aquí
         mp.lastSend = now;
-        mp.lastSentStr = str;
+        mp.lastSentStr = str; mp.lastRo = data.ro;
         data.ts = mp.api.now();
         mp.api.sendPlayer(data).catch(function() {});
       }
@@ -6489,7 +6492,7 @@
         }
       }
       let moving = false;
-      const base = TILE * MOVE_TPS * FDT;
+      const base = TILE * (p.ro ? ROLL_TPS : MOVE_TPS) * FDT;
       let step = base * Math.min(2.5, 1 + 0.2 * Math.max(0, (p.wp ? p.wp.length : 0) - 1));   // si va muy atrás, acelera un poco para alcanzar
       let tx = p.tx, ty = p.ty;
       if (p.wp && p.wp.length) { tx = p.wp[0][0]; ty = p.wp[0][1]; }
@@ -6515,6 +6518,8 @@
         if (performance.now() - p.lastChange > PLAYER_TTL) { delete mp.players[id]; refreshCloudStatus(); return; }
         const moving = smoothRemote(p);
         if (moving) p.walkT += 0.32 * 60 * FDT;
+        p.rolling = !!p.ro && moving;
+        if (p.rolling) p.rollPh = (p.rollPh || 0) + TILE * ROLL_TPS * FDT / TILE * Math.PI * 2; else p.rollPh = 0;
         if (p.swinging && --p.swingTimer <= 0) p.swinging = false;
 
         const color = p.color || ('hsl(' + p.hue + ', 70%, 45%)');
