@@ -535,6 +535,13 @@
       background: #16a34a;
     }
     .sq-iron { background: #b4a79a; }
+    .cch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle; position: relative;
+      background: radial-gradient(circle at 35% 30%, #e7e2dc 0 12%, #b4a79a 13% 58%, #7a6b5e 100%);
+      border: 2px solid #3f342b; box-shadow: inset 0 0 0 1px #8b7d70, inset -2px -2px 0 rgba(0,0,0,.25); }
+    .cch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; transform: translate(-50%, -50%); background: #5b4d41; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+    .cch.big { width: 22px; height: 22px; }
+    .it .sym .cch { width: 24px; height: 24px; }
+
     .sq-coal { background: linear-gradient(135deg, #0a0a0b 30%, #71717a); }
 
     #trade-panel,
@@ -969,9 +976,9 @@
         <span class="cap">Acuñar</span>
       </button>
       <button class="shop-tile" id="forge-chica">
-        <span class="cost"><i class="sq sq-coal"></i><b>x1</b><i class="sq sq-gold"></i><b>x1</b><i class="sq sq-iron"></i><b>x1</b></span>
+        <span class="cost"><i class="sq sq-coal"></i><b>x1</b><i class="sq sq-gold"></i><b>x1</b><i class="cch"></i><b>x1</b></span>
         <span class="eq">=</span>
-        <span class="item"><i class="sq sq-iron big"></i><b>x20</b></span>
+        <span class="item"><i class="cch big"></i><b>x20</b></span>
         <span class="cap">Acuñar chicas</span>
       </button>
     </div>
@@ -2442,11 +2449,13 @@
       el.classList.toggle('empty', !s);
       if (!s) {
         dot.style.background = '#334155';
+        dot.classList.remove('cch');
         dot.textContent = '';
         name.textContent = 'Libre';
         n.textContent = '—';
       } else {
-        dot.style.background = s.type === 'stone' ? 'transparent' : ORE_TYPES[s.type].color;
+        dot.style.background = s.type === 'stone' ? 'transparent' : (s.type === 'chica' ? '' : ORE_TYPES[s.type].color);
+        dot.classList.toggle('cch', s.type === 'chica');
         dot.textContent = s.type === 'stone' ? '🪨' : '';
         name.textContent = ORE_TYPES[s.type].label;
         n.textContent = s.n + '/' + ORE_STACK_MAX;
@@ -2795,7 +2804,7 @@
     //  · juego_uno: una persona a la vez por puesto, máx. 4 partidas seguidas y luego 4 min de descanso.
     //  · juego_dos: duelos online con cola (retador / retados). El que pierde sale; el que gana pasa a retador.
     const PARK_ENTRY = 1, PARK_BET_MAX = 2;
-    const PARK_JUEGOS = ['uno', 'dos', 'tres', 'uno'];      // un juego por puesto (en el orden de PARK.puestos)
+    const PARK_JUEGOS = ['uno', 'dos', 'tres', 'cuatro'];      // un juego por puesto (en el orden de PARK.puestos)
     const UNO_MAX = 4, UNO_CD = 4 * 60 * 1000, UNO_STALE = 15 * 60 * 1000;
     const DOS_BET_MAX = 3, DOS_WAIT = 60000, DOS_DEFINE = 90000, DUEL_COUNT = 4500, DUEL_MS = 20000, DUEL_LEAD = 25, DUEL_RATE = 14;
     let parkOpen = false, parkBet = 0, parkFase = '', parkIdx = -1, parkJuego = '', parkLock = false, parkRondas = 0, parkOff = null, parkClosing = false;
@@ -2845,6 +2854,8 @@
         txt = '⚔️ Duelos';
       } else if (idx >= 0 && PARK_JUEGOS[idx] === 'tres') {
         txt = '🥊 Pelea';
+      } else if (idx >= 0 && PARK_JUEGOS[idx] === 'cuatro') {
+        txt = '🏃 Carrera';
       }
       if (txt !== playTxt) { playTxt = txt; b.textContent = txt; }
       b.classList.toggle('busy', busy);
@@ -2901,7 +2912,7 @@
         parkFrame.style.opacity = 1;
         setTimeout(function() { parkBox.classList.remove('pago'); }, 400);
       };
-      parkFrame.src = parkJuego === 'dos' ? 'juego_dos.html' : (parkJuego === 'tres' ? 'juego_tres.html' : 'juego_uno.html');
+      parkFrame.src = parkJuego === 'dos' ? 'juego_dos.html' : (parkJuego === 'tres' ? 'juego_tres.html' : (parkJuego === 'cuatro' ? 'juego_cuatro.html' : 'juego_uno.html'));
     }
     function parkSoltar(idx, juego) {
       if (juego === 'uno' && parkOnline()) {

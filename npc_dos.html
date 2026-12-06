@@ -49,11 +49,17 @@
   .emo { font-size: 14px; line-height: 1; }
   #vacio { grid-column: 1 / -1; margin: 16px auto; text-align: center; color: #a8895f; font-weight: 800; font-size: 13px; line-height: 1.5; }
   /* Comerciante: rectángulo horizontal abajo (pixel art a la izquierda, texto a la derecha) */
-  #npcbox { flex: 0 0 auto; height: 92px; display: flex; gap: 8px; align-items: stretch; border: 3px solid #c9963e; background: linear-gradient(#2b1410 0 62%, #3d1f14 62% 100%); overflow: hidden; }
+  #npcbox { flex: 0 0 auto; height: 116px; display: flex; gap: 8px; align-items: stretch; border: 3px solid #c9963e; background: linear-gradient(#2b1410 0 62%, #3d1f14 62% 100%); overflow: hidden; }
   #npc { height: 100%; width: auto; aspect-ratio: 48/44; flex: 0 0 auto; }
   #habla { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 6px 4px 0; }
   #nombre { font-weight: 900; font-size: 11px; letter-spacing: 1px; color: #fde047; text-shadow: 2px 2px 0 #000; }
   #dicho { background: #f5e6c8; color: #2a1a0e; font-size: 12px; font-weight: 800; padding: 5px 7px; border: 2px solid #000; box-shadow: 2px 2px 0 #000; line-height: 1.2; }
+  .cch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle; position: relative;
+    background: radial-gradient(circle at 35% 30%, #e7e2dc 0 12%, #b4a79a 13% 58%, #7a6b5e 100%);
+    border: 2px solid #3f342b; box-shadow: inset 0 0 0 1px #8b7d70, inset -2px -2px 0 rgba(0,0,0,.25); }
+  .cch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; transform: translate(-50%, -50%); background: #5b4d41; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+  .cch.big { width: 22px; height: 22px; }
+  .it .sym .cch { width: 24px; height: 24px; }
   .oculto { display: none !important; }
 </style>
 </head>
@@ -80,10 +86,10 @@
   let E = { ore: { gold: 3, coin: 1, chica: 0, coal: 2, zanotita: 1, meat: 0, iron: 1, stone: 12 }, over: false, rev: false,
     mano: { icon: '⛏️', label: 'Pico', uses: 20, max: 30, stars: 0 },
     items: [], tools: [], slots: [] };
-  let tab = 'forja', sel = null, ocupado = false;
+  let tab = 'forja', sel = null, ocupado = false, ultima = '', estrellasPrev = 0;
   const $ = id => document.getElementById(id);
   const n = k => (E.ore && E.ore[k]) || 0;
-  const SQ = { gold: '<i class="sq sq-gold"></i>', zan: '<i class="sq sq-zan"></i>', coal: '<i class="sq sq-coal"></i>', iron: '<i class="sq" style="background:#b4a79a"></i>' };
+  const SQ = { gold: '<i class="sq sq-gold"></i>', zan: '<i class="sq sq-zan"></i>', coal: '<i class="sq sq-coal"></i>', iron: '<i class="cch"></i>' };
   const CH = SQ.iron;
   const NOM = { stone: 'piedra', gold: 'oro', coal: 'carbón', iron: 'hierro', coin: 'monedas 🪙', zanotita: 'Zanotita' };
   const costo = c => c ? ['stone', 'gold', 'coal', 'iron', 'coin', 'zanotita'].filter(k => c[k] || (k === 'zan' && c.zan)).map(k => simb(k) + '<b>x' + c[k] + '</b>').join('') + (c.zan ? SQ.zan + '<b>x' + c.zan + '</b>' : '') : '';
@@ -107,7 +113,7 @@
     const r = by.repair || {}, u = by.upgrade || {}, c = by.coin || {}, ch = by.chica || {};
     return [
       { id: 'repair', sym: '🔧', nom: 'Reparar', l1: 'Devuelve la durabilidad al máximo', l2: 'En la mano: ' + h, cost: r.cost, block: r.block },
-      { id: 'upgrade', sym: u.cost ? '⭐'.repeat(u.next || 1) : '⭐⭐', nom: u.cost ? 'Mejorar' : 'Máximo', l1: 'Duplica la durabilidad (2.ª estrella: +0,5 de daño)', l2: 'En la mano: ' + h, cost: u.cost, block: u.cost ? u.block : 'Ya tiene el máximo de estrellas' },
+      { id: 'upgrade', sym: u.cost ? '⭐'.repeat(u.next || 1) : '⭐⭐', nom: u.cost ? 'Mejorar' : 'Máximo', l1: 'Duplica la durabilidad', l2: 'En la mano: ' + h, cost: u.cost, block: u.cost ? u.block : 'Ya tiene el máximo de estrellas' },
       { id: 'coin', sym: '🪙', nom: 'Moneda de oro', l1: '1 moneda de oro (= 10 monedas chicas)', l2: '', cost: c.cost || { gold: 1, coal: 1 }, block: c.block },
       { id: 'chica', sym: CH, nom: 'Monedas chicas', l1: '20 monedas chicas (= 2 monedas de oro)', l2: '', cost: ch.cost || { gold: 1, coal: 1, iron: 1 }, block: ch.block }
     ];
@@ -164,13 +170,18 @@
     if (ocupado || E.over) return;
     if (it.block) { di(it.block); return; }
     if (!tieneCosto(it.cost)) { di('Te faltan materiales.'); return; }
-    if (!embebido) { golpe = 1; di('¡Listo!'); return; }
+    ultima = it.id; estrellasPrev = (E.mano && E.mano.stars) || 0;
+    if (!embebido) { ok(); return; }
     ocupado = true;
     parent.postMessage({ juego: 'npc', t: 'forja', k: it.id }, '*');
     setTimeout(() => { ocupado = false; }, 600);
   }
   const FRASES = ['¡Bien forjado!', '¡Como nuevo!', '¡Que el yunque te acompañe!'];
-  function ok() { golpe = 1; di(FRASES[(Math.random() * FRASES.length) | 0]); }
+  function ok() {
+    if (ultima === 'repair' || ultima === 'upgrade') golpeIni = performance.now();     // golpea el yunque con el martillo
+    if (ultima === 'upgrade') di(estrellasPrev === 0 ? '¡Mejorada! Aún se puede una 2.ª estrella: el doble de durabilidad y +0,5 de daño.' : '¡Dos estrellas! Ya no se puede mejorar más.');
+    else di(FRASES[(Math.random() * FRASES.length) | 0]);
+  }
 
   $('tab-forja').addEventListener('click', () => { tab = 'forja'; sel = null; di('Dime qué necesitas forjar.'); pintar(); });
   $('tab-inv').addEventListener('click', () => { tab = 'inv'; sel = null; di('Revisa bien tus cosas.'); pintar(); });
@@ -188,46 +199,67 @@
   // ================= Herrero en pixel art animado =================
   const cv = $('npc'), g = cv.getContext('2d');
   const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  let t0 = performance.now(), golpe = 0, golpeT = 0;
+  const LN = (c, x0, y0, x1, y1, w) => { const st = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= st; i++) R(c, Math.round(x0 + (x1 - x0) * i / st), Math.round(y0 + (y1 - y0) * i / st), w, w); };
+  let t0 = performance.now(), golpeIni = -1;       // golpeIni: instante en que empezó la serie de martillazos
+  const GOLPES = 3, CICLO = 0.5;                   // 3 martillazos de 0,5 s
   function dibujar(now) {
     const t = (now - t0) / 1000;
     const rs = Math.round(Math.sin(t * 2) * 0.6 + 0.6);
     const par = (t % 3.8) > 3.65;
-    // martillo: sube y baja solo; al cerrar un trato golpea más rápido
-    let ang = (t % 2.4) / 2.4;
-    if (golpe > 0) { golpeT += 0.05; ang = golpeT % 1; if (golpeT >= 2) { golpe = 0; golpeT = 0; } }
-    const alto = ang < 0.6 ? Math.round(Math.sin(ang / 0.6 * Math.PI / 2) * 8) : Math.round(8 - (ang - 0.6) / 0.4 * 8);
+    // martillo: p = 0 arriba, 1 sobre el yunque
+    let p = 0.06 + 0.05 * Math.sin(t * 2), u = -1;
+    if (golpeIni >= 0) {
+      const e = (now - golpeIni) / 1000;
+      if (e >= GOLPES * CICLO) golpeIni = -1;
+      else { u = (e % CICLO) / CICLO; p = u < 0.25 ? Math.pow(u / 0.25, 2) : u < 0.6 ? 1 - (u - 0.25) / 0.35 : 0; }
+    }
     g.clearRect(0, 0, 48, 44);
     // fragua al fondo con brasas
-    R('#3a1d12', 0, 24, 8, 20); R('#1c0d08', 1, 26, 6, 16); R('#f97316', 2, 36, 4, 4); R('#fde047', 3, 37, 2, 2);
-    const ch = Math.floor(t * 6) % 3; R('#fb923c', 2 + ch, 34 - ch, 1, 1); R('#fde047', 5 - ch, 32 - ch, 1, 1);
-    // torso: delantal de cuero sobre camisa
-    R('#7f1d1d', 8, 32 + rs, 32, 12); R('#991b1b', 9, 32 + rs, 30, 12); R('#7f1d1d', 9, 32 + rs, 3, 12);
-    R('#78350f', 14, 33 + rs, 20, 11); R('#92400e', 15, 33 + rs, 18, 11); R('#451a03', 14, 33 + rs, 1, 11); R('#451a03', 33, 33 + rs, 1, 11);
-    R('#451a03', 14, 33 + rs, 20, 1); R('#fbbf24', 22, 34 + rs, 4, 2);
-    R('#5b3a1e', 16, 40 + rs, 6, 4); R('#475569', 17, 41 + rs, 4, 2);   // bolsillo con herramienta
-    R('#991b1b', 4, 34 + rs, 5, 10); R('#fcd9b6', 4, 41 + rs, 5, 3);
-    // brazo derecho con martillo
-    R('#991b1b', 40, 31 + rs, 5, 8); R('#fcd9b6', 40, 38 + rs, 5, 3);
-    R('#78350f', 42, 14 + rs - alto + 8, 2, 18 - 0);                      // mango
-    R('#52525b', 38, 10 + rs - alto + 8, 10, 6); R('#71717a', 38, 10 + rs - alto + 8, 10, 2); R('#27272a', 38, 15 + rs - alto + 8, 10, 1);
-    if (ang > 0.55 && ang < 0.75) { R('#fde047', 38, 30, 1, 1); R('#f97316', 46, 29, 1, 1); R('#fde047', 41, 28, 1, 1); }
-    // cabeza
-    R('#d9a07c', 16, 14 + rs, 16, 17); R('#e8b08a', 17, 14 + rs, 14, 16); R('#c98f6b', 28, 17 + rs, 3, 8);
-    R('#e8957a', 18, 23 + rs, 3, 2); R('#e8957a', 27, 23 + rs, 3, 2);
-    // pañuelo / banda en la frente
-    R('#b91c1c', 15, 12 + rs, 18, 4); R('#dc2626', 15, 12 + rs, 18, 1); R('#7f1d1d', 15, 15 + rs, 18, 1); R('#b91c1c', 32, 14 + rs, 4, 5); R('#7f1d1d', 34, 16 + rs, 2, 4);
-    // cejas gruesas y ojos
-    R('#431407', 18, 17 + rs, 5, 2); R('#431407', 26, 17 + rs, 5, 2);
-    if (par) { R('#1e293b', 19, 21 + rs, 4, 1); R('#1e293b', 27, 21 + rs, 4, 1); }
-    else { R('#fff', 19, 20 + rs, 4, 3); R('#fff', 27, 20 + rs, 4, 3); R('#292524', 20, 20 + rs, 2, 3); R('#292524', 28, 20 + rs, 2, 3); R('#fff', 20, 20 + rs, 1, 1); R('#fff', 28, 20 + rs, 1, 1); }
-    // hollín en la mejilla
-    R('#57534e', 17, 24 + rs, 2, 1); R('#57534e', 30, 23 + rs, 2, 1);
-    R('#c98f6b', 23, 22 + rs, 3, 4); R('#d9826a', 23, 25 + rs, 3, 1);
-    // barba oscura y bigote
-    R('#431407', 16, 26 + rs, 17, 3); R('#431407', 17, 29 + rs, 15, 4); R('#3b0d06', 19, 33 + rs, 11, 3); R('#2a0a04', 21, 36 + rs, 7, 2);
-    R('#57271a', 20, 30 + rs, 3, 1); R('#57271a', 26, 31 + rs, 3, 1);
-    R('#431407', 20, 25 + rs, 9, 2); R('#7f1d1d', 23, 28 + rs, 3, 1);
+    R('#2a1410', 0, 22, 9, 22); R('#150a07', 1, 24, 7, 18); R('#f97316', 2, 37, 5, 4); R('#fde047', 3, 38, 3, 2);
+    const ch = Math.floor(t * 6) % 3; R('#fb923c', 2 + ch, 35 - ch, 1, 1); R('#fde047', 6 - ch, 33 - ch, 1, 1);
+    // torso ancho: chaleco de cuero sobre brazos desnudos y fuertes
+    R('#d9a07c', 6, 32 + rs, 36, 12);                                             // hombros y brazos
+    R('#b97f5c', 6, 40 + rs, 36, 4);
+    R('#3b2412', 11, 32 + rs, 26, 12); R('#4a2c16', 12, 32 + rs, 24, 12);          // chaleco
+    R('#1c1208', 11, 32 + rs, 1, 12); R('#1c1208', 36, 32 + rs, 1, 12); R('#1c1208', 23, 33 + rs, 2, 11);
+    R('#78716c', 14, 38 + rs, 3, 1); R('#78716c', 31, 38 + rs, 3, 1);              // remaches
+    R('#57534e', 14, 33 + rs, 6, 1);
+    // yunque (delante, a la derecha)
+    R('#3f3f46', 31, 33, 16, 3); R('#71717a', 31, 33, 16, 1); R('#a1a1aa', 33, 33, 8, 1);   // cara superior
+    R('#3f3f46', 27, 34, 5, 2); R('#52525b', 24, 35, 4, 1);                          // cuerno
+    R('#27272a', 34, 36, 9, 3); R('#3f3f46', 34, 36, 9, 1);                          // cintura
+    R('#18181b', 31, 39, 15, 5); R('#27272a', 31, 39, 15, 1); R('#3f3f46', 32, 40, 3, 4);   // base
+    // brazo derecho (gordo, con vendaje) hacia el martillo
+    const hx = 40, hy = Math.round(12 + p * 18), mx = 35, my = Math.round(27 + p * 3);
+    LN('#c98f6b', 36, 33 + rs, mx, my, 5); LN('#d9a07c', 36, 33 + rs, mx, my, 3);
+    R('#e7e5e4', mx - 1, my + 1, 5, 2);                                             // vendaje
+    // mango y cabeza del martillo (la mano lo sujeta)
+    LN('#78350f', mx + 2, my + 1, hx, hy, 2); R('#a16207', mx + 2, my + 1, 2, 2);
+    R('#52525b', hx - 5, hy - 3, 10, 6); R('#a1a1aa', hx - 5, hy - 3, 10, 2); R('#27272a', hx - 5, hy + 2, 10, 1); R('#3f3f46', hx - 5, hy - 3, 1, 6);
+    // chispas al golpear
+    if (u >= 0.25 && u < 0.5) {
+      const k = Math.floor(u * 40), sp = [[-6, -4], [5, -6], [0, -8], [8, -2], [-3, -7]];
+      sp.forEach((q, i) => { const f = (u - 0.25) * 30; R(i % 2 ? '#fde047' : '#fb923c', 40 + Math.round(q[0] * (0.4 + f * 0.25)), 32 + Math.round(q[1] * (0.4 + f * 0.25)), 1, 1); });
+    }
+    // cabeza: mandíbula ancha, cuadrada
+    R('#b97f5c', 14, 14 + rs, 20, 19); R('#d9a07c', 15, 14 + rs, 18, 18); R('#b97f5c', 29, 17 + rs, 4, 10);
+    R('#a3664a', 14, 28 + rs, 20, 4);                                               // mandíbula en sombra
+    // pañuelo sudado en la frente
+    R('#7f1d1d', 13, 12 + rs, 22, 4); R('#991b1b', 13, 12 + rs, 22, 1); R('#450a0a', 13, 15 + rs, 22, 1); R('#7f1d1d', 34, 14 + rs, 4, 5); R('#450a0a', 36, 16 + rs, 2, 4);
+    // ceño fruncido: cejas gruesas inclinadas
+    R('#1c0a04', 17, 18 + rs, 3, 2); R('#1c0a04', 20, 19 + rs, 3, 1); R('#1c0a04', 22, 20 + rs, 1, 1);
+    R('#1c0a04', 29, 18 + rs, 3, 2); R('#1c0a04', 26, 19 + rs, 3, 1); R('#1c0a04', 25, 20 + rs, 1, 1);
+    // ojos entrecerrados
+    if (par) { R('#1c1917', 19, 22 + rs, 4, 1); R('#1c1917', 27, 22 + rs, 4, 1); }
+    else { R('#d6d3d1', 19, 21 + rs, 4, 2); R('#d6d3d1', 27, 21 + rs, 4, 2); R('#1c1917', 20, 21 + rs, 2, 2); R('#1c1917', 28, 21 + rs, 2, 2); R('#1c0a04', 19, 21 + rs, 4, 1); R('#1c0a04', 27, 21 + rs, 4, 1); }
+    // cicatriz, hollín, nariz grande
+    R('#8c3b32', 30, 22 + rs, 1, 6); R('#c26a5a', 31, 23 + rs, 1, 3); R('#57534e', 16, 25 + rs, 3, 1); R('#57534e', 29, 29 + rs, 2, 1);
+    R('#b97f5c', 22, 22 + rs, 5, 5); R('#a3664a', 22, 26 + rs, 5, 1); R('#c98f6b', 23, 22 + rs, 2, 3);
+    // barba negra tupida con trenza
+    R('#1c0a04', 14, 27 + rs, 20, 4); R('#1c0a04', 15, 31 + rs, 18, 4); R('#140703', 17, 35 + rs, 14, 3);
+    R('#2b1209', 18, 28 + rs, 3, 1); R('#2b1209', 28, 30 + rs, 3, 1); R('#2b1209', 22, 33 + rs, 2, 1);
+    R('#1c0a04', 22, 38 + rs, 4, 3); R('#78350f', 22, 38 + rs, 4, 1); R('#78350f', 22, 40 + rs, 4, 1);   // trenza con anillo
+    R('#1c0a04', 20, 26 + rs, 10, 2);                                                // bigote
     requestAnimationFrame(dibujar);
   }
   requestAnimationFrame(dibujar);

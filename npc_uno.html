@@ -49,11 +49,17 @@
   .emo { font-size: 14px; line-height: 1; }
   #vacio { grid-column: 1 / -1; margin: 16px auto; text-align: center; color: #a8895f; font-weight: 800; font-size: 13px; line-height: 1.5; }
   /* Comerciante: rectángulo horizontal abajo (pixel art a la izquierda, texto a la derecha) */
-  #npcbox { flex: 0 0 auto; height: 92px; display: flex; gap: 8px; align-items: stretch; border: 3px solid #c9963e; background: linear-gradient(#2a1a0e 0 62%, #3b2412 62% 100%); overflow: hidden; }
+  #npcbox { flex: 0 0 auto; height: 116px; display: flex; gap: 8px; align-items: stretch; border: 3px solid #c9963e; background: linear-gradient(#2a1a0e 0 62%, #3b2412 62% 100%); overflow: hidden; }
   #npc { height: 100%; width: auto; aspect-ratio: 48/44; flex: 0 0 auto; }
   #habla { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 6px 4px 0; }
   #nombre { font-weight: 900; font-size: 11px; letter-spacing: 1px; color: #fde047; text-shadow: 2px 2px 0 #000; }
   #dicho { background: #f5e6c8; color: #2a1a0e; font-size: 12px; font-weight: 800; padding: 5px 7px; border: 2px solid #000; box-shadow: 2px 2px 0 #000; line-height: 1.2; }
+  .cch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle; position: relative;
+    background: radial-gradient(circle at 35% 30%, #e7e2dc 0 12%, #b4a79a 13% 58%, #7a6b5e 100%);
+    border: 2px solid #3f342b; box-shadow: inset 0 0 0 1px #8b7d70, inset -2px -2px 0 rgba(0,0,0,.25); }
+  .cch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; transform: translate(-50%, -50%); background: #5b4d41; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+  .cch.big { width: 22px; height: 22px; }
+  .it .sym .cch { width: 24px; height: 24px; }
   .oculto { display: none !important; }
 </style>
 </head>
@@ -116,7 +122,7 @@
 
   // ================= Lo que el comerciante compra (se editan aquí) =================
   // 1 moneda de oro = 10 monedas chicas. Cada recurso: cuántos entregas (cant) y qué recibes.
-  const CH = '<i class="sq" style="background:#b4a79a"></i>';
+  const CH = '<i class="cch"></i>';
   const VENTAS = [
     { k: 'stone',    nom: 'Piedra',   sym: '🪨',    cant: 4, ch: 1 },
     { k: 'gold',     nom: 'Oro',      sym: SQ.gold, cant: 1, ch: 3 },
