@@ -759,6 +759,15 @@
     #game { background: #020617; border: 4px solid #8a5a2b; border-radius: 3px; box-shadow: 0 0 0 3px #1a0f07, 0 6px 0 3px #0f0804; }
     footer { background: #4b2f15 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==) 0 0 / 192px 96px; border-top: 4px solid #1a0f07; box-shadow: inset 0 3px 0 #9a6a3a; }
     .hint { color: #c8ad86; }
+    /* Joystick y botón de golpe: casi invisibles (15 %) y bien visibles solo mientras se usan */
+    #joy, #hit { position: fixed; z-index: 15; display: none; opacity: .15; transition: opacity .15s; touch-action: none; user-select: none; -webkit-user-select: none; align-items: center; justify-content: center; }
+    body.ctl-on #joy, body.ctl-on #hit { display: flex; }
+    #joy { width: 120px; height: 120px; background: #2a1a0e; border: 3px solid #c9963e; box-shadow: 0 0 0 2px #000, inset 0 0 0 3px rgba(0,0,0,.35); }
+    #joy::before { content: ""; width: 44px; height: 44px; border: 3px dashed rgba(201,150,62,.55); }
+    #joyk { position: absolute; width: 46px; height: 46px; background: #c9963e; border: 3px solid #000; box-shadow: inset 0 -5px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.35); pointer-events: none; }
+    #hit { width: 84px; height: 84px; background: #c9963e; border: 3px solid #000; box-shadow: 0 0 0 2px #c9963e, inset 0 -6px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.35); font-size: 34px; cursor: pointer; }
+    #joy.on, #hit.on { opacity: .8; }
+    #hit.on { background: #a57a2c; }
     #loading { background: #1a0f07 url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==) 0 0 / 192px 96px; }
     .load-title { line-height: 0; margin-bottom: 10px; }
     #load-text { color: #e8d3ad; }
@@ -850,6 +859,9 @@
     <canvas id="game"></canvas>
   </main>
 
+
+  <div id="joy"><div id="joyk"></div></div>
+  <button id="hit" type="button" aria-label="Golpear">⛏️</button>
 
   <footer>
     <!-- Acceso rápido: las 3 primeras ranuras de herramientas (la 4.ª es la mochila) -->
@@ -4635,6 +4647,77 @@
       }
     }
 
+    // ===== JOYSTICK + BOTÓN DE GOLPE =====
+    // Sigue siendo movimiento casilla por casilla (el mismo camino de siempre, una casilla a la vez), así el multijugador no cambia.
+    const TAP_MOVE = false;
+    const joyEl = document.getElementById('joy'), joyK = document.getElementById('joyk'), hitEl = document.getElementById('hit');
+    const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    let joyDir = null, joyId = null, joyCx = 0, joyCy = 0, keyStack = [], ctlKey = '', hitIco = '';
+    function mapaLibre() {
+      return !gameOver && !npcOpen && !parkOpen && !combatOpen && !crossing && loadingEl.classList.contains('hide') &&
+        !document.getElementById('inv-panel').classList.contains('open') && !document.getElementById('trade-panel').classList.contains('open') &&
+        !document.getElementById('social-panel').classList.contains('open') && document.getElementById('code-modal').style.display === 'none';
+    }
+    function joyMove(e) {
+      const dx = e.clientX - joyCx, dy = e.clientY - joyCy, d = Math.hypot(dx, dy), c = Math.min(34, d), k = d > 0 ? c / d : 0;
+      joyK.style.transform = 'translate(' + (dx * k).toFixed(0) + 'px,' + (dy * k).toFixed(0) + 'px)';
+      joyDir = d < 10 ? null : (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    }
+    function joyRelease() { joyId = null; joyDir = null; joyEl.classList.remove('on'); joyK.style.transform = 'translate(0,0)'; }
+    joyEl.addEventListener('pointerdown', function(e) {
+      e.preventDefault(); const r = joyEl.getBoundingClientRect();
+      joyId = e.pointerId; joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2; joyEl.classList.add('on');
+      try { joyEl.setPointerCapture(e.pointerId); } catch (x) {}
+      joyMove(e);
+    });
+    window.addEventListener('pointermove', function(e) { if (joyId !== null && e.pointerId === joyId) joyMove(e); });
+    window.addEventListener('pointerup', function(e) { if (joyId !== null && e.pointerId === joyId) joyRelease(); });
+    window.addEventListener('pointercancel', function(e) { if (joyId !== null && e.pointerId === joyId) joyRelease(); });
+    // Golpear el bloque que miras / poner la dinamita en la casilla que miras (solo con el minero quieto)
+    function accionBtn() {
+      if (!mapaLibre() || isMoving()) return;
+      const d = DIRV[miner.face] || DIRV.down, c = miner.col + d[0], r = miner.row + d[1];
+      if (c < 0 || c >= COLS || r < 0 || r >= grid.length) return;
+      if (heldType() === 'dynamite') { placeDynamite(c, r); return; }
+      if (grid[r][c].type === 'empty') return;
+      mineBlock(c, r);
+    }
+    hitEl.addEventListener('pointerdown', function(e) { e.preventDefault(); hitEl.classList.add('on'); accionBtn(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(n) { hitEl.addEventListener(n, function() { hitEl.classList.remove('on'); }); });
+    const KEYDIR = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
+    window.addEventListener('keydown', function(e) {
+      const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const d = KEYDIR[e.key];
+      if (d) { if (mapaLibre()) { e.preventDefault(); if (keyStack.indexOf(d) < 0) keyStack.push(d); } return; }
+      if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') && !e.repeat && mapaLibre()) { e.preventDefault(); accionBtn(); }
+    });
+    window.addEventListener('keyup', function(e) { const d = KEYDIR[e.key]; if (d) keyStack = keyStack.filter(function(x) { return x !== d; }); });
+    window.addEventListener('blur', function() { keyStack = []; joyRelease(); });
+    function joyTick() {
+      const libre = mapaLibre();
+      document.body.classList.toggle('ctl-on', libre);
+      if (!libre) { if (joyId !== null) joyRelease(); keyStack = []; return; }
+      const r = canvas.getBoundingClientRect(), k = Math.round(r.left) + ',' + Math.round(r.bottom) + ',' + Math.round(r.right);
+      if (k !== ctlKey) {
+        ctlKey = k;
+        joyEl.style.left = Math.round(r.left + 16) + 'px'; joyEl.style.top = Math.round(r.bottom - 16 - 120) + 'px';
+        hitEl.style.left = Math.round(r.right - 16 - 84) + 'px'; hitEl.style.top = Math.round(r.bottom - 16 - 84) + 'px';
+      }
+      const ico = heldType() === 'dynamite' ? '🧨' : (handEmpty() ? '👊' : '⛏️');
+      if (ico !== hitIco) { hitIco = ico; hitEl.textContent = ico; }
+      const dir = joyDir || keyStack[keyStack.length - 1];
+      if (!dir) return;
+      const v = DIRV[dir];
+      if (!isMoving()) { miner.face = dir; miner.moveAt = performance.now(); }   // al empujar hacia un bloque, solo gira y lo mira
+      if (miner.path.length === 0) {                                              // una casilla por delante, encadenada para andar sin pausas
+        const nc = miner.targetCol + v[0], nr = miner.targetRow + v[1];
+        if (nc >= 0 && nc < COLS && nr >= 0 && nr < grid.length) {
+          const cell = grid[nr][nc];
+          if (cell.type === 'empty' && !cell.vedado && !cell.tienda) miner.path = [[nc, nr]];
+        }
+      }
+    }
+
     // ===== INPUT =====
     function handlePointer(e) {
       e.preventDefault();
@@ -4663,6 +4746,8 @@
         }
         return;
       }
+
+      if (!TAP_MOVE) return;   // el movimiento ahora es con joystick; el toque en el mapa ya no hace nada
 
       // + camY: pasa de coordenadas de pantalla a coordenadas del mapa
       const y = screenY + Math.round(camY);
@@ -5719,6 +5804,7 @@
       updateMoles();
       for (let i = 0; i < moles.length; i++) drawMole(moles[i]);
 
+      joyTick();
       updateMiner();
       // (ya no se cruza solo: en el borde aparece el botón Explorar)
       drawRemotePlayers();
