@@ -1810,7 +1810,7 @@
       miner.row = MAP.plano ? 2 : 0;
       miner.targetCol = START_COL;
       miner.targetRow = MAP.plano ? 2 : 0;
-      miner.path = [];
+      miner.path = []; miner.rolling = false;
       miner.x = miner.col * TILE + TILE / 2;
       miner.y = miner.row * TILE + TILE / 2;
       miner.swinging = false;
@@ -1862,6 +1862,7 @@
     }
 
     // ===== MOVIMIENTO POR CAMINO =====
+    const ROLL_TPS = 2.5, ROLL_TILES = 3;   // voltereta: velocidad (casillas/s) y trayecto
     const MOVE_TPS = 2.0;     // casillas por segundo (en tiempo real: igual en pantallas de 60, 120 o 144 Hz)
     let FDT = 1 / 60, fdtT = performance.now();   // segundos del último fotograma (se actualiza una vez por fotograma)
 
@@ -1958,6 +1959,7 @@
 
     // amount: 1 por defecto (topo); 0,5 al golpear sin pico
     function hurtMiner(amount, silent) {
+      if (miner.rolling) return;   // la voltereta es inmune al daño
       amount = amount || 1;
       life = Math.max(0, life - amount);
       hurtFlash = amount >= 1 ? 1 : 0.5;
@@ -4709,9 +4711,20 @@
     window.addEventListener('pointermove', function(e) { if (joyId !== null && e.pointerId === joyId) joyMove(e); });
     window.addEventListener('pointerup', function(e) { if (joyId !== null && e.pointerId === joyId) joyRelease(); });
     window.addEventListener('pointercancel', function(e) { if (joyId !== null && e.pointerId === joyId) joyRelease(); });
+    // Voltereta: 3 casillas hacia donde avanzas, a 2,5 casillas/s, inmune al daño; se detiene si choca con una pared
+    function caminable(c, r) { return c >= 0 && c < COLS && r >= 0 && r < grid.length && grid[r][c].type === 'empty' && !grid[r][c].vedado && !grid[r][c].tienda; }
+    function startRoll() {
+      const d = DIRV[miner.face]; if (!d) return;
+      const tiles = [];
+      for (let i = 1; i <= ROLL_TILES; i++) { const c = miner.col + d[0] * i, r = miner.row + d[1] * i; if (!caminable(c, r)) break; tiles.push([c, r]); }
+      if (!tiles.length) return;
+      miner.targetCol = tiles[0][0]; miner.targetRow = tiles[0][1]; miner.path = tiles.slice(1);
+      miner.rolling = true; miner.rollPh = 0;
+    }
     // Golpear el bloque que miras / poner la dinamita en la casilla que miras (solo con el minero quieto)
     function accionBtn() {
-      if (!mapaLibre() || isMoving()) return;
+      if (!mapaLibre() || miner.rolling) return;
+      if (isMoving()) { if (handEmpty()) startRoll(); return; }   // con la mano vacía y avanzando: voltereta
       const d = DIRV[miner.face] || DIRV.down, c = miner.col + d[0], r = miner.row + d[1];
       if (c < 0 || c >= COLS || r < 0 || r >= grid.length) return;
       if (heldType() === 'dynamite') { placeDynamite(c, r); return; }
@@ -4733,6 +4746,7 @@
       const nowT = performance.now(); FDT = Math.min(0.05, Math.max(0.001, (nowT - fdtT) / 1000)); fdtT = nowT;
       const libre = mapaLibre();
       document.body.classList.toggle('ctl-on', libre);
+      if (miner.rolling) return;   // en plena voltereta ya no se puede girar
       if (!libre) { if (joyId !== null) joyRelease(); keyStack = []; return; }
       const r = canvas.getBoundingClientRect(), k = Math.round(r.left) + ',' + Math.round(r.bottom) + ',' + Math.round(r.right);
       if (k !== ctlKey) {
@@ -4933,7 +4947,8 @@
       const dx = targetX - miner.x;
       const dy = targetY - miner.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      const step = TILE * MOVE_TPS * FDT;
+      const step = TILE * (miner.rolling ? ROLL_TPS : MOVE_TPS) * FDT;
+      if (miner.rolling) miner.rollPh = (miner.rollPh || 0) + (step / TILE) * Math.PI * 2;   // un giro completo por casilla
 
       if (dist > step) {
         // Velocidad constante, casilla por casilla
@@ -4948,6 +4963,7 @@
         miner.col = miner.targetCol;
         miner.row = miner.targetRow;
 
+        if (miner.rolling && miner.path.length === 0) miner.rolling = false;   // terminó el trayecto (o chocó con una pared)
         // Llegó a una casilla: sigue con la siguiente del camino
         if (miner.path.length > 0) {
           const next = miner.path.shift();
@@ -4986,6 +5002,16 @@
       ctx.ellipse(0, 17, 10 - (walking ? Math.abs(wsin) * 1.2 : 0), 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Voltereta: de lado el cuerpo gira sobre sí mismo; de frente o de espaldas da la vuelta mostrando ambos aspectos
+      let rollFace = null;
+      if (p.rolling) {
+        const ph = p.rollPh || 0, df = p.face;
+        ctx.translate(0, 2 - Math.abs(Math.sin(ph / 2)) * 6); ctx.scale(0.88, 0.88);
+        if (df === 'left' || df === 'right') ctx.rotate((df === 'right' ? 1 : -1) * ph);
+        else { const cs = Math.cos(ph); ctx.scale(1, (cs < 0 ? -1 : 1) * Math.max(0.18, Math.abs(cs))); rollFace = cs >= 0 ? df : (df === 'down' ? 'up' : 'down'); }
+        ctx.translate(0, -2);
+      }
+
       // Piernas: una sube mientras la otra baja
       ctx.fillStyle = '#1e3a8a';
       const lift = 3.5;
@@ -4997,7 +5023,7 @@
       // Todo lo demás rebota y se inclina un poco al caminar
       ctx.translate(0, bob);
       ctx.rotate(wsin * 0.06);
-      const face = p.face || 'down';
+      const face = rollFace || p.face || 'down';
       const side = face === 'left' || face === 'right';
       const mirror = face === 'left' ? -1 : 1;
       if (side) ctx.scale(mirror, 1);   // de perfil: se dibuja mirando a la derecha y se voltea para la izquierda
