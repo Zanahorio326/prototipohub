@@ -35,8 +35,6 @@
            background: #a21caf; border: 3px solid #000; box-shadow: 0 0 0 2px #fde047, inset 3px 3px 0 rgba(255,255,255,.3), inset 0 -5px 0 #701a75; }
   #insta small { display: block; margin-top: 3px; font-weight: 700; font-size: 10px; letter-spacing: 2px; color: #fde68a; }
   #insta:active { transform: translateX(-50%) translateY(2px); }
-  #saltar { position: fixed; z-index: 4; right: 24px; top: 24px; padding: 6px 10px; font: 700 11px ui-monospace, monospace; letter-spacing: 1px; color: #e8d3ad;
-            background: rgba(0,0,0,.45); border: 2px solid #c9963e; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -73,7 +71,6 @@
     <div class="fin" id="fin">¡Gracias<br>por jugar!</div>
   </div>
 </div>
-<div id="saltar" style="display:none">TOCA: ACELERAR</div>
 <a id="insta" href="https://www.instagram.com/cientifi_ko?lqvp=eW9jMG4xcW82eXNx" target="_blank" rel="noopener noreferrer">SÍGUENOS · ZANAHORIO STUDIOS<small>Instagram</small></a>
 <button id="volver" type="button">VOLVER</button>
 
@@ -107,7 +104,7 @@
 
   // ---------- Texto que sube como en el final de una película ----------
   var vista = document.getElementById('vista'), rollo = document.getElementById('rollo'), fin = document.getElementById('fin');
-  var volver = document.getElementById('volver'), saltar = document.getElementById('saltar');
+  var volver = document.getElementById('volver');
   var y = 0, ultimo = performance.now(), rapido = false, tope = 0, terminado = false;
   function medir() { y = Math.min(y, 1e9); tope = fin.offsetTop + fin.offsetHeight / 2 - vista.clientHeight * 0.45; }
   function reiniciar() { y = -vista.clientHeight * 0.9; medir(); }
@@ -177,7 +174,7 @@
         p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.y < MH + MT) { dibujaPiedra(mg, Math.round(p.x), Math.round(p.y), p.c, p.f); vivas++; }
       });
-      if (!vivas) { mc.parentNode.removeChild(mc); toca.style.display = 'none'; introListo = true; saltar.style.display = 'block'; reiniciar(); return; }
+      if (!vivas) { mc.parentNode.removeChild(mc); toca.style.display = 'none'; introListo = true; reiniciar(); return; }
     }
     // chispas y polvo
     chispas = chispas.filter(function(p) { return p.vida > 0; });
@@ -219,17 +216,13 @@
     var dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t;
     muro(t, dt);
     if (!terminado && introListo) {
-      y += dt * (rapido ? 190 : 42);
-      if (y >= tope) { y = tope; terminado = true; volver.style.display = 'block'; document.getElementById('insta').style.display = 'block'; saltar.style.display = 'none'; }
+      y += dt * 42;
+      if (y >= tope) { y = tope; terminado = true; volver.style.display = 'block'; document.getElementById('insta').style.display = 'block';  }
     }
     rollo.style.transform = 'translateY(' + (-y).toFixed(1) + 'px)';
     escena(t);
     requestAnimationFrame(bucle);
   }
-  ['pointerdown'].forEach(function(n) { addEventListener(n, function() { if (introListo) rapido = true; }); });
-  ['pointerup', 'pointercancel'].forEach(function(n) { addEventListener(n, function() { rapido = false; }); });
-  addEventListener('keydown', function(e) { if (introListo && (e.key === ' ' || e.key === 'ArrowDown')) rapido = true; });
-  addEventListener('keyup', function() { rapido = false; });
   volver.addEventListener('click', function(e) {
     e.stopPropagation();
     try { if (window.parent !== window) { window.parent.postMessage({ tipo: 'creditos-cerrar' }, '*'); return; } } catch (x) {}
@@ -420,7 +413,7 @@
         if (!audioCtx) {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           masterGain = audioCtx.createGain();
-          masterGain.gain.value = 0.78;
+          masterGain.gain.value = 0.624;   // 20 % más bajo
           masterGain.connect(audioCtx.destination);
 
           // Buffer de ruido blanco precalculado de 2 segundos para brisa y batería 8-bit

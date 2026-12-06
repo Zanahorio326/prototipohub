@@ -5286,7 +5286,29 @@
       { y: -1.2, x: 0.85, s: 0.8, sp: 9 },
       { y: -3.5, x: 0.78, s: 0.7, sp: 6 }
     ];
+    // ===== DÍA Y NOCHE =====
+    // Un ciclo de 12 min (6 de día y 6 de noche) contado con la hora del servidor: todos los jugadores y los 3 mapas ven la misma hora.
+    const DIA_MS = 6 * 60 * 1000, CICLO_MS = DIA_MS * 2, TRANS_S = 30;
+    function cicloHora() {                     // { n: oscuridad 0..1, dia: avance del día 0..1, noche: avance de la noche 0..1 }
+      const p = (tNow() % CICLO_MS) / 1000, D = DIA_MS / 1000, h = TRANS_S / 2;
+      const ss = function(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      let n;
+      if (p >= h && p < D - h) n = 0;
+      else if (p >= D - h && p < D + h) n = ss((p - (D - h)) / TRANS_S);
+      else if (p >= D + h && p < 2 * D - h) n = 1;
+      else n = 1 - ss(((p >= 2 * D - h) ? p - (2 * D - h) : p + h) / TRANS_S);
+      return { n: n, dia: Math.max(0, Math.min(1, (p - h) / (D - TRANS_S))), noche: Math.max(0, Math.min(1, (((p - D - h) + 2 * D) % (2 * D)) / (D - TRANS_S))) };
+    }
+    function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+    function mezcla(a, b, t) {
+      const A = typeof a === 'string' ? hexRgb(a) : a, B = typeof b === 'string' ? hexRgb(b) : b;
+      return 'rgb(' + Math.round(A[0] + (B[0] - A[0]) * t) + ',' + Math.round(A[1] + (B[1] - A[1]) * t) + ',' + Math.round(A[2] + (B[2] - A[2]) * t) + ')';
+    }
+    const SKY_NIGHT = ['#04071a', '#060a22', '#080e2a', '#0b1334', '#0e183e', '#121e49', '#172555', '#1d2d62', '#243670', '#2c407e'];
+    let HORA = { n: 0, dia: 0.5, noche: 0 };
     function drawSky() {
+      HORA = cicloHora();
+      const nn = HORA.n;
       const bot = TILE;                         // el suelo: arriba de la fila 1
       if (camY > bot) return;
       const P = Math.max(4, Math.round(TILE / 8));
@@ -5295,16 +5317,42 @@
       const y0 = Math.min(top, camY) - P;
       const X0 = Math.floor(camX / (P * 2)) * P * 2, XE = X0 + W + P * 2;
       const bandH = Math.ceil((bot - top) / SKY_COLORS.length);
-      ctx.fillStyle = SKY_COLORS[0];
+      const SKC = SKY_COLORS.map(function(c, i) { return nn > 0.005 ? mezcla(c, SKY_NIGHT[i], nn) : c; });
+      ctx.fillStyle = SKC[0];
       ctx.fillRect(X0, y0, XE - X0, top - y0);
       for (let i = 0; i < SKY_COLORS.length; i++) {
         const y = top + i * bandH;
-        ctx.fillStyle = SKY_COLORS[i];
+        ctx.fillStyle = SKC[i];
         ctx.fillRect(X0, y, XE - X0, bandH + 1);
         if (i < SKY_COLORS.length - 1) {          // borde tramado (dither) entre una franja y la siguiente
-          ctx.fillStyle = SKY_COLORS[i + 1];
+          ctx.fillStyle = SKC[i + 1];
           for (let x = X0 + (i % 2) * P; x < XE; x += P * 2) ctx.fillRect(x, y + bandH - P, P, P);
         }
+      }
+      // Estrellas, luna y sol (se mueven con la hora del día)
+      const altura = (top - 0) , alto = bot - top;
+      if (nn > 0.02) {
+        const tt = performance.now() / 1000;
+        for (let i = 0; i < 46; i++) {
+          const sx = X0 + (((Math.sin(i * 91.3) * 43758.5) % 1 + 1) % 1) * (XE - X0), sy = top + (((Math.sin(i * 17.7 + 3) * 24634.6) % 1 + 1) % 1) * alto * 0.78;
+          if (((tt * 1.3 + i * 0.37) | 0) % 5 === 0) continue;
+          ctx.fillStyle = 'rgba(254,243,199,' + (nn * (i % 3 ? 0.75 : 1)) + ')';
+          ctx.fillRect(Math.round(sx / P) * P, Math.round(sy / P) * P, i % 7 === 0 ? P * 1.5 : P, i % 7 === 0 ? P * 1.5 : P);
+        }
+        const mf = HORA.noche, mx = camX + W * (0.1 + 0.8 * mf), my = bot - Math.sin(Math.PI * mf) * alto * 0.68 - P * 6, mr = P * 4;
+        ctx.globalAlpha = Math.min(1, nn * 1.2);
+        for (let dy = -mr; dy <= mr; dy += P) { const w = Math.floor(Math.sqrt(mr * mr - dy * dy) / P) * P; ctx.fillStyle = '#e8eefc'; ctx.fillRect(Math.round((mx - w) / P) * P, Math.round((my + dy) / P) * P, w * 2, P); }
+        ctx.fillStyle = '#b7c3df'; ctx.fillRect(Math.round((mx - P * 2) / P) * P, Math.round((my - P) / P) * P, P * 2, P * 2); ctx.fillRect(Math.round((mx + P) / P) * P, Math.round((my + P * 1.5) / P) * P, P * 1.5, P * 1.5);
+        ctx.globalAlpha = 1;
+      }
+      if (nn < 0.98) {
+        const df = HORA.dia, sxx = camX + W * (0.08 + 0.84 * df), syy = bot - Math.sin(Math.PI * df) * alto * 0.7 - P * 4, sr = P * 4;
+        ctx.globalAlpha = 1 - nn;
+        const baja = Math.sin(Math.PI * df) < 0.35;   // cerca del horizonte se vuelve anaranjado
+        for (let dy = -sr - P; dy <= sr + P; dy += P) { const w = Math.floor(Math.sqrt(Math.max(0, (sr + P) * (sr + P) - dy * dy)) / P) * P; ctx.fillStyle = baja ? 'rgba(251,146,60,0.55)' : 'rgba(253,224,71,0.35)'; ctx.fillRect(Math.round((sxx - w) / P) * P, Math.round((syy + dy) / P) * P, w * 2, P); }
+        for (let dy = -sr; dy <= sr; dy += P) { const w = Math.floor(Math.sqrt(sr * sr - dy * dy) / P) * P; ctx.fillStyle = baja ? '#fb923c' : '#fde047'; ctx.fillRect(Math.round((sxx - w) / P) * P, Math.round((syy + dy) / P) * P, w * 2, P); }
+        ctx.fillStyle = baja ? '#fed7aa' : '#fff7ae'; ctx.fillRect(Math.round((sxx - P * 1.5) / P) * P, Math.round((syy - P * 2) / P) * P, P * 2, P * 2);
+        ctx.globalAlpha = 1;
       }
       // Colinas lejanas, en escalones
       const hill = function(col, amp, ph, w) {
@@ -5314,8 +5362,8 @@
           ctx.fillRect(x, bot - h, w, h);
         }
       };
-      hill('#a4dccb', 1.1, 1.0, P * 2);
-      hill('#86d095', 0.75, 4.0, P * 2);
+      hill(nn > 0.005 ? mezcla('#a4dccb', '#1f3d4d', nn) : '#a4dccb', 1.1, 1.0, P * 2);
+      hill(nn > 0.005 ? mezcla('#86d095', '#16332a', nn) : '#86d095', 0.75, 4.0, P * 2);
       // Nubes que se desplazan despacio
       const t = performance.now() / 1000;
       CLOUDS.forEach(function(c) {
@@ -5324,10 +5372,41 @@
         const x0 = Math.floor(camX) + Math.floor(((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw);
         const y1 = Math.round(c.y * TILE * SKY_ROWS / 4);
         CLOUD_SHAPE.forEach(function(r, j) {
-          ctx.fillStyle = j === CLOUD_SHAPE.length - 1 ? '#d6e9fb' : '#ffffff';
+          ctx.fillStyle = mezcla(j === CLOUD_SHAPE.length - 1 ? '#d6e9fb' : '#ffffff', j === CLOUD_SHAPE.length - 1 ? '#25305a' : '#34406e', nn);
           ctx.fillRect(x0 + r[0] * u, y1 + j * u, r[1] * u, u);
         });
       });
+    }
+
+    // De noche la superficie se tiñe de azul (con bandas de píxeles) y se enciende la luz del casco y las farolas del parque.
+    function drawNoche() {
+      const nn = HORA.n; if (nn < 0.01) return;
+      const P = Math.max(4, Math.round(TILE / 8)), BAND = P * 2;
+      const W = canvas.width, X0 = Math.floor(camX / BAND) * BAND - BAND, WW = W + BAND * 3;
+      const baseY = (MAP.plano ? 4 : 2) * TILE, fade = TILE * 3.2, yTop = Math.min(-SKY_ROWS * TILE, camY) - P;
+      const k = 0.88 * nn, T = [255 - (255 - 88) * k, 255 - (255 - 104) * k, 255 - (255 - 188) * k];
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      const yEnd = baseY + fade;
+      for (let y = Math.floor(yTop / BAND) * BAND; y < Math.min(yEnd, camY + canvas.height + BAND); y += BAND) {
+        const f = y < baseY ? 0 : (y - baseY) / fade;
+        const t = 1 - f;
+        ctx.fillStyle = 'rgb(' + Math.round(255 - (255 - T[0]) * t) + ',' + Math.round(255 - (255 - T[1]) * t) + ',' + Math.round(255 - (255 - T[2]) * t) + ')';
+        ctx.fillRect(X0, y, WW, BAND);
+      }
+      ctx.restore();
+      // luces cálidas (suma de luz)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const luz = function(x, y, r, a) {
+        for (let i = 7; i >= 1; i--) { ctx.fillStyle = 'rgba(255,196,90,' + (a * nn * 0.1) + ')'; ctx.beginPath(); ctx.arc(Math.round(x / P) * P, Math.round(y / P) * P, r * i / 7, 0, Math.PI * 2); ctx.fill(); }
+      };
+      if (miner.row <= 2) luz(miner.x, miner.y - TILE * 0.35, TILE * 2.4, 0.5);   // lámpara del casco
+      if (MAP.plano) {
+        const u = Math.max(2, Math.round(TILE / 14));
+        PARK.farolas.forEach(function(f) { const x = (f + 0.5) * TILE; if (pkSeen(x - TILE * 3, x + TILE * 3)) luz(x + u / 2, 2 * TILE - TILE * 3.3 - u * 2, TILE * 2.6, 1.3); });
+      }
+      ctx.restore();
     }
 
     // ===== FONDO DE LA CAVIDAD =====
@@ -5930,6 +6009,8 @@
       drawRemotePlayers();
       drawMiner(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined);
       if (MAP.plano) { drawParkOver(); drawParkArch(); }   // el cartel va por encima de todo
+
+      drawNoche();
 
       // Niebla: en la superficie (altura 0) no se ve lo que hay desde la capa 1 hacia abajo.
       // Se disipa suavemente al entrar a la capa 1.
