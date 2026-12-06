@@ -1862,7 +1862,7 @@
     }
 
     // ===== MOVIMIENTO POR CAMINO =====
-    const ROLL_TPS = 2.5, ROLL_TILES = 3;   // voltereta: velocidad (casillas/s) y trayecto
+    const ROLL_TPS = 2.8, ROLL_TILES = 3;   // voltereta: velocidad (casillas/s) y trayecto
     const MOVE_TPS = 2.0;     // casillas por segundo (en tiempo real: igual en pantallas de 60, 120 o 144 Hz)
     let FDT = 1 / 60, fdtT = performance.now();   // segundos del último fotograma (se actualiza una vez por fotograma)
 
@@ -4796,6 +4796,8 @@
         if (x >= b.x && x <= b.x + b.w && screenY >= b.y && screenY <= b.y + b.h) {
           restartGame();
         }
+        const m = menuBtnRect();
+        if (x >= m.x && x <= m.x + m.w && screenY >= m.y && screenY <= m.y + m.h) volverMenu();
         return;
       }
 
@@ -4881,11 +4883,49 @@
 
     document.getElementById('btn-attack').addEventListener('click', onActionClick);
 
-    // Botón "Reiniciar" dibujado en el centro del tablero (solo en game over)
+    // Game over: panel central y sus dos botones (Reiniciar y Menú principal)
+    function gameOverPanel() {
+      const w = Math.min(canvas.width - 24, TILE * 7.2), h = TILE * 5.6;
+      return { x: Math.round((canvas.width - w) / 2), y: Math.round((canvas.height - h) / 2), w: Math.round(w), h: Math.round(h) };
+    }
     function restartBtnRect() {
-      const w = TILE * 4.4;
-      const h = TILE * 1.1;
-      return { x: (canvas.width - w) / 2, y: canvas.height / 2 + TILE * 0.9, w: w, h: h };
+      const P = gameOverPanel(), w = P.w * 0.82, h = TILE * 0.95;
+      return { x: Math.round(P.x + (P.w - w) / 2), y: Math.round(P.y + P.h * 0.60), w: Math.round(w), h: Math.round(h) };
+    }
+    function menuBtnRect() {
+      const r = restartBtnRect();
+      return { x: r.x, y: r.y + r.h + Math.round(TILE * 0.22), w: r.w, h: r.h };
+    }
+    function pxBox(x, y, w, h, fill, borde, px) {
+      ctx.fillStyle = '#000'; ctx.fillRect(x - px, y - px, w + px * 2, h + px * 2);
+      ctx.fillStyle = borde; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = fill; ctx.fillRect(x + px, y + px, w - px * 2, h - px * 2);
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x + px, y + h - px * 3, w - px * 2, px * 2);
+    }
+    function pxButton(r, fill, sombra, txt, px, mono) {
+      ctx.fillStyle = '#000'; ctx.fillRect(r.x - px, r.y - px, r.w + px * 2, r.h + px * 2);
+      ctx.fillStyle = fill; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = sombra; ctx.fillRect(r.x, r.y + r.h - px * 2, r.w, px * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(r.x, r.y, r.w, px); ctx.fillRect(r.x, r.y, px, r.h - px * 2);
+      ctx.font = '900 ' + Math.round(TILE * 0.3) + 'px ' + mono; ctx.textAlign = 'center';
+      ctx.fillStyle = '#000'; ctx.fillText(txt, r.x + r.w / 2 + px, r.y + r.h / 2 + TILE * 0.1 + px);
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, r.x + r.w / 2, r.y + r.h / 2 + TILE * 0.1);
+    }
+    // Volver al menú principal (pantalla de perfil): se reinicia la partida perdida, se guarda y se sale del mundo
+    function volverMenu() {
+      if (crossing) return;
+      restartGame();
+      crossing = true;
+      closeSocial(true);
+      loadingEl.style.display = 'flex'; loadingEl.classList.remove('hide');
+      const go = function() {
+        try { if (window.parent !== window) { window.parent.location.reload(); return; } } catch (e) {}
+        location.href = 'index.html';
+      };
+      const jobs = [];
+      if (cloud && cloudLoaded) jobs.push(cloud.save(getSaveData()));
+      if (mp.active) jobs.push(mp.api.leave(Object.keys(mp.players).length === 0));
+      Promise.race([Promise.all(jobs.map(function(j) { return j.catch(function() {}); })), new Promise(function(r) { setTimeout(r, 2500); })]).then(go);
     }
 
     function restartGame() {
@@ -5002,14 +5042,31 @@
       ctx.ellipse(0, 17, 10 - (walking ? Math.abs(wsin) * 1.2 : 0), 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Voltereta: de lado el cuerpo gira sobre sí mismo; de frente o de espaldas da la vuelta mostrando ambos aspectos
+      // Voltereta: el minero se hace bolita. De lado la bola rueda; de frente o de espaldas rueda mostrando casco, cara, piernas y nuca
       let rollFace = null;
       if (p.rolling) {
-        const ph = p.rollPh || 0, df = p.face;
-        ctx.translate(0, 2 - Math.abs(Math.sin(ph / 2)) * 6); ctx.scale(0.88, 0.88);
-        if (df === 'left' || df === 'right') ctx.rotate((df === 'right' ? 1 : -1) * ph);
-        else { const cs = Math.cos(ph); ctx.scale(1, (cs < 0 ? -1 : 1) * Math.max(0.18, Math.abs(cs))); rollFace = cs >= 0 ? df : (df === 'down' ? 'up' : 'down'); }
-        ctx.translate(0, -2);
+        const ph = p.rollPh || 0, df = p.face, Rb = 9;
+        const c1 = (bodyColor && bodyColor.c1) || (typeof bodyColor === 'string' ? bodyColor : '#1d4ed8'), c2 = (bodyColor && bodyColor.c2) || c1;
+        ctx.translate(0, 8 - Math.abs(Math.sin(ph / 2)) * 5);
+        const disco = function(r, col) { ctx.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy + 0.5)); ctx.fillRect(-w, dy, w * 2 + 1, 1); } };
+        disco(Rb + 1, '#1e293b'); disco(Rb, c1);
+        if (df === 'left' || df === 'right') {
+          ctx.rotate((df === 'right' ? 1 : -1) * ph);
+          for (let dy = 1; dy <= Rb; dy++) { const w = Math.floor(Math.sqrt(Rb * Rb - dy * dy + 0.5)); ctx.fillStyle = dy > 4 ? '#1e3a8a' : c2; ctx.fillRect(-w, dy, w * 2 + 1, 1); }   // abajo: cuerpo y piernas
+          for (let dy = -Rb; dy <= -5; dy++) { const w = Math.floor(Math.sqrt(Rb * Rb - dy * dy + 0.5)); ctx.fillStyle = dy <= -7 ? '#eab308' : '#fbbf24'; ctx.fillRect(-w, dy, w * 2 + 1, 1); }   // arriba: casco y cara
+          ctx.fillStyle = '#fbbf24'; ctx.fillRect(3, -1, 4, 4); ctx.fillStyle = '#b45309'; ctx.fillRect(3, 2, 4, 1);   // puño
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -4, 1, 2);                                                       // ojo
+        } else {
+          const sg = df === 'down' ? 1 : -1, off = df === 'down' ? 0 : Math.PI;
+          const patch = function(a, hh, col, w) { const t = a + off + sg * ph, z = Math.cos(t); if (z < 0.08) return; const y = Rb * 0.92 * Math.sin(t), h = Math.max(1, Math.round(hh * z)); ctx.fillStyle = col; ctx.fillRect(-w, Math.round(y - h / 2), w * 2, h); };
+          patch(Math.PI, 5, '#a16207', 6); patch(Math.PI - 0.5, 4, '#ca8a04', 7);                 // nuca y casco por detrás
+          patch(1.9, 6, '#1e3a8a', 6); patch(1.2, 5, c2, 7);                                     // piernas y torso
+          patch(-0.35, 5, '#fbbf24', 6); patch(-0.9, 4, '#eab308', 7);                           // cara y casco por delante
+          patch(0.45, 3, '#1e293b', 1);                                                          // ojos / línea de la cara
+          const f = Math.cos(off + sg * ph); if (f > 0.2) { ctx.fillStyle = '#fbbf24'; ctx.fillRect(-Rb - 1, -1, 3, 4); ctx.fillRect(Rb - 1, -1, 3, 4); }
+        }
+        ctx.restore();
+        return;
       }
 
       // Piernas: una sube mientras la otra baja
@@ -5023,7 +5080,7 @@
       // Todo lo demás rebota y se inclina un poco al caminar
       ctx.translate(0, bob);
       ctx.rotate(wsin * 0.06);
-      const face = rollFace || p.face || 'down';
+      const face = p.face || 'down';
       const side = face === 'left' || face === 'right';
       const mirror = face === 'left' ? -1 : 1;
       if (side) ctx.scale(mirror, 1);   // de perfil: se dibuja mirando a la derecha y se voltea para la izquierda
@@ -5970,28 +6027,27 @@
         if (hurtFlash < 0) hurtFlash = 0;
       }
 
-      // Fin del juego
+      // Fin del juego (pixel art: panel de madera con marco dorado, corazón roto y dos botones)
       if (gameOver) {
-        ctx.fillStyle = 'rgba(2,6,23,0.7)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(8,4,2,0.82)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const P = gameOverPanel(), px = Math.max(2, Math.round(TILE / 16));
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#f87171';
-        ctx.font = 'bold ' + Math.round(TILE * 0.8) + 'px system-ui, sans-serif';
-        ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = 'bold ' + Math.round(TILE * 0.3) + 'px system-ui, sans-serif';
-        ctx.fillText(gameOverReason, canvas.width / 2, canvas.height / 2 + TILE * 0.5);
-
-        // Botón Reiniciar
-        const b = restartBtnRect();
-        ctx.fillStyle = '#3b82f6';
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = '#93c5fd';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold ' + Math.round(TILE * 0.42) + 'px system-ui, sans-serif';
-        ctx.fillText('🔄 Reiniciar', canvas.width / 2, b.y + b.h / 2 + TILE * 0.15);
+        pxBox(P.x, P.y, P.w, P.h, '#2b1a0e', '#c9963e', px);
+        const mono = 'ui-monospace, "Courier New", monospace', cx = P.x + P.w / 2;
+        // corazón roto
+        const hs = Math.max(3, Math.round(TILE / 9)), hx = Math.round(cx - 3.5 * hs), hy = Math.round(P.y + P.h * 0.07);
+        for (let r = 0; r < HEART_PX.length; r++) for (let c = 0; c < 7; c++) if (HEART_PX[r][c]) { ctx.fillStyle = (c === 3 || (c === 2 && r === 2) || (c === 4 && r === 3)) ? '#2b1a0e' : (r >= 5 ? '#7f1d1d' : '#b91c1c'); ctx.fillRect(hx + c * hs, hy + r * hs, hs, hs); }
+        // título con contorno
+        const ty = Math.round(P.y + P.h * 0.40);
+        ctx.font = '900 ' + Math.round(TILE * 0.7) + 'px ' + mono;
+        ctx.fillStyle = '#3b0a0a'; [[-px, 0], [px, 0], [0, -px], [0, px], [px, px], [-px, px]].forEach(function(o) { ctx.fillText('GAME OVER', cx + o[0], ty + o[1]); });
+        ctx.fillStyle = '#ef4444'; ctx.fillText('GAME OVER', cx, ty);
+        ctx.font = '700 ' + Math.round(TILE * 0.28) + 'px ' + mono;
+        ctx.fillStyle = '#e8d3ad'; ctx.fillText(gameOverReason, cx, Math.round(P.y + P.h * 0.52));
+        // botones
+        const bR = restartBtnRect(), bM = menuBtnRect();
+        pxButton(bR, '#15803d', '#166534', 'REINICIAR', px, mono);
+        pxButton(bM, '#6b4423', '#4a2f16', 'MENÚ PRINCIPAL', px, mono);
       }
 
       ctx.restore();                    // fin (1) sacudida
