@@ -65,6 +65,11 @@
     }
 
     @keyframes load-spin { to { transform: rotate(360deg); } }
+    #loadScene { image-rendering: pixelated; width: 288px; height: 96px; margin-bottom: 10px; }
+    #load-text { font: 900 22px ui-monospace, 'Courier New', monospace; letter-spacing: 4px; color: #fde047 !important; text-shadow: 2px 0 0 #3b1204, -2px 0 0 #3b1204, 0 2px 0 #3b1204, 0 -2px 0 #3b1204, 3px 3px 0 #000; }
+    #load-text .ld i { font-style: normal; animation: ld-b 1.2s steps(1) infinite; opacity: 0; }
+    #load-text .ld i:nth-child(2) { animation-delay: .3s; } #load-text .ld i:nth-child(3) { animation-delay: .6s; }
+    @keyframes ld-b { 0% { opacity: 0; } 25%, 100% { opacity: 1; } }
 
     #load-text {
       min-height: 2.6em;
@@ -850,8 +855,38 @@
         };
       </script>
       <script>tituloPx(document.getElementById('tituloPx'), 4);</script>
-      <div class="load-spinner"></div>
-      <div id="load-text">Conectando…</div>
+      <canvas id="loadScene"></canvas>
+      <div id="load-text">EXPLORANDO<span class="ld"><i>.</i><i>.</i><i>.</i></span></div>
+      <script>
+      (function() {
+        var cv = document.getElementById('loadScene'), g = cv.getContext('2d'), W = 96, H = 32; cv.width = W; cv.height = H;
+        function R(c, x, y, w, h) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+        function frame(t) {
+          if (!cv.offsetParent) return;
+          R('#1a0f07', 0, 0, W, H);
+          var off = Math.floor(t / 90) % 16;
+          // estrellas fijas en el cielo
+          [[8, 4], [30, 9], [52, 3], [74, 8], [88, 4]].forEach(function(s, i) { if ((Math.floor(t / 400) + i) % 3) R('#fde68a', s[0], s[1], 1, 1); });
+          // suelo de bloques que pasa hacia atrás (el minero camina)
+          for (var i = -1; i < 7; i++) {
+            var x = i * 16 - off;
+            R('#4ade80', x, 22, 16, 3); R('#16a34a', x, 25, 16, 1); R('#92400e', x, 26, 16, 6); R('#78350f', x + 15, 22, 1, 10); R('#5e2b0b', x, 31, 16, 1);
+            if (i % 3 === 0) R('#6b3009', x + 5, 28, 3, 2);
+          }
+          // minero de perfil
+          var w = Math.floor(t / 120) % 4, bob = (w === 1 || w === 3) ? -1 : 0, mx = 44, my = 21 + bob;
+          R('#1e3a8a', mx + 1, my - 3, 2, 3 - (w === 1 ? 1 : 0)); R('#1e3a8a', mx + 4, my - 3, 2, 3 - (w === 3 ? 1 : 0));
+          R('#1d4ed8', mx, my - 9, 7, 4); R('#1e3a8a', mx, my - 6, 7, 3);
+          R('#fbbf24', mx + 1, my - 15, 6, 6); R('#1e293b', mx + 5, my - 12, 1, 2);
+          R('#eab308', mx, my - 18, 8, 3); R('#ca8a04', mx, my - 18, 8, 1); R('#fef08a', mx + 7, my - 17, 2, 1);
+          R('#fbbf24', mx + 6, my - 8 + (w === 0 ? 1 : 0), 2, 3);
+          // pico al hombro
+          R('#a16207', mx - 3, my - 12, 1, 8); R('#94a3b8', mx - 5, my - 14, 5, 1); R('#64748b', mx - 5, my - 13, 1, 1); R('#64748b', mx - 1, my - 13, 1, 1);
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+      </script>
     </div>
   </div>
 
@@ -1827,7 +1862,8 @@
     }
 
     // ===== MOVIMIENTO POR CAMINO =====
-    const MOVE_SPEED = 0.045; // fracción de casilla por frame (más bajo = más lento)
+    const MOVE_TPS = 2.0;     // casillas por segundo (en tiempo real: igual en pantallas de 60, 120 o 144 Hz)
+    let FDT = 1 / 60, fdtT = performance.now();   // segundos del último fotograma (se actualiza una vez por fotograma)
 
     function isMoving() {
       return miner.path.length > 0 ||
@@ -4694,6 +4730,7 @@
     window.addEventListener('keyup', function(e) { const d = KEYDIR[e.key]; if (d) keyStack = keyStack.filter(function(x) { return x !== d; }); });
     window.addEventListener('blur', function() { keyStack = []; joyRelease(); });
     function joyTick() {
+      const nowT = performance.now(); FDT = Math.min(0.05, Math.max(0.001, (nowT - fdtT) / 1000)); fdtT = nowT;
       const libre = mapaLibre();
       document.body.classList.toggle('ctl-on', libre);
       if (!libre) { if (joyId !== null) joyRelease(); keyStack = []; return; }
@@ -4709,7 +4746,8 @@
       if (!dir) return;
       const v = DIRV[dir];
       if (!isMoving()) { miner.face = dir; miner.moveAt = performance.now(); }   // al empujar hacia un bloque, solo gira y lo mira
-      if (miner.path.length === 0) {                                              // una casilla por delante, encadenada para andar sin pausas
+      const falta = Math.hypot(miner.targetCol * TILE + TILE / 2 - miner.x, miner.targetRow * TILE + TILE / 2 - miner.y);
+      if (miner.path.length === 0 && falta <= TILE * 0.25) {                      // la siguiente casilla se decide justo antes de llegar: un toque corto = 1 casilla
         const nc = miner.targetCol + v[0], nr = miner.targetRow + v[1];
         if (nc >= 0 && nc < COLS && nr >= 0 && nr < grid.length) {
           const cell = grid[nr][nc];
@@ -4872,7 +4910,6 @@
     function crossMap(exit) {
       crossing = true;
       closeSocial(true);
-      document.getElementById('load-text').textContent = 'Explorando…';
       loadingEl.style.display = 'flex';
       loadingEl.classList.remove('hide');
       const url = exit.a + '?desde=' + exit.llegaPor;
@@ -4896,13 +4933,13 @@
       const dx = targetX - miner.x;
       const dy = targetY - miner.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      const step = TILE * MOVE_SPEED;
+      const step = TILE * MOVE_TPS * FDT;
 
       if (dist > step) {
         // Velocidad constante, casilla por casilla
         miner.x += (dx / dist) * step;
         miner.y += (dy / dist) * step;
-        miner.walkT += 0.32;   // fase de la animación de caminar
+        miner.walkT += 0.32 * 60 * FDT;   // fase de la animación de caminar
         miner.face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy < 0 ? 'up' : 'down');
         miner.moveAt = performance.now();
       } else {
@@ -6029,10 +6066,8 @@
     let offlineMode = false;   // el jugador eligió jugar sin conexión: se ignora todo lo que llegue de la nube
     const loadingEl = document.getElementById('loading');
 
-    function loadingStage(txt) { document.getElementById('load-text').textContent = txt; }
-    function showLoadingActions(txt) {   // ya no hay botones: solo se avisa en la misma pantalla de carga
-      if (txt) loadingStage(txt);
-    }
+    function loadingStage(txt) { /* la pantalla de carga siempre dice «Explorando»: los pasos internos y los avisos de error no se muestran */ }
+    function showLoadingActions(txt) { }
     function hideLoading() {
       loadingEl.classList.add('hide');
       setTimeout(function() { loadingEl.style.display = 'none'; }, 400);
@@ -6372,7 +6407,7 @@
         }
       }
       let moving = false;
-      const base = TILE * MOVE_SPEED;
+      const base = TILE * MOVE_TPS * FDT;
       let step = base * Math.min(2.5, 1 + 0.2 * Math.max(0, (p.wp ? p.wp.length : 0) - 1));   // si va muy atrás, acelera un poco para alcanzar
       let tx = p.tx, ty = p.ty;
       if (p.wp && p.wp.length) { tx = p.wp[0][0]; ty = p.wp[0][1]; }
@@ -6397,7 +6432,7 @@
         const p = mp.players[id];
         if (performance.now() - p.lastChange > PLAYER_TTL) { delete mp.players[id]; refreshCloudStatus(); return; }
         const moving = smoothRemote(p);
-        if (moving) p.walkT += 0.32;
+        if (moving) p.walkT += 0.32 * 60 * FDT;
         if (p.swinging && --p.swingTimer <= 0) p.swinging = false;
 
         const color = p.color || ('hsl(' + p.hue + ', 70%, 45%)');
