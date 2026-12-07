@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Curandero</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0603; color: #f5e6c8;
+    font-family: ui-monospace, Menlo, Consolas, monospace; -webkit-user-select: none; user-select: none; }
+  * { box-sizing: border-box; }
+  canvas, .px { image-rendering: pixelated; }
+  #app { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    background: repeating-linear-gradient(0deg, #1a0f08 0 4px, #150c06 4px 8px); }
+  #top { display: flex; align-items: center; gap: 6px; }
+  .tab { flex: 1 1 0; height: 34px; padding: 0 4px; border: 3px solid #000; background: #6b4423; color: #f5e6c8; font: 900 12px ui-monospace, monospace; cursor: pointer;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.2); text-transform: uppercase; letter-spacing: 1px; }
+  .tab.on { background: #c9963e; color: #1a0f08; }
+  #cerrar { flex: 0 0 34px; height: 34px; border: 3px solid #000; background: #b91c1c; color: #fff; font: 900 16px ui-monospace, monospace; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); cursor: pointer; }
+  #cerrar:active { background: #7f1d1d; }
+  #bolsa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 3px 6px; border: 2px solid #5a3a1c; background: #1f130a; font-size: 12px; font-weight: 800; min-height: 26px; }
+  #bolsa span { display: inline-flex; align-items: center; gap: 3px; }
+  /* Lista de ítems: solo símbolo + nombre */
+  #grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; align-content: start; }
+  .it { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 2px; min-height: 66px;
+    border: 3px solid #000; background: #8b5a2b; color: #fff; font: 800 11px ui-monospace, monospace; cursor: pointer;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.22); }
+  .it.sel { background: #c9963e; color: #1a0f08; border-color: #fde047; }
+  .it.off { filter: grayscale(.8) brightness(.65); }
+  .it .sym { font-size: 26px; line-height: 1; min-height: 26px; display: flex; align-items: center; }
+  .it .nm { text-transform: uppercase; letter-spacing: .5px; font-size: 10px; }
+  /* Ficha del ítem */
+  #ficha { flex: 0 0 auto; border: 3px solid #c9963e; background: #2a1a0e; padding: 6px 8px; min-height: 84px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 800; }
+  #ficha .fh { display: flex; align-items: center; gap: 8px; }
+  #ficha .fh .sym { font-size: 24px; line-height: 1; }
+  #ficha .fh .nm { font-size: 14px; color: #fde047; text-transform: uppercase; flex: 1; }
+  #ficha .fl { color: #d9c4a0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  #ficha .fl i.sq, #ficha .fh i.sq { width: 14px; height: 14px; }
+  #ficha .acc { display: flex; gap: 6px; margin-top: 2px; }
+  .btn { height: 32px; border: 3px solid #000; background: #15803d; color: #fff; font: 900 12px ui-monospace, monospace; padding: 0 12px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); }
+  .btn.off { filter: grayscale(.8) brightness(.65); }
+  .btn.sw { background: #475569; width: 38px; padding: 0; font-size: 15px; }
+  .btn.sw.on { background: #ca8a04; }
+  .btn.go { flex: 1; }
+  .sq { display: inline-block; width: 16px; height: 16px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.3); border: 1px solid rgba(0,0,0,.5); vertical-align: middle; }
+  .sq-gold { background: #eab308; }
+  .sq-zan { background: linear-gradient(135deg, #16a34a 55%, #f97316 55% 70%, #16a34a 70%); }
+  .sq-coal { background: linear-gradient(135deg, #0a0a0b 30%, #71717a); }
+  .emo { font-size: 14px; line-height: 1; }
+  #vacio { grid-column: 1 / -1; margin: 16px auto; text-align: center; color: #a8895f; font-weight: 800; font-size: 13px; line-height: 1.5; }
+  /* Comerciante: rectángulo horizontal abajo (pixel art a la izquierda, texto a la derecha) */
+  #npcbox { flex: 0 0 auto; height: 116px; display: flex; gap: 8px; align-items: stretch; border: 3px solid #c9963e; background: linear-gradient(#2b1410 0 62%, #3d1f14 62% 100%); overflow: hidden; }
+  #npc { height: 100%; width: auto; aspect-ratio: 48/44; flex: 0 0 auto; }
+  #habla { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 6px 4px 0; }
+  #nombre { font-weight: 900; font-size: 11px; letter-spacing: 1px; color: #fde047; text-shadow: 2px 2px 0 #000; }
+  #dicho { background: #f5e6c8; color: #2a1a0e; font-size: 12px; font-weight: 800; padding: 5px 7px; border: 2px solid #000; box-shadow: 2px 2px 0 #000; line-height: 1.2; }
+  .cch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle; position: relative;
+    background: radial-gradient(circle at 35% 30%, #e7e2dc 0 12%, #b4a79a 13% 58%, #7a6b5e 100%);
+    border: 2px solid #3f342b; box-shadow: inset 0 0 0 1px #8b7d70, inset -2px -2px 0 rgba(0,0,0,.25); }
+  .cch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; transform: translate(-50%, -50%); background: #5b4d41; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+  .cch.big { width: 22px; height: 22px; }
+  .it .sym .cch { width: 24px; height: 24px; }
+  .oculto { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button class="tab on" id="tab-botica">Botica</button>
+    <button class="tab" id="tab-inv">Inventario</button>
+    <button id="cerrar" aria-label="Cerrar">✕</button>
+  </div>
+  <div id="bolsa"></div>
+  <div id="grid"></div>
+  <div id="ficha"></div>
+  <div id="npcbox">
+    <canvas id="npc" width="48" height="44"></canvas>
+    <div id="habla"><div id="nombre">CURANDERO</div><div id="dicho">Que la tierra te sane, minero.</div></div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const embebido = window.parent !== window;
+  let E = { ore: { coin: 8, gold: 3, meat: 2, coal: 0, iron: 0, stone: 3 }, over: false, rev: false, cooked: 2, tools: [], slots: [], items: [ { id: 'bandage', cost: { coin: 2, alt: { gold: 1, meat: 1 } }, amt: 1, block: '' }, { id: 'brew', cost: { coin: 4, alt: { gold: 2, meat: 2 } }, amt: 2.5, block: '' }, { id: 'salve', cost: { coin: 5, alt: { gold: 3, cooked: 2 } }, amt: 3.5, area: true, block: '' } ] };
+  let tab = 'botica', sel = null, ocupado = false;
+  const $ = id => document.getElementById(id);
+  const n = k => (E.ore && E.ore[k]) || 0;
+  const SQ = { gold: '<i class="sq sq-gold"></i>', zan: '<i class="sq sq-zan"></i>', coal: '<i class="sq sq-coal"></i>', iron: '<i class="cch"></i>' };
+  const CH = SQ.iron;
+  const send = m => { if (embebido) parent.postMessage(Object.assign({ juego: 'npc' }, m), '*'); };
+  function di(t) { $('dicho').textContent = t; }
+  function pintarInv() {
+    const g = $('grid'); g.innerHTML = '';
+    const its = [];
+    (E.tools || []).forEach(t => its.push({ id: 't' + its.length, sym: t.icon, nom: t.label, l1: t.max ? 'Durabilidad: ' + t.uses + '/' + t.max + ' usos' : 'Cantidad: ' + t.uses, l2: (t.stars ? '⭐'.repeat(t.stars) + ' ' : '') + (t.held ? 'En tu mano' : '') }));
+    (E.slots || []).forEach(o => { if (o) its.push({ id: 'o' + its.length, sym: o.type === 'coin' ? '🪙' : o.type === 'stone' ? '🪨' : o.type === 'meat' ? '🥩' : o.type === 'chica' ? CH : '<i class="sq" style="background:' + o.color + ';width:22px;height:22px"></i>', nom: o.type === 'coin' ? 'Moneda' : o.type === 'chica' ? 'Moneda chica' : o.label, l1: 'Cantidad: ' + o.n, l2: '' }); });
+    if (!its.length) g.innerHTML = '<div id="vacio">Tu inventario está vacío.</div>';
+    if (sel && !its.some(x => x.id === sel)) sel = null;
+    its.forEach(it => {
+      const b = document.createElement('button');
+      b.className = 'it' + (sel === it.id ? ' sel' : '');
+      b.innerHTML = '<span class="sym">' + it.sym + '</span><span class="nm">' + it.nom + '</span>';
+      b.addEventListener('click', () => { sel = sel === it.id ? null : it.id; pintar(); });
+      g.appendChild(b);
+    });
+    const s = its.find(x => x.id === sel);
+    $('ficha').innerHTML = s ? '<div class="fh"><span class="sym">' + s.sym + '</span><span class="nm">' + s.nom + '</span></div><div class="fl">' + s.l1 + '</div><div class="fl">' + s.l2 + '</div>'
+      : '<div class="fl">Toca un objeto para ver su información.</div>';
+  }
+  $('cerrar').addEventListener('click', () => send({ t: 'cerrar' }));
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (!d || d.juego !== 'npc') return;
+    if (d.t === 'estado') {
+      const nuevo = Object.assign({}, d); delete nuevo.juego; delete nuevo.t;
+      if (JSON.stringify(nuevo) === JSON.stringify(E)) return;
+      const sc = $('grid').scrollTop; E = nuevo; pintar(); $('grid').scrollTop = sc;
+    } else if (d.t === 'res') { ocupado = false; if (d.ok) ok(); else di(d.msg || 'No se pudo...'); }
+  });
+  function comprar(it, k) {
+    if (ocupado || E.over) return;
+    if (it.block) { di(it.block); return; }
+    ultima = it.id;
+    if (!embebido) { ok(); return; }
+    ocupado = true;
+    send({ t: 'compra', k: k });
+    setTimeout(() => { ocupado = false; }, 600);
+  }
+  let ultima = '';
+
+  const INF = { bandage: { sym: '🩹', nom: 'Vendaje' }, brew: { sym: '🧪', nom: 'Brebaje' }, salve: { sym: '🧴', nom: 'Ungüento' } };
+  const fx = v => String(v).replace('.', ',');
+  function precio(c) {
+    if (!E.rev) return '<span class="emo">🪙</span><b>x' + c.coin + '</b>';
+    let h = SQ.gold + '<b>x' + c.alt.gold + '</b>';
+    if (c.alt.meat) h += '<span class="emo">🥩</span><b>x' + c.alt.meat + '</b>';
+    if (c.alt.cooked) h += '<span class="emo">🍖</span><b>x' + c.alt.cooked + '</b>';
+    return h;
+  }
+  function pintar() {
+    $('tab-botica').classList.toggle('on', tab === 'botica');
+    $('tab-inv').classList.toggle('on', tab === 'inv');
+    $('bolsa').innerHTML = '<span class="emo">🪙</span><b>x' + n('coin') + '</b>' + SQ.gold + '<b>x' + n('gold') + '</b><span class="emo">🥩</span><b>x' + n('meat') + '</b><span class="emo">🍖</span><b>x' + (E.cooked || 0) + '</b>';
+    if (tab === 'inv') { pintarInv(); return; }
+    const g = $('grid'); g.innerHTML = '';
+    const cs = (E.items || []).map(i => Object.assign({}, i, INF[i.id]));
+    cs.forEach(it => {
+      const b = document.createElement('button');
+      b.className = 'it' + (sel === it.id ? ' sel' : '') + (it.block ? ' off' : '');
+      b.innerHTML = '<span class="sym">' + it.sym + '</span><span class="nm">' + it.nom + '</span>';
+      b.addEventListener('click', () => { sel = sel === it.id ? null : it.id; pintar(); });
+      g.appendChild(b);
+    });
+    const it = cs.find(x => x.id === sel), f = $('ficha');
+    if (!it) { f.innerHTML = '<div class="fl">Toca un remedio para ver su precio.</div>'; return; }
+    f.innerHTML = '<div class="fh"><span class="sym">' + it.sym + '</span><span class="nm">' + it.nom + '</span></div>'
+      + '<div class="fl">Cura ' + fx(it.amt) + ' ❤' + (it.area ? ' · también a los de tu casilla' : '') + '</div>'
+      + '<div class="fl">Precio: ' + precio(it.cost) + '</div>'
+      + '<div class="acc"><button class="btn sw' + (E.rev ? ' on' : '') + '" id="swap" aria-label="Pagar con oro y carne">🔁</button>'
+      + '<button class="btn go' + (it.block ? ' off' : '') + '" id="go">Comprar</button></div>';
+    $('swap').addEventListener('click', () => { if (embebido) send({ t: 'rev' }); else { E.rev = !E.rev; pintar(); } });
+    $('go').addEventListener('click', () => comprar(it, it.id));
+  }
+  const FRASES = ['Que sanes pronto.', 'La naturaleza provee.', 'Con esto te levantas.'];
+  function ok() { burbuja = performance.now(); di(FRASES[(Math.random() * FRASES.length) | 0]); }
+  $('tab-botica').addEventListener('click', () => { tab = 'botica'; sel = null; di('¿Qué te duele?'); pintar(); });
+  $('tab-inv').addEventListener('click', () => { tab = 'inv'; sel = null; di('Revisa bien tus cosas.'); pintar(); });
+
+  // ================= Curandero en pixel art animado =================
+  const cv = $('npc'), g = cv.getContext('2d');
+  const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  let t0 = performance.now(), burbuja = -1;
+  function dibujar(now) {
+    const t = (now - t0) / 1000;
+    const rs = Math.round(Math.sin(t * 2) * 0.6 + 0.6);
+    const par = (t % 3.6) > 3.45;
+    g.clearRect(0, 0, 48, 44);
+    // hierbas colgando al fondo
+    R('#78350f', 0, 12, 14, 1); R('#78350f', 34, 10, 14, 1);
+    [[2, 13, '#16a34a'], [6, 13, '#4ade80'], [10, 13, '#15803d'], [37, 11, '#4ade80'], [41, 11, '#16a34a'], [45, 11, '#15803d']].forEach(h => { R(h[2], h[0], h[1], 2, 6); R(h[2], h[0] + 1 - (Math.round(t * 1.5 + h[0]) % 2), h[1] + 6, 1, 2); });
+    // túnica verde y colgante en cruz
+    R('#14532d', 8, 34 + rs, 32, 10); R('#166534', 10, 32 + rs, 28, 12); R('#15803d', 11, 32 + rs, 8, 12); R('#052e16', 23, 33 + rs, 2, 11);
+    R('#f5e6c8', 21, 34 + rs, 6, 1); R('#f5e6c8', 23, 33 + rs, 2, 6);       // cruz sobre el pecho
+    R('#fde047', 10, 40 + rs, 28, 1);                                          // cinturón
+    // capucha
+    R('#14532d', 11, 8 + rs, 26, 26); R('#166534', 12, 8 + rs, 24, 24); R('#15803d', 13, 8 + rs, 6, 22); R('#052e16', 11, 8 + rs, 1, 26);
+    // cara
+    R('#d9a07c', 16, 14 + rs, 16, 17); R('#e8b894', 17, 14 + rs, 14, 16); R('#c98f6b', 16, 26 + rs, 16, 5);
+    R('#052e16', 15, 12 + rs, 18, 3);                                           // sombra de la capucha
+    // cejas, ojos amables
+    R('#d6d3d1', 18, 18 + rs, 4, 1); R('#d6d3d1', 26, 18 + rs, 4, 1);
+    if (par) { R('#1c1917', 19, 21 + rs, 3, 1); R('#1c1917', 27, 21 + rs, 3, 1); }
+    else { R('#f5f5f4', 19, 20 + rs, 3, 3); R('#f5f5f4', 27, 20 + rs, 3, 3); R('#166534', 20, 21 + rs, 2, 2); R('#166534', 28, 21 + rs, 2, 2); }
+    R('#c98f6b', 23, 22 + rs, 2, 4);
+    // barba blanca larga
+    R('#e5e7eb', 16, 26 + rs, 16, 4); R('#f5f5f4', 17, 30 + rs, 14, 4); R('#e5e7eb', 19, 34 + rs, 10, 3); R('#d1d5db', 22, 37 + rs, 4, 2);
+    R('#d1d5db', 18, 27 + rs, 3, 1); R('#d1d5db', 28, 31 + rs, 3, 1); R('#9ca3af', 20, 26 + rs, 8, 1);
+    R('#e5e7eb', 19, 25 + rs, 10, 1);                                           // bigote
+    // brazo con frasco burbujeante
+    let k = 0; if (burbuja >= 0) { const e = (now - burbuja) / 1000; if (e > 1.4) burbuja = -1; else k = 1 - e / 1.4; }
+    R('#166534', 36, 32 + rs, 6, 10); R('#d9a07c', 37, 29 + rs, 4, 4);
+    R('#e5e7eb', 36, 20 + rs, 6, 2); R('#8b5a2b', 37, 18 + rs, 4, 2);          // frasco: boca y corcho
+    R('#a7f3d0', 34, 22 + rs, 10, 8); R('#4ade80', 35, 24 + rs, 8, 6); R('#16a34a', 35, 28 + rs, 8, 2); R('#ecfdf5', 35, 22 + rs, 2, 6);
+    for (let i = 0; i < 3; i++) {
+      const ph = ((t * (0.8 + k * 1.2) + i * 0.33) % 1);
+      R(i % 2 ? '#bbf7d0' : '#86efac', 36 + i * 3, Math.round(24 + rs - ph * (6 + k * 8)), 1, 1);
+    }
+    if (k > 0) { R('#fde047', 33, Math.round(17 + rs - (1 - k) * 4), 1, 1); R('#fde047', 45, Math.round(15 + rs - (1 - k) * 4), 1, 1); R('#bbf7d0', 31, Math.round(24 + rs - (1 - k) * 4), 1, 1); }
+    requestAnimationFrame(dibujar);
+  }
+  requestAnimationFrame(dibujar);
+  pintar();
+  if (embebido) send({ t: 'listo' });
+})();
+</script>
+</body>
+</html>

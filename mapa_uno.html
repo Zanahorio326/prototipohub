@@ -2090,7 +2090,7 @@
     function openTrade() {
       closeSocial(true);
       closeInventory();
-      if (MAP.npc === 'comerciante' || MAP.npc === 'herrero') { openNpc(); return; }
+      if (MAP.npc === 'comerciante' || MAP.npc === 'herrero' || MAP.npc === 'sastre' || MAP.npc === 'curandero') { openNpc(); return; }
       showInventoryIn('trade-panel', MAP.npc === 'herrero' ? 'forge-section' : (MAP.npc === 'sastre' ? 'tailor-section' : (MAP.npc === 'curandero' ? 'healer-section' : 'forge-section')));   // inventario visible, encima de la tienda
       document.getElementById('trade-panel').classList.add('open');
       if (MAP.npc === 'sastre') tailorInit();
@@ -2274,6 +2274,22 @@
           mano: h ? { icon: TOOL_DEFS[h.type].icon, label: TOOL_DEFS[h.type].label, uses: h.uses, max: toolMax(h), stars: toolStars(h) } : null });
         return;
       }
+      if (npcTipo === 'sastre') {
+        const bg = tools.find(function(t) { return t.type === 'bag'; });
+        npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots,
+          bag: { price: BAG_PRICE, fixCost: BAG_FIX_COST, fix: BAG_FIX, max: BAG_MAX, has: !!bg, uses: bg ? bg.uses : 0, full: tools.length >= TOOL_SLOTS } });
+        return;
+      }
+      if (npcTipo === 'curandero') {
+        const items = ['bandage', 'brew', 'salve'].map(function(ty) {
+          const bo = JSON.stringify(oreSlots), bt = JSON.stringify(tools), bh = heldIdx;
+          const why = gameOver ? 'Juego terminado' : healTryBuy(ty);
+          oreSlots = JSON.parse(bo); tools = JSON.parse(bt); heldIdx = bh;
+          return { id: ty, cost: HEAL_COST[ty], amt: HEAL[ty].amt, area: !!HEAL[ty].area, block: why };
+        });
+        npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, rev: shopReverse, cooked: toolUnits('cooked'), items: items });
+        return;
+      }
       npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, cookRoom: !!(stackWithRoom('cooked') || tools.length < toolCap()),
         block: { pick: toolBuyBlock('pick'), sword: toolBuyBlock('sword'), dynamite: toolBuyBlock('dynamite') } });
     }
@@ -2283,7 +2299,7 @@
       npcTipo = MAP.npc;
       document.body.classList.add('park-open');
       npcPlace(); npcBox.classList.add('open'); npcSeguir();
-      npcFrame.src = (npcTipo === 'herrero' ? 'npc_dos.html' : 'npc_uno.html') + '?emb=1';
+      npcFrame.src = (npcTipo === 'herrero' ? 'npc_dos.html' : npcTipo === 'sastre' ? 'npc_tres.html' : npcTipo === 'curandero' ? 'npc_cuatro.html' : 'npc_uno.html') + '?emb=1';
       clearInterval(npcTimer);
       npcTimer = setInterval(function() { if (!nearMerchant() || gameOver) { closeNpc(); return; } npcEstado(); }, 400);
     }
@@ -2308,6 +2324,14 @@
         if (d.k === 'repair' || d.k === 'upgrade') forge(d.k); else if (d.k === 'coin') mintCoin(); else if (d.k === 'chica') mintChicas();
         npcSend({ t: 'res', ok: !npcMsg, msg: npcMsg || '' }); npcMsg = null; npcEstado();
       }
+      else if (d.t === 'compra') {
+        npcMsg = null;
+        if (npcTipo === 'sastre' && d.k === 'bag') buyBag();
+        else if (npcTipo === 'sastre' && d.k === 'fix') repairBag();
+        else if (npcTipo === 'curandero' && HEAL_COST[d.k]) buyHeal(d.k);
+        npcSend({ t: 'res', ok: !npcMsg, msg: npcMsg || '' }); npcMsg = null; npcEstado();
+      }
+      else if (d.t === 'colores') { closeNpc(); showInventoryIn('trade-panel', 'tailor-section'); document.getElementById('trade-panel').classList.add('open'); tailorInit(); updateTradePanel(); }
       else if (d.t === 'trato') { const r = npcTrato(d.pay || {}, d.give || {}); npcSend({ t: 'res', ok: r === '', msg: r }); npcEstado(); }
     });
     // Aplica un trato: paga 'pay' (minerales) y entrega 'give' ({tool} o {ore:{...}}). Devuelve '' si salió bien, o el motivo.
