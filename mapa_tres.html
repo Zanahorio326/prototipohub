@@ -207,6 +207,8 @@
 
     .pick.hud { justify-content: space-between; gap: 10px; padding: 12px 22px; position: relative; background-color: #566273; border-bottom: 4px solid #1f2733; box-shadow: inset 0 3px 0 #9fb0c4, inset 0 -3px 0 #3a4452, inset 3px 0 0 #7b8ba0, inset -3px 0 0 #3a4452; image-rendering: pixelated; }
     #hearts { image-rendering: pixelated; flex: none; display: block; }
+    #vitals { display: flex; flex-direction: column; gap: 5px; flex: none; }
+    #stam { image-rendering: pixelated; display: block; }
     #net-info { flex: 1 1 0; max-width: 150px; min-width: 0; margin-left: auto; align-items: stretch; justify-content: center; text-align: left; line-height: 1.35; font-size: 0.64rem; letter-spacing: .02em;
       background: #1d120a; border: 3px solid #6b4423; border-radius: 0; box-shadow: inset 0 0 0 2px #120a05, inset 0 3px 0 rgba(255,255,255,.06), 0 3px 0 #1f2733; padding: 4px 8px; overflow: hidden; background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAaklEQVR4XmNgIAyksCr5f20aJy69/59tEYHJMUEZ2EyRghnCKOXzBqaBhYEBrPgZAwMD+/9r09iRbHkLY4M0MmplfSfsegRAdQGyG0kC+DxONmBE8hiyh+GAUSvrJ9mmYwBkP5AdEGhACgDwriAaAG54KwAAAABJRU5ErkJggg==); background-size: 48px 48px; image-rendering: pixelated; }
     #net-info { cursor: pointer; }
@@ -815,7 +817,7 @@
 <body>
 
   <div class="pick hud">
-    <canvas id="hearts" title="Vida"></canvas>
+    <div id="vitals"><canvas id="hearts" title="Vida"></canvas><canvas id="stam" title="Estamina"></canvas></div>
     <span id="net-info"><span id="cloud-status" title="Guardado en la nube"></span><span id="players-online" title="Jugadores en línea"></span><span id="depth">Profundidad 0</span></span>
   </div>
 
@@ -1463,10 +1465,61 @@
       g.globalAlpha = 1;
       if (heartFrags.length) requestAnimationFrame(heartFxLoop); else { heartFxRun = false; g.clearRect(0, 0, cv.width, cv.height); }
     }
+    // ===== ESTAMINA =====
+    // Caminar cuesta 1 por casilla y rodar 2 por casilla recorrida (de 50). Se recupera quieto y comiendo.
+    // Sin estamina: camina 3 veces más lento, no puede rodar, y cada casilla que recorre llena una barra roja
+    // (segundos de espera); hasta que la roja llega a 0 no empieza a recuperarse.
+    const STAM_MAX = 50, STAM_WALK = 1, STAM_ROLL = 2, STAM_SLOW = 3;
+    const STAM_RED_PER_TILE = 2, STAM_RED_CAP = 30;      // segundos de roja por casilla recorrida sin estamina · tope
+    const STAM_REGEN_DELAY = 1.0, STAM_REGEN_RATE = 5;   // quieto: espera (s) y recuperación por segundo   (valores provisionales)
+    const STAM_FOOD = { apple: 10, cooked: 20 };         // lo que da cada comida                           (valores provisionales)
+    let stam = STAM_MAX, stamRed = 0, stamIdle = 0, stamKey = '';
+    function staminaExhausted() { return stam <= 0 || stamRed > 0; }
+    function staminaReset() { stam = STAM_MAX; stamRed = 0; stamIdle = 0; stamKey = ''; }
+    function staminaEat(amount) { if (amount > 0) { stam = Math.min(STAM_MAX, stam + amount); stamKey = ''; } }
+    function staminaTile(rolling) {   // el minero llegó a una casilla nueva
+      if (staminaExhausted()) { if (stam <= 0 || stamRed > 0) stamRed = Math.min(STAM_RED_CAP, stamRed + STAM_RED_PER_TILE); }
+      else stam = Math.max(0, stam - (rolling ? STAM_ROLL : STAM_WALK));
+      stamIdle = 0;
+    }
+    function staminaTick(dt) {
+      const quieto = !isMoving() && performance.now() - miner.moveAt > 250;
+      if (quieto) {
+        stamIdle += dt;
+        if (stamRed > 0) stamRed = Math.max(0, stamRed - dt);
+        else if (stamIdle >= STAM_REGEN_DELAY) stam = Math.min(STAM_MAX, stam + STAM_REGEN_RATE * dt);
+      } else stamIdle = 0;
+      drawStamina();
+    }
+    function drawStamina() {
+      const cv = document.getElementById('stam'), hc = document.getElementById('hearts');
+      if (!cv || !hc || !hc.width) return;
+      const PX = innerWidth < 380 ? 3 : 4, w = hc.width, H = 3 * PX + 2;
+      const key = Math.round(stam * 2) + '|' + Math.round(stamRed * 4) + '|' + w + '|' + H;
+      if (key === stamKey) return;
+      stamKey = key;
+      if (cv.width !== w || cv.height !== H) { cv.width = w; cv.height = H; cv.style.width = w + 'px'; cv.style.height = H + 'px'; }
+      const g = cv.getContext('2d'); g.clearRect(0, 0, w, H);
+      g.fillStyle = '#a16207'; g.fillRect(0, 0, w, H);
+      g.fillStyle = '#2a1608'; g.fillRect(1, 1, w - 2, H - 2);
+      const ix = 3, iy = 3, iw = w - 6, ih = H - 6;
+      g.fillStyle = '#1a0f07'; g.fillRect(ix, iy, iw, ih);
+      const fill = function(frac, cols) {
+        const fw = Math.round(frac * iw / 2) * 2; if (fw <= 0) return;
+        const h1 = Math.max(1, Math.round(ih / 3));
+        g.fillStyle = cols[0]; g.fillRect(ix, iy, fw, h1);
+        g.fillStyle = cols[1]; g.fillRect(ix, iy + h1, fw, ih - 2 * h1);
+        g.fillStyle = cols[2]; g.fillRect(ix, iy + ih - h1, fw, h1);
+      };
+      if (stamRed > 0) fill(stamRed / STAM_RED_CAP, ['#fca5a5', '#dc2626', '#7f1d1d']);
+      else fill(stam / STAM_MAX, ['#bbf7d0', '#22c55e', '#166534']);
+      g.fillStyle = '#2a1608';
+      for (let i = 1; i < 5; i++) g.fillRect(ix + Math.round(iw * i / 5) - 1, iy, 1, ih);   // 5 tramos de 10
+    }
     function drawHearts() {
       const cv = document.getElementById('hearts'), PX = innerWidth < 380 ? 3 : 4, GAP = innerWidth < 380 ? 4 : 5, HW = 7 * PX + 2, HH = 7 * PX + 2;
       const w = LIFE_MAX * HW + (LIFE_MAX - 1) * GAP;
-      if (cv.width !== w || cv.height !== HH) { cv.width = w; cv.height = HH; cv.style.width = w + 'px'; cv.style.height = HH + 'px'; }
+      if (cv.width !== w || cv.height !== HH) { cv.width = w; cv.height = HH; cv.style.width = w + 'px'; cv.style.height = HH + 'px'; stamKey = ''; }
       if (heartPrev != null && life < heartPrev) heartBreak(heartPrev, life, cv, PX, HW, GAP);
       heartPrev = life;
       const g = cv.getContext('2d'); g.clearRect(0, 0, w, HH);
@@ -2585,12 +2638,12 @@
     // Comer la carne cocida que tienes en la mano: +0,5 de vida
     function eatCooked() {
       if (gameOver || heldType() !== 'cooked') return;
-      if (life >= LIFE_MAX) { flashHint('Ya tienes la vida completa'); return; }
+      if (life >= LIFE_MAX && stam >= STAM_MAX && stamRed <= 0) { flashHint('Ya tienes la vida y la estamina completas'); return; }
       const t = heldTool();
       t.uses -= 1;
       if (t.uses <= 0) removeHeldTool();
-      life = Math.min(LIFE_MAX, life + 0.5);
-      floaters.push({ x: miner.x, y: miner.y - TILE * 0.8, life: 1.3, text: '+0,5 ❤', color: '#86efac' });
+      if (life < LIFE_MAX) { life = Math.min(LIFE_MAX, life + 0.5); floaters.push({ x: miner.x, y: miner.y - TILE * 0.8, life: 1.3, text: '+0,5 ❤', color: '#86efac' }); }
+      staminaEat(STAM_FOOD.cooked);
       eatAnim = { t0: performance.now(), bites: 0 };
       playEat();
       updateUI();
@@ -3572,11 +3625,13 @@
           if (Math.floor(px / TILE) === mc[0] && Math.floor(py / TILE) === mc[1]) near.push(id);
         });
       }
-      if (life >= LIFE_MAX && !near.length) { flashHint('Ya tienes la vida completa'); return; }
+      const comeEst = ty === 'apple' && (stam < STAM_MAX || stamRed > 0);   // la manzana también da estamina
+      if (life >= LIFE_MAX && !near.length && !comeEst) { flashHint('Ya tienes la vida completa'); return; }
       const t = heldTool();
       t.uses -= 1;
       if (t.uses <= 0) removeHeldTool();
       healSelf(h.amt);
+      if (ty === 'apple') staminaEat(STAM_FOOD.apple);
       if (ty === 'apple') { eatAnim = { t0: performance.now(), bites: 0 }; playEat(); }
       near.forEach(function(id) { if (mp.api.curaEnviar) mp.api.curaEnviar(id, h.amt).catch(function() {}); });
       updateUI();
@@ -4755,7 +4810,7 @@
     // Golpear el bloque que miras / poner la dinamita en la casilla que miras (solo con el minero quieto)
     function accionBtn() {
       if (!mapaLibre() || miner.rolling) return;
-      if (isMoving()) { if (handEmpty()) startRoll(); return; }   // con la mano vacía y avanzando: voltereta
+      if (isMoving()) { if (handEmpty() && !staminaExhausted()) startRoll(); return; }   // con la mano vacía y avanzando: voltereta
       const d = DIRV[miner.face] || DIRV.down, c = miner.col + d[0], r = miner.row + d[1];
       if (c < 0 || c >= COLS || r < 0 || r >= grid.length) return;
       if (heldType() === 'dynamite') { placeDynamite(c, r); return; }
@@ -4971,7 +5026,7 @@
       showInventoryIn('inv-panel', 'bag-view');
       particles = [];
       floaters = [];
-      life = LIFE_MAX;
+      life = LIFE_MAX; staminaReset();
       gameOver = false;
       gameOverReason = '';
       if (!mp.active) moles = [];     // en multijugador los topos son del mapa
@@ -5012,27 +5067,31 @@
     }
 
     function updateMiner() {
+      staminaTick(FDT);
       const targetX = miner.targetCol * TILE + TILE / 2;
       const targetY = miner.targetRow * TILE + TILE / 2;
 
       const dx = targetX - miner.x;
       const dy = targetY - miner.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      const step = TILE * (miner.rolling ? ROLL_TPS : MOVE_TPS) * FDT;
+      const lento = !miner.rolling && staminaExhausted() ? 1 / STAM_SLOW : 1;   // sin estamina: 3 veces más lento
+      const step = TILE * (miner.rolling ? ROLL_TPS : MOVE_TPS) * lento * FDT;
       if (miner.rolling) miner.rollPh = (miner.rollPh || 0) + (step / TILE) * Math.PI * 2;   // un giro completo por casilla
 
       if (dist > step) {
         // Velocidad constante, casilla por casilla
         miner.x += (dx / dist) * step;
         miner.y += (dy / dist) * step;
-        miner.walkT += 0.32 * 60 * FDT;   // fase de la animación de caminar
+        miner.walkT += 0.32 * 60 * FDT * lento;   // fase de la animación de caminar
         miner.face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy < 0 ? 'up' : 'down');
         miner.moveAt = performance.now();
       } else {
+        const llegoNueva = miner.col !== miner.targetCol || miner.row !== miner.targetRow, venia = miner.rolling;
         miner.x = targetX;
         miner.y = targetY;
         miner.col = miner.targetCol;
         miner.row = miner.targetRow;
+        if (llegoNueva) { staminaTile(venia); if (venia && staminaExhausted()) miner.path = []; }   // sin estamina la voltereta se corta aquí
 
         if (miner.rolling && miner.path.length === 0) miner.rolling = false;   // terminó el trayecto (o chocó con una pared)
         // Llegó a una casilla: sigue con la siguiente del camino
