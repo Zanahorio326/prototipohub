@@ -518,6 +518,14 @@
 
       try {
         const app = initializeApp(firebaseConfig);
+        // App Check: pega aquí la clave del sitio (reCAPTCHA Enterprise / Fraud Defense). Vacía = desactivado.
+        const APPCHECK_KEY = '6LcS-UEuAAAAAOYTScbSulCwHj7kUjbGbEdMPvml';
+        if (APPCHECK_KEY) {
+          try {   // si App Check no carga, el juego sigue (mientras la consola esté en modo supervisar)
+            const ac = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js");
+            ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(APPCHECK_KEY), isTokenAutoRefreshEnabled: true });
+          } catch (e) { console.warn('App Check no se pudo iniciar:', e); }
+        }
         const cred = await signInAnonymously(getAuth(app));
         uid = cred.user.uid;
         db = getFirestore(app);

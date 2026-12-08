@@ -3865,7 +3865,7 @@
       closeTrade(); closeInventory();
       if (soc.peekUnsub) { soc.peekUnsub(); soc.peekUnsub = null; soc.peekId = null; }
       soc.open = true; soc.pid = np.id; soc.sid = socSid(mp.uid, np.id);
-      soc.doc = null; soc.seen = false; soc.applied = {}; soc.lastMsg = 0; soc.holdSig = null; soc.committing = false;
+      soc.doc = null; soc.seen = false; soc.applied = {}; soc.myItem = null; soc.offers = {}; soc.lastMsg = 0; soc.holdSig = null; soc.committing = false;
       document.getElementById('social-panel').classList.add('open');
       document.getElementById('soc-input').value = '';
       renderSocial();
@@ -3925,6 +3925,8 @@
     // El servidor confirmó el intercambio: cada uno aplica lo suyo UNA sola vez
     function applySocTrade(done) {
       soc.applied[done.sig] = true;
+      // Solo se aplica si yo acepté ESA firma con ESA oferta; si no, alguien tocó mi parte y no se cobra nada
+      if (soc.offers[done.sig] !== socCanon(done.items[mp.uid])) { flashHint('Intercambio inválido: se canceló'); return; }
       const mine = done.items[mp.uid] || null;
       const theirs = done.items[soc.pid] || null;
       if (mine && validItem(mine)) removeItem(mine);
@@ -3933,27 +3935,32 @@
       floaters.push({ x: miner.x, y: miner.y - TILE * 0.8, life: 1.4, text: '🤝 ¡Intercambio hecho!', color: '#c4b5fd' });
       updateUI();
       saveNow();
+      soc.myItem = null;
       socWrite({ item: null, v: socMyV() + 1, acc: 0, sig: '' });
     }
 
+    function socCanon(it) { return it ? it.k + '|' + it.t + '|' + it.n : ''; }   // misma forma sin importar el orden de las claves
     function socMyV() { return (((soc.doc && soc.doc.s && soc.doc.s[mp.uid]) || {}).v || 0); }
     function socWrite(fields) {
       if (!soc.open) return;
       fields.hb = mp.api.now();
       mp.api.socialSet(soc.sid, { s: Object.fromEntries([[mp.uid, fields]]) }).catch(function() {});
     }
-    function socSetItem(item) { socWrite({ item: item, v: socMyV() + 1, acc: 0, sig: '' }); }
+    function socSetItem(item) { soc.myItem = item || null; socWrite({ item: item, v: socMyV() + 1, acc: 0, sig: '' }); }
 
     function socAnswer(a) {
       const d = soc.doc;
       if (!d) return;
       const mine = socItemOf(d, mp.uid), theirs = socItemOf(d, soc.pid);
+      // Lo que figura como mío debe ser lo que yo puse: si alguien lo alteró, no se acepta
+      if (socCanon(mine) !== socCanon(soc.myItem)) { flashHint('Tu oferta fue alterada: vuelve a ponerla'); return; }
       if (!mine && !theirs) { flashHint('Pon algo en una de las casillas'); return; }
       if (socState(d, mp.uid) === a) { socWrite({ acc: 0, sig: socSig(d) }); return; }   // volver a pulsar = neutro
       if (a === 1) {
         if (mine && !haveItem(mine)) { flashHint('Ya no tienes eso'); return; }
         if (!canSwap(mine, theirs)) { flashHint('No tienes espacio para recibir eso'); return; }
       }
+      if (a === 1) soc.offers[socSig(d)] = socCanon(soc.myItem);   // recuerdo qué ofrecí al aceptar
       socWrite({ acc: a, sig: socSig(d) });
     }
 
@@ -6238,6 +6245,7 @@
       updateUI();
     }
 
+    let saveRetries = 0;
     function saveNow() {
       if (!cloud || !cloudLoaded || gameOver) return;
       const data = getSaveData();
@@ -6245,10 +6253,13 @@
       if (str === lastSaved) return;
       lastSaved = str;
       cloud.save(data).then(function() {
+        saveRetries = 0;
         setCloudStatus('☁️ Guardado', '#4ade80');
       }).catch(function(e) {
         lastSaved = '';
         console.warn('No se pudo guardar:', e);
+        // Si las reglas lo frenan por ir demasiado rápido (p. ej. justo tras un intercambio), se reintenta en unos segundos sin alarmar
+        if (e && e.code === 'permission-denied' && saveRetries < 5) { saveRetries++; setTimeout(saveNow, 4000); return; }
         setCloudStatus('⚠️ Sin guardar (' + String((e && (e.code || e.message)) || 'error').slice(0, 28) + ')', '#f59e0b');
       });
     }
@@ -6735,6 +6746,14 @@
 
     try {
       const app = initializeApp(firebaseConfig);
+      // App Check: pega aquí la clave del sitio (reCAPTCHA Enterprise / Fraud Defense). Vacía = desactivado.
+      const APPCHECK_KEY = '6LcS-UEuAAAAAOYTScbSulCwHj7kUjbGbEdMPvml';
+      if (APPCHECK_KEY) {
+        try {   // si App Check no carga, el juego sigue (mientras la consola esté en modo supervisar)
+          const ac = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js");
+          ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(APPCHECK_KEY), isTokenAutoRefreshEnabled: true });
+        } catch (e) { console.warn('App Check no se pudo iniciar:', e); }
+      }
       const cred = await signInAnonymously(getAuth(app));
       const uid = cred.user.uid;
       // Si la red bloquea la conexión continua de Firestore, cambia sola a una más compatible
@@ -6900,7 +6919,7 @@
         },
         curaBorrar: function(id) { return deleteDoc(doc(curasCol, id)); },
         watchCuras: function(cb) {
-          return onSnapshot(curasCol, function(snap) {
+          return onSnapshot(query(curasCol, where('to', '==', uid)), function(snap) {
             snap.docChanges().forEach(function(ch) { if (ch.type === 'added') cb(ch.doc.id, ch.doc.data()); });
           });
         },
