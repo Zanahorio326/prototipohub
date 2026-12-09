@@ -1001,7 +1001,7 @@
       
             const minDim = Math.min(width, height);
             const textPx = Math.max(4, Math.floor(minDim / 78));
-            logoPixelSize = Math.max(5, Math.floor(minDim / 56));
+            logoPixelSize = Math.max(4, Math.floor(minDim / 66));   // más chico: en horizontal hay poca altura
             logoCenter = { x: width / 2, y: height / 2 };
       
             const line1 = buildTextPoints('ZANAHORIO', width / 2, height / 2 - textPx * 5.2, textPx, ORANGE, 0, false, true);
@@ -1288,7 +1288,7 @@
           elapsed = le;
           ctx.fillStyle = CRT; ctx.fillRect(0, 0, W, H);
           // el logo sube lentamente mientras dura su animación, para dejar sitio a los textos de abajo
-          const dy = clamp01(le / (T_3D_START + T_3D_DURATION)) * H * .17;
+          const dy = clamp01(le / (T_3D_START + T_3D_DURATION)) * H * .2;
           ctx.save(); ctx.translate(0, -dy);
           if (le >= T_3D_START) {
             const t3d = Math.min(1, (le - T_3D_START) / T_3D_DURATION), eased3d = easeInOutCubic(t3d);
@@ -1398,9 +1398,9 @@
           }
           ctx.restore();
           // "PRESENTA" a mitad de la animación y "CODDERLAND" justo después, bajo el logo
-          const tpx = Math.max(4, Math.min(14, Math.floor(W * .94 / 59), Math.floor(H / 30)));
+          const tpx = Math.max(4, Math.min(14, Math.floor(W * .94 / 59), Math.floor(H / 40)));
           const ppx = Math.max(3, Math.min(Math.floor(tpx * .6), Math.floor(W * .88 / 47)));
-          const cyP = H * .62, cyT = cyP + ppx * 5 + tpx * 6;
+          const cyP = H * .64, cyT = cyP + ppx * 5 + tpx * 6;
           pixelText('PRESENTA', W / 2, cyP, ppx, le, T_PRES0, .09, { sombra: '#05080a', colores: Array(7).fill('#fde8b8') }, 1);
           pixelText('CODDERLAND', W / 2, cyT, tpx, le, T_TIT0, .11, { sombra: '#3b1204', borde: '#2a1608', brillo: true,
             colores: ['#fef08a', '#fde047', '#fde047', '#fbbf24', '#fbbf24', '#f59e0b', '#d97706'] }, 1);
