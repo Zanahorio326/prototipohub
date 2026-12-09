@@ -257,7 +257,9 @@
     #btn-park-play:active { background: #db2777; }
     #park-game { position: fixed; z-index: 30; display: none; overflow: hidden; border: 0; background: #070504; }
     /* Botón de salir dentro del minijuego (es del mapa, no de cada archivo): al borde derecho, al alcance del pulgar */
-    #park-salir { position: absolute; z-index: 5; right: 8px; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border: 3px solid #000; background: #b91c1c; color: #fff; font: 900 18px ui-monospace, monospace; cursor: pointer; opacity: .8; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); touch-action: manipulation; }
+    #park-salir { position: absolute; z-index: 5; right: max(12px, env(safe-area-inset-right)); top: 50%; margin-top: -23px; width: 46px; height: 46px; padding: 0; border: 3px solid #000; background: #b91c1c; cursor: pointer; opacity: .8; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 3px 3px 0 rgba(255,255,255,.25); touch-action: manipulation; }
+    #park-salir::before, #park-salir::after { content: ''; position: absolute; left: 50%; top: 50%; width: 20px; height: 4px; margin: -2px 0 0 -10px; background: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.35); transform: rotate(45deg); }
+    #park-salir::after { transform: rotate(-45deg); }
     #park-salir:active { background: #7f1d1d; opacity: 1; }
     #park-game.pago #park-salir { display: none; }
     #btn-park-play { display: none !important; }
@@ -962,7 +964,7 @@
   </footer>
   <!-- Minijuego del parque: ocupa el lugar del mapa -->
   <div id="park-toast"></div>
-  <div id="park-game"><iframe id="park-frame" title="Juego del parque"></iframe><button id="park-salir" aria-label="Salir del juego">✕</button></div>
+  <div id="park-game"><iframe id="park-frame" title="Juego del parque"></iframe><button id="park-salir" aria-label="Salir del juego"></button></div>
   <div id="combat-game"><iframe id="combat-frame" title="Combate"></iframe></div>
   <div id="npc-game"><iframe id="npc-frame" title="Comerciante"></iframe></div>
 
@@ -5021,16 +5023,16 @@
 
     // Game over: panel central y sus dos botones (Reiniciar y Menú principal)
     function gameOverPanel() {
-      const w = Math.min(canvas.width - 24, TILE * 7.2), h = TILE * 5.6;
+      const w = Math.min(canvas.width - 24, TILE * 7.2), h = Math.min(TILE * 6.6, canvas.height - 12);
       return { x: Math.round((canvas.width - w) / 2), y: Math.round((canvas.height - h) / 2), w: Math.round(w), h: Math.round(h) };
     }
     function restartBtnRect() {
-      const P = gameOverPanel(), w = P.w * 0.82, h = TILE * 0.95;
-      return { x: Math.round(P.x + (P.w - w) / 2), y: Math.round(P.y + P.h * 0.60), w: Math.round(w), h: Math.round(h) };
+      const P = gameOverPanel(), w = P.w * 0.82, h = P.h * 0.145;
+      return { x: Math.round(P.x + (P.w - w) / 2), y: Math.round(P.y + P.h * 0.585), w: Math.round(w), h: Math.round(h) };
     }
     function menuBtnRect() {
       const r = restartBtnRect();
-      return { x: r.x, y: r.y + r.h + Math.round(TILE * 0.22), w: r.w, h: r.h };
+      return { x: r.x, y: r.y + r.h + Math.round(gameOverPanel().h * 0.04), w: r.w, h: r.h };
     }
     function pxBox(x, y, w, h, fill, borde, px) {
       ctx.fillStyle = '#000'; ctx.fillRect(x - px, y - px, w + px * 2, h + px * 2);

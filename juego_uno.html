@@ -242,7 +242,6 @@
         /* ----- Modo parque (dentro del mapa): apuesta y premio con monedas ----- */
         .embed-only { display: none; }
         body.emb .embed-only { display: block; }
-        body.emb #btn-start, body.emb #btn-restart { display: none; }
         body.emb .overlay { overflow: auto; padding: 12px; align-items: flex-start; justify-content: center; }
         body.emb .modal-card { padding: 14px 14px; margin: auto 0; }
         body.emb .final-stats { display: none; }
@@ -342,6 +341,16 @@
         .bet-btn { background-color: #150c06; }
         .rt-win { background-color: #2b1a0e; }
 
+        @media (max-height: 340px) {
+            body.emb .modal-card { padding: 6px 12px; }
+            body.emb .modal-title { font-size: 1.1rem; margin-bottom: 3px; }
+            body.emb .rt-row { padding: 3px 10px; font-size: 0.8rem; }
+            body.emb .result-table { margin: 0 auto 4px; }
+            body.emb .bet-msg { min-height: 0; margin: 0; }
+            body.emb .btn-forge { padding: 7px 0; margin-top: 5px; font-size: 1rem; }
+            body.emb .bet-btn { padding: 3px 9px; font-size: 0.85rem; }
+            body.emb .saldo-row { margin-top: 3px; padding: 2px 10px; font-size: 0.78rem; }
+        }
 </style>
 </head>
 <body>
@@ -412,7 +421,7 @@
                     <div class="bet-row"><span>APUESTA</span><button class="bet-btn sel" type="button" data-bet="1">🪙 1</button><button class="bet-btn" type="button" data-bet="2">🪙 2</button></div>
                     <div class="saldo-row">Tienes <b class="saldo">…</b> 🪙</div>
                     <div class="bet-msg"></div>
-                    <p class="modal-subtitle" style="margin-top:10px">Pulsa <strong>Jugar</strong> para otra ronda</p>
+                    
                 </div>
                 <button id="btn-restart" class="btn-forge" type="button">REINICIAR</button>
             </div>
@@ -1024,7 +1033,7 @@
                 // Modo parque: el juego va dentro del mapa y el mapa lleva las monedas
                 this.emb = window.parent !== window;
                 this.bet = 1;
-                if (this.emb) document.body.classList.add("emb");
+                if (this.emb) { document.body.classList.add("emb"); this.btnRestart.textContent = "JUGAR"; }
 
                 // Estados: "MENU" | "PLAYING" | "GAMEOVER"
                 this.state = "MENU";
@@ -1401,7 +1410,8 @@
                 this.btnStart.addEventListener("click", (e) => {
                     e.stopPropagation();
                     if (this.state === "MENU") {
-                        this.startNewGame();
+                        if (this.emb) { this.setMsg(""); this.post({ t: "apostar", monto: this.bet }); }   // en el parque la partida se paga primero
+                        else this.startNewGame();
                     }
                 });
 
@@ -1432,7 +1442,8 @@
                 this.btnRestart.addEventListener("click", (e) => {
                     e.stopPropagation();
                     if (this.state === "GAMEOVER") {
-                        this.startNewGame();
+                        if (this.emb) { this.setMsg(""); this.post({ t: "apostar", monto: this.bet }); }
+                        else this.startNewGame();
                     }
                 });
 
