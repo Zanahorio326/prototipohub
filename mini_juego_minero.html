@@ -160,7 +160,42 @@
     #quienNombre { margin-top: 8px; }
     #vistaManiqui2 { display: block; margin: 8px auto 0; image-rendering: pixelated; }
     #panelColores button.principal { margin-top: 8px; }
-  </style>
+      /* Horizontal: nombre y muñeco a la izquierda; botones a la derecha */
+    @media all {
+      #perfil > .tarjeta { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 18px; align-content: center; width: min(640px, 94vw) !important; max-width: none !important; padding: 10px 16px !important; }
+      #perfil > .tarjeta > h1 { grid-column: 1; grid-row: 1; margin: 0 0 2px; }
+      #perfil > .tarjeta > label[for="nombre"] { grid-column: 1; grid-row: 2; margin: 2px 0; }
+      #perfil > .tarjeta > #nombre { grid-column: 1; grid-row: 3; }
+      #perfil > .tarjeta > #estadoNombre { grid-column: 1; grid-row: 4; }
+      #perfil > .tarjeta > #vista { grid-column: 1; grid-row: 5 / span 3; margin: 2px 0 0; }
+      #perfil > .tarjeta > #personalizar { grid-column: 2; grid-row: 1 / span 2; margin: 0; align-self: start; }
+      #perfil > .tarjeta > #entrar { grid-column: 2; grid-row: 3; margin-top: 0; }
+      #perfil > .tarjeta > #sinConexion { grid-column: 2; grid-row: 4; }
+      #perfil > .tarjeta > #creditos { grid-column: 2; grid-row: 5; }
+      #perfil > .tarjeta > #msg { grid-column: 2; grid-row: 6; }
+    }
+    @media (max-height: 420px) {
+      #perfil > .tarjeta > h1 canvas { zoom: .75; }
+      #perfil > .tarjeta > label[for="nombre"] { font-size: 12px; line-height: 16px; }
+      #perfil > .tarjeta > #nombre { zoom: .8; }
+      #perfil > .tarjeta > #estadoNombre { min-height: 16px; font-size: 12px; line-height: 16px; }
+      #perfil > .tarjeta > #vista { zoom: .7; }
+      #perfil > .tarjeta > #entrar, #perfil > .tarjeta > #personalizar, #perfil > .tarjeta > #creditos { zoom: .85; }
+    }
+    @media all {
+      #panelColores.abierto { padding: 8px !important; }
+      #panelColores > .tarjeta { display: grid !important; grid-template-columns: 1.3fr 1fr; column-gap: 16px; align-content: center; width: min(640px, 96vw) !important; max-width: none !important; padding: 8px 14px !important; margin: 0 auto; }
+      #panelColores > .tarjeta > label:nth-of-type(1) { grid-column: 1; grid-row: 1; margin: 0 0 2px; }
+      #panelColores > .tarjeta > #colores { grid-column: 1; grid-row: 2; }
+      #panelColores > .tarjeta > label:nth-of-type(2) { grid-column: 1; grid-row: 3; margin: 6px 0 2px; }
+      #panelColores > .tarjeta > #colores2 { grid-column: 1; grid-row: 4; }
+      #panelColores > .tarjeta > #quienNombre { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+      #panelColores > .tarjeta { grid-template-columns: 1.8fr 1fr; }
+      #panelColores #colores, #panelColores #colores2 { grid-template-columns: repeat(13, 1fr) !important; gap: 4px !important; }
+      #panelColores > .tarjeta > #vistaManiqui2 { grid-column: 2; grid-row: 2 / span 2; margin: 0 auto; zoom: .8; }
+      #panelColores > .tarjeta > #coloresListo { grid-column: 2; grid-row: 4; margin: 0; align-self: end; zoom: .85; }
+    }
+</style>
 </head>
 <body>
   <iframe id="juego" title="Codderland" allow="fullscreen"></iframe>
@@ -1536,11 +1571,21 @@
           desbloquear();
           if (started && skipAt === null && performance.now() - t0 > 600) { skipAt = performance.now(); cortarAudio(); }
         });
+        // Pantalla completa (sin barra del navegador) y en horizontal, al primer toque; si el dispositivo no lo permite, se ignora
+        function pantallaCompleta() {
+          try {
+            const el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
+            const p = fs && !(document.fullscreenElement || document.webkitFullscreenElement) ? fs.call(el) : null;
+            const bloquear = function() { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function() {}); } catch (e) {} };
+            if (p && p.then) p.then(bloquear, function() {}); else bloquear();
+          } catch (e) {}
+        }
         // El arranque va en "click"/tecla: es el gesto que todos los navegadores aceptan para activar el audio
         function comenzar(e) {
           if (started || notified) return;
           if (e && e.clientX !== undefined && enMute(e)) return;
           started = true;
+          pantallaCompleta();
           iniciarAudio(function() { t0 = performance.now() + 150; });
           t0 = performance.now() + 100000;   // la animación espera a que el audio esté listo (máx. 0,7 s)
         }

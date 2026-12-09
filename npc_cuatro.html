@@ -61,6 +61,29 @@
   .cch.big { width: 22px; height: 22px; }
   .it .sym .cch { width: 24px; height: 24px; }
   .oculto { display: none !important; }
+  /* Horizontal: el NPC y su diálogo a la izquierda; pestañas, bolsa, lista y ficha a la derecha (sin scroll de página) */
+  @media all {
+    #app { display: grid; grid-template-columns: minmax(150px, 36%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 5px; padding: 6px; }
+    #npcbox { grid-column: 1; grid-row: 1 / -1; height: auto; flex-direction: column; gap: 4px; min-height: 0; }
+    #npc { width: 100%; height: auto; flex: 0 1 auto; min-height: 0; max-height: 62%; object-fit: contain; }
+    #habla { flex: 1; padding: 0 6px 6px; min-height: 0; }
+    #top { grid-column: 2; grid-row: 1; }
+    #bolsa { grid-column: 2; grid-row: 2; }
+    #grid { grid-column: 2; grid-row: 3; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+    #ficha { grid-column: 2; grid-row: 4; min-height: 0; padding: 5px 8px; gap: 3px; }
+    .it { min-height: 54px; padding: 4px 2px; }
+    .tab, #cerrar { height: 30px; }
+    .btn { height: 28px; }
+  }
+  @media (max-height: 330px) {
+    #app { grid-template-columns: 30% minmax(0, 1fr); padding: 4px; row-gap: 3px; }
+    .tab { font-size: 10px; letter-spacing: 0; padding: 0 2px; }
+    #cerrar { flex-basis: 28px; }
+    #bolsa { font-size: 10px; gap: 5px; padding: 2px 4px; min-height: 22px; }
+    .it { min-height: 44px; } .it .sym { font-size: 20px; min-height: 20px; } .it .nm { font-size: 9px; }
+    #ficha { font-size: 11px; } #ficha .fh .nm { font-size: 12px; }
+    #dicho { font-size: 10px; padding: 3px 5px; } #nombre { font-size: 9px; }
+  }
 </style>
 </head>
 <body>
@@ -155,7 +178,7 @@
     const it = cs.find(x => x.id === sel), f = $('ficha');
     if (!it) { f.innerHTML = '<div class="fl">Toca un remedio para ver su precio.</div>'; return; }
     f.innerHTML = '<div class="fh"><span class="sym">' + it.sym + '</span><span class="nm">' + it.nom + '</span></div>'
-      + '<div class="fl">Cura ' + fx(it.amt) + ' ❤' + (it.area ? ' · también a los de tu casilla' : '') + '</div>'
+      + '<div class="fl">Cura ' + fx(it.amt) + ' ❤ · +' + (it.stam || 0) + ' estamina' + (it.area ? ' · también a los de tu casilla' : '') + '</div>'
       + '<div class="fl">Precio: ' + precio(it.cost) + '</div>'
       + '<div class="acc"><button class="btn sw' + (E.rev ? ' on' : '') + '" id="swap" aria-label="Pagar con oro y carne">🔁</button>'
       + '<button class="btn go' + (it.block ? ' off' : '') + '" id="go">Comprar</button></div>';

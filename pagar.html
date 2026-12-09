@@ -15,7 +15,7 @@
 /* pagar.html — transición pixel art: una moneda sale de la bolsa y entra en la ranura.
    Al terminar avisa al padre: {juego:'pagar', t:'fin'} */
 (() => {
-  const PIX = 4;
+  let PIX = 4;
     const cv = document.getElementById('c'), ctx = cv.getContext('2d');
   const lo = document.createElement('canvas'); let g = lo.getContext('2d');
   let LW, LH, CX, CY, bgCanvas;
@@ -32,6 +32,7 @@
   }
 
   function resize() {
+    PIX = innerHeight < 320 ? 2 : 3;   // píxeles finos para que la escena quepa en poca altura
     cv.width = innerWidth; cv.height = innerHeight;
     LW = Math.ceil(innerWidth / PIX); LH = Math.ceil(innerHeight / PIX);
     lo.width = LW; lo.height = LH;

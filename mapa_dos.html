@@ -812,6 +812,44 @@
     .soc-btns button, .soc-qty button, .shop-head .swap { background: #5a3a1e; border-radius: 3px; }
     #org-note { border-radius: 3px; }
     .tl-pal button.none { background: #1d120a; border-color: #6b4423; }
+
+    /* Paneles en horizontal: más anchos y compactos, con herramientas a la izquierda y recursos a la derecha, para no hacer scroll */
+    @media all {
+      #inv-panel, #trade-panel, #social-panel { max-width: 700px; width: calc(100% - 16px); bottom: 6px; padding: 8px 10px; gap: 5px; max-height: calc(100dvh - 12px); overflow-y: auto; }
+      #inv-body, #inv-panel.bag-mode #bag-view { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 3px; align-content: start; }
+      #inv-panel:not(.bag-mode) #bag-view { display: none; }
+      #inv-body > .inv-title, #bag-view > .inv-title { grid-column: 1 / -1; margin: 0; }
+      #inv-body > .inv-sub:nth-of-type(2), #bag-view > .inv-sub:nth-of-type(2) { grid-column: 1; grid-row: 2; }
+      #inv-body > .inv-slots, #bag-view > .inv-slots { grid-column: 1; grid-row: 3; }
+      #inv-body > .inv-sub:nth-of-type(4), #bag-view > .inv-sub:nth-of-type(4) { grid-column: 2; grid-row: 2; }
+      #inv-body > .ore-slots, #bag-view > .ore-slots { grid-column: 2; grid-row: 3; }
+      .inv-slot { padding: 6px 2px; }
+      #inv-panel h2, #trade-panel h2 { font-size: .85rem; }
+      .inv-btns button, #inv-close, #inv-bag { padding: 8px 4px; }
+      #soc-chat { min-height: 2.2em; }
+      .soc-slot { min-height: 56px; }
+    }
+    /* ===== HORIZONTAL: el mismo orden, repartido en 3 columnas (izquierda: vida, atajos y joystick · centro: mapa · derecha: información, botones y golpe) ===== */
+    @media all {
+      :root { --side: 170px; }
+      body { display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); grid-template-rows: auto auto 1fr; background: #2b1a0e; }
+      .pick.hud { display: contents; }
+      #vitals { grid-column: 1; grid-row: 1; padding: 10px 0 0 10px; }
+      #net-info { grid-column: 3; grid-row: 1; margin: 10px 10px 0 0; max-width: none; flex: none; width: auto; justify-self: stretch; }
+      main { grid-column: 2; grid-row: 1 / -1; padding: 6px 0; }
+      footer { display: contents; }
+      .quick-btns { grid-column: 1; grid-row: 2; flex-direction: column; gap: 6px; margin: 8px 0 0 10px; width: calc(var(--side) - 18px); }
+      button.qs { min-height: 36px; padding: 3px 6px 4px; flex: none; flex-direction: row; gap: 8px; }
+      .q-ico { font-size: 1.1rem; }
+      .footer-btns { grid-column: 3; grid-row: 2; flex-direction: column; gap: 6px; margin: 8px 10px 0 0; align-self: start; }
+      .footer-btns button { padding: 9px 4px; font-size: .78rem; }
+      #joy { width: 108px; height: 108px; }
+      #hit { width: 80px; height: 80px; }
+    }
+    @media (max-height: 340px) {
+      #joy { width: 92px; height: 92px; }
+      #hit { width: 68px; height: 68px; }
+    }
   </style>
 </head>
 <body>
@@ -1084,6 +1122,7 @@
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
 
+    const SIDE_W = 170;                    // ancho de las columnas laterales en horizontal (igual que --side)
     const VIEW_COLS = 10;                  // columnas que caben en pantalla
 
     // ===== MAPA =====
@@ -1497,7 +1536,7 @@
     function drawStamina() {
       const cv = document.getElementById('stam'), hc = document.getElementById('hearts');
       if (!cv || !hc || !hc.width) return;
-      const PX = innerWidth < 380 ? 3 : 4, w = hc.width, H = 3 * PX + 2;
+      const PX = 3, w = hc.width, H = 3 * PX + 2;
       const key = Math.round(stam * 2) + '|' + w + '|' + H;
       if (key === stamKey) return;
       stamKey = key;
@@ -1520,7 +1559,7 @@
       for (let i = 1; i < 10; i++) g.fillRect(ix + Math.round(iw * i / 10) - 1, iy, 1, ih);   // 10 tramos
     }
     function drawHearts() {
-      const cv = document.getElementById('hearts'), PX = innerWidth < 380 ? 3 : 4, GAP = innerWidth < 380 ? 4 : 5, HW = 7 * PX + 2, HH = 7 * PX + 2;
+      const cv = document.getElementById('hearts'), PX = 3, GAP = innerWidth < 380 ? 4 : 5, HW = 7 * PX + 2, HH = 7 * PX + 2;
       const w = LIFE_MAX * HW + (LIFE_MAX - 1) * GAP;
       if (cv.width !== w || cv.height !== HH) { cv.width = w; cv.height = HH; cv.style.width = w + 'px'; cv.style.height = HH + 'px'; stamKey = ''; }
       if (heartPrev != null && life < heartPrev) heartBreak(heartPrev, life, cv, PX, HW, GAP);
@@ -1883,9 +1922,9 @@
     }
 
     function resize() {
-      const maxW = window.innerWidth - 24;
-      const maxH = window.innerHeight - 235;
-      TILE = Math.max(32, Math.min(56, Math.floor(maxW / VIEW_COLS)));
+      const maxW = window.innerWidth - 2 * SIDE_W - 10;
+      const maxH = window.innerHeight - 20;
+      TILE = Math.max(26, Math.min(56, Math.floor(maxW / VIEW_COLS)));
       VIEW_ROWS = Math.max(6, Math.floor(maxH / TILE));
       canvas.width = VIEW_COLS * TILE;
       const shownRows = MAP.plano ? VIEW_ROWS - 1 : VIEW_ROWS;   // en el mapa plano se ve un bloque menos de tierra abajo
@@ -2301,9 +2340,9 @@
     let npcOpen = false, npcTimer = null, npcTipo = 'comerciante', npcMsg = null;
     const npcBox = document.getElementById('npc-game'), npcFrame = document.getElementById('npc-frame');
     function npcPlace() {
-      const r = canvas.getBoundingClientRect();
-      npcBox.style.left = r.left + 'px'; npcBox.style.top = r.top + 'px';
-      npcBox.style.width = r.width + 'px'; npcBox.style.height = r.height + 'px';
+      // tapa la columna izquierda y el mapa (a la derecha quedan los botones)
+        npcBox.style.left = '6px'; npcBox.style.top = '6px';
+        npcBox.style.width = (innerWidth - SIDE_W - 12) + 'px'; npcBox.style.height = (innerHeight - 12) + 'px';
     }
     function npcSeguir() { if (!npcOpen) return; npcPlace(); requestAnimationFrame(npcSeguir); }
     function npcSend(m) { try { npcFrame.contentWindow.postMessage(Object.assign({ juego: 'npc' }, m), '*'); } catch (e) {} }
@@ -2943,9 +2982,9 @@
     function tNow() { return (mp.api && mp.api.now) ? mp.api.now() : Date.now(); }
     function parkOnline() { return !!(mp.api && mp.api.tiendaTx); }
     function parkPlace() {
-      const r = canvas.getBoundingClientRect();
-      parkBox.style.left = r.left + 'px'; parkBox.style.top = r.top + 'px';
-      parkBox.style.width = r.width + 'px'; parkBox.style.height = r.height + 'px';
+      // tapa la columna izquierda y el mapa (a la derecha quedan los botones)
+        parkBox.style.left = '6px'; parkBox.style.top = '6px';
+        parkBox.style.width = (innerWidth - SIDE_W - 12) + 'px'; parkBox.style.height = (innerHeight - 12) + 'px';
     }
     // El recuadro sigue al canvas del mapa en todo momento (el pie de página cambia de tamaño al abrir y el mapa se reacomoda)
     function parkSeguir() { if (!parkOpen) return; parkPlace(); requestAnimationFrame(parkSeguir); }
@@ -4837,11 +4876,12 @@
       document.body.classList.toggle('ctl-on', libre);
       if (miner.rolling) return;   // en plena voltereta ya no se puede girar
       if (!libre) { if (joyId !== null) joyRelease(); keyStack = []; return; }
-      const r = canvas.getBoundingClientRect(), k = Math.round(r.left) + ',' + Math.round(r.bottom) + ',' + Math.round(r.right);
+      const k = innerWidth + 'x' + innerHeight;
       if (k !== ctlKey) {
         ctlKey = k;
-        joyEl.style.left = Math.round(r.left + 16) + 'px'; joyEl.style.top = Math.round(r.bottom - 16 - 120) + 'px';
-        hitEl.style.left = Math.round(r.right - 16 - 84) + 'px'; hitEl.style.top = Math.round(r.bottom - 16 - 84) + 'px';
+        const jw = joyEl.offsetWidth || 108, hw = hitEl.offsetWidth || 80;   // joystick en la columna izquierda y golpe en la derecha, abajo
+        joyEl.style.left = Math.round(SIDE_W / 2 - jw / 2) + 'px'; joyEl.style.top = Math.round(innerHeight - 12 - jw) + 'px';
+        hitEl.style.left = Math.round(innerWidth - SIDE_W / 2 - hw / 2) + 'px'; hitEl.style.top = Math.round(innerHeight - 12 - hw) + 'px';
       }
       const ico = heldType() === 'dynamite' ? '🧨' : (handEmpty() ? '👊' : '⛏️');
       if (ico !== hitIco) { hitIco = ico; hitEl.textContent = ico; }

@@ -56,7 +56,7 @@
 <script>
 (() => {
   'use strict';
-  const PIX = 4;
+  let PIX = 4;
   const cv = document.getElementById('cv'), ctx0 = cv.getContext('2d');
   let ctx = ctx0;
   const mc = document.createElement('canvas'), mctx = mc.getContext('2d');   // topo aparte, solo para el destello blanco
@@ -503,6 +503,7 @@
   }
 
   function resize() {
+    PIX = innerHeight < 320 ? 2 : 3;   // píxeles finos para que la escena quepa en poca altura
     W = cv.width = innerWidth; H = cv.height = innerHeight; mc.width = W; mc.height = H;
     LW = Math.ceil(W / PIX); LH = Math.ceil(H / PIX);
     lo.width = LW; lo.height = LH + 48; lb.width = LW; lb.height = LH; lo2.width = LW; lo2.height = LH + 48; buildBg();

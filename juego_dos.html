@@ -59,7 +59,7 @@
 <script>
 (() => {
   'use strict';
-  const PIX = 4, LEAD = 25, DUR = 20000;
+  let PIX = 4; const LEAD = 25, DUR = 20000;
   const emb = window.parent !== window;
   const $ = id => document.getElementById(id);
   const cv = $('cv'), ctx = cv.getContext('2d');
@@ -117,6 +117,7 @@
     b.fillStyle = vg; b.fillRect(0, 0, LW, LH);
   }
   function resize() {
+    PIX = innerHeight < 320 ? 2 : 3;   // píxeles finos para que la escena quepa en poca altura
     cv.width = innerWidth; cv.height = innerHeight;
     LW = Math.ceil(innerWidth / PIX); LH = Math.ceil(innerHeight / PIX);
     lo.width = LW; lo.height = LH; buildBg();
