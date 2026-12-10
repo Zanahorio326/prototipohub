@@ -8,9 +8,9 @@
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #070504; color: #f1e8da; font-family: "Courier New", ui-monospace, monospace; font-weight: 700; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: manipulation; }
-  .names { position: absolute; top: 8px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; pointer-events: none; text-shadow: 2px 2px 0 #000; }
+  .names { position: absolute; top: 8px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 62px 0 10px; font-size: 12px; pointer-events: none; text-shadow: 2px 2px 0 #000; }
   .names .l { color: #f3a65c; } .names .r { color: #8fb8ee; text-align: right; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pot { position: absolute; top: 106px; left: 0; right: 0; text-align: center; font-size: 12px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; }
+  .pot { position: absolute; bottom: 10px; right: 64px; text-align: right; font-size: 13px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; }
   .big { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 64px; color: #fde047; text-shadow: 4px 4px 0 #7c2d12, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; pointer-events: none; display: none; }
   .tap { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; display: none; animation: blink .7s steps(2) infinite; }
   @keyframes blink { 50% { opacity: .35; } }
@@ -620,8 +620,9 @@
     ctx.globalAlpha = 1;
 
     // ---- Vida del topo: corazones pixel art (cada corazón = 1 de vida, y se rompen por mitades) ----
-    const hpx = Math.max(4, Math.round(W * .0115)), hw = 9 * hpx, hgap = hpx * 2, hh = 8 * hpx;
-    const NH = M ? Math.max(1, Math.ceil(S.iniRiv)) : 0, hx0 = Math.round(mx - (NH * hw + (NH - 1) * hgap) / 2), hy0 = Math.round(myy - 31 * s - hh - 8);
+    const NHm = M ? Math.max(1, Math.ceil(S.iniRiv)) : 0, NHt = Math.max(1, Math.ceil(S.ini));
+    const hpx = Math.max(3, Math.min(3, Math.floor(W * .34 / (10.5 * Math.max(NHm, NHt, 1))))), hw = 9 * hpx, hgap = Math.round(hpx * 1.5), hh = 8 * hpx;
+    const NH = NHm, ROW_Y = 24, SAL = 64, hx0 = Math.round(W - SAL - (NH * hw + (NH - 1) * hgap)), hy0 = ROW_Y;
     if (S.hpPrev == null) S.hpPrev = S.hp;
     if (S.hp < S.hpPrev) {                           // se perdió vida: romper las mitades perdidas
       for (let k = Math.round(S.hp * 2); k < Math.round(S.hpPrev * 2); k++) {
@@ -643,23 +644,21 @@
     ctx.globalAlpha = 1;
 
     if (M) {
-      const mpx = Math.max(3, Math.round(hpx * .62)), mw = 9 * mpx, mg = mpx * 1.6, n2 = Math.max(1, Math.ceil(S.ini));
-      const mx0 = Math.round(W - 10 - (n2 * mw + (n2 - 1) * mg)), my0 = Math.round(H - 8 * mpx - 12);
+      const mpx = hpx, mw = hw, mg = hgap, n2 = NHt;
+      const mx0 = 12, my0 = ROW_Y, fz = Math.max(11, Math.min(15, W * .02));
       for (let i = 0; i < n2; i++) { const v = S.vida - i; dibujaCorazon(mx0 + i * (mw + mg), my0, mpx, v >= 1 ? 2 : v >= .5 ? 1 : 0); }
-      texto('TÚ', mx0 + (n2 * mw + (n2 - 1) * mg) / 2, my0 - 12, Math.max(11, W * .033), '#fbbf24');
-      texto(S.rname, mx, hy0 - 14, Math.max(11, W * .036), '#bfdbfe');
+      texto('TÚ', mx0 + (n2 * mw + (n2 - 1) * mg) / 2, my0 - 10, fz, '#fbbf24');
+      texto(S.rname, hx0 + (NH * hw + (NH - 1) * hgap) / 2, hy0 - 10, fz, '#bfdbfe');
     }
 
     // ---- barra de precisión (pixel art), arriba del todo para no tapar al topo ni sus corazones ----
-    const apx = hpx, arx = Math.min(W * .44, 420);
-    const hyBase = Math.round(myy - 31 * s - hh - 6) - 18;
-    const ary = Math.max(18, Math.min(H * .2, arx * .45, (hyBase - 18 - 3 * apx - 30) / .52));
-    const acx = W / 2, acy = 18 - .48 * ary;
+    const apx = Math.max(3, Math.round(W * .0056));
+    const barL = 12 + (NHt * hw + (NHt - 1) * hgap), barR = hx0, acx = (barL + barR) / 2, arx = Math.max(50, (barR - barL - 36) / 2 / .876), ary = 10, acy = ROW_Y + 8;
     const celda = (v) => Math.round(v / apx) * apx;
     const brocha = (set, x, y, r) => { const cx0 = Math.round(x / apx), cy0 = Math.round(y / apx); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + .6) set.set((cx0 + dx) + ',' + (cy0 + dy), [cx0 + dx, cy0 + dy]); };
     const pintar = (set, col) => { ctx.fillStyle = col; for (const [cx1, cy1] of set.values()) ctx.fillRect(cx1 * apx, cy1 * apx, apx, apx); };
     const trazo = (a0, a1, r, tipo) => { const st = new Map(); for (let an = a0; an <= a1 + 1e-6; an += .004) brocha(st, acx + arx * Math.cos(an), acy + ary * Math.sin(an), r); return st; };
-    const clave = W + 'x' + H + 'x' + Math.round(ary);
+    const clave = W + 'x' + H + 'x' + Math.round(ary) + 'x' + Math.round(arx) + 'x' + Math.round(acx);
     if (S.trackKey !== clave) {               // la pista (madera) no cambia: se dibuja una vez en un lienzo aparte
       S.trackKey = clave;
       const tc = document.createElement('canvas'); tc.width = W; tc.height = Math.ceil(acy + ary + 6 * apx); S.track = tc;
@@ -687,8 +686,8 @@
       const b3 = new Map(); for (const [k, v] of b2) if ((v[0] - Math.round(bx / apx)) + (v[1] - Math.round(by / apx)) <= 0) b3.set(k, v); pintar(b3, '#ffffff');
     }
     ctx.restore();
-    if (M && S.fase === 'rival') texto('TURNO DEL RIVAL', W / 2, acy + ary * .55, Math.max(14, W * .05), '#fbbf24');
-    if (!S.tocado && S.fase === 'apuntar') texto('TOCA CUANDO LA BOLA ESTÉ EN LO VERDE', W / 2, acy + ary + 4 * apx + 12, Math.max(11, W * .033), '#fde68a');
+    if (M && S.fase === 'rival') texto('TURNO DEL RIVAL', acx, acy + ary + 5 * apx, Math.max(12, Math.min(16, W * .022)), '#fbbf24');
+    if (!S.tocado && S.fase === 'apuntar') texto('¡TOCA EN LO VERDE!', acx, acy + ary + 5 * apx, Math.max(12, Math.min(16, W * .022)), '#fde68a');
 
     // mensajes flotantes
     S.msgs = S.msgs.filter(m => t - m.t0 < m.dur);

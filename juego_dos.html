@@ -8,9 +8,9 @@
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #070504; color: #f1e8da; font-family: "Courier New", ui-monospace, monospace; font-weight: 700; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: manipulation; }
-  .names { position: absolute; top: 22px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; pointer-events: none; text-shadow: 2px 2px 0 #000; }
-  .names .l { color: #f3a65c; } .names .r { color: #8fb8ee; text-align: right; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pot { position: absolute; top: 106px; left: 0; right: 0; text-align: center; font-size: 12px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; }
+  .names span { position: absolute; transform: translateX(-50%); font-size: 20px; pointer-events: none; text-shadow: 2px 2px 0 #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32vw; }
+  .names .l { color: #f3a65c; } .names .r { color: #8fb8ee; }
+  .pot { position: absolute; top: 120px; left: 0; right: 0; text-align: center; font-size: 14px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; }
   .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 64px; color: #fde047; text-shadow: 4px 4px 0 #7c2d12, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; pointer-events: none; display: none; }
   .tap { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; color: #fde68a; text-shadow: 2px 2px 0 #000; pointer-events: none; display: none; animation: blink .7s steps(2) infinite; }
   @keyframes blink { 50% { opacity: .35; } }
@@ -100,6 +100,57 @@
   const PAL_L = { o: '#3a1d0e', m: '#d79a66', l: '#f2c795', d: '#9c5f36' };
   const PAL_R = { o: '#2c180d', m: '#b27a52', l: '#d6a37b', d: '#74452a' };
 
+  const okHex = c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+  function colores() {
+    const q = new URLSearchParams(location.search);
+    let c1 = q.get('c1'), c2 = q.get('c2');
+    if (!okHex(c1)) {
+      try { const p = JSON.parse(localStorage.getItem('minero-perfil') || 'null'); if (p && okHex(p.color)) { c1 = p.color; c2 = okHex(p.color2) ? p.color2 : null; } } catch (e) {}
+    }
+    if (!okHex(c1)) c1 = '#1d4ed8';
+    if (!okHex(c2)) c2 = c1;
+    return [c1, c2];
+  }
+  const sh = (hex, f) => { const n = parseInt(hex.slice(1), 16); const ch = v => Math.max(0, Math.min(255, Math.round(f < 1 ? v * f : v + (255 - v) * (f - 1)))); return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => ch(v).toString(16).padStart(2, '0')).join(''); };
+  const clothPal = c => ({ o: sh(c, .35), m: c, l: sh(c, 1.3), d: sh(c, .7) });
+  const [PC1, PC2] = colores();
+  const RIV1 = '#2563eb', RIV2 = '#1e3a8a';
+  const PAL_BOT = { o: '#1f2937', m: '#8b94a3', l: '#e5e7eb', d: '#5b6472' };
+  const isBot = () => S.modo === 'cpu';
+  // torso de minero (frente o espalda) o de robot (espalda)
+  function drawBody(tx, ty, c1, c2, back, robot) {
+    const H = 26, top = ty - H;
+    for (let i = 0; i < H; i++) {
+      const t = Math.max(0, Math.min(1, (i - 6) / 14));
+      const w = Math.round(26 - 8 * t), y = top + i;
+      let c;
+      if (robot) { const k = i / H; c = k < .5 ? sh('#c3cad6', 1 - k * .5) : sh('#8b94a3', 1 - (k - .5) * .6); }
+      else c = i < Math.round(H * 4 / 7) ? c1 : c2;
+      rect(tx - w / 2 - 1, y, w + 2, 1, '#0b1220'); rect(tx - w / 2, y, w, 1, c);
+    }
+    rect(tx - 12, top + 1, 24, 1, robot ? '#f3f4f6' : sh(c1, 1.35));         // luz en hombros
+    rect(tx - 9, ty - 8, 18, 3, robot ? '#374151' : '#3b2a1c');               // cinturón (cintura)
+    if (!back && !robot) { rect(tx - 2, ty - 8, 4, 3, '#eab308'); }
+    if (robot) { rect(tx - 5, top + 6, 10, 6, '#4b5563'); rect(tx - 3, top + 8, 2, 2, '#38bdf8'); rect(tx + 1, top + 8, 2, 2, '#f43f5e'); }
+    // cabeza
+    const hy = top - 15;
+    if (robot) {
+      rect(tx - 1, hy - 7, 2, 7, '#374151'); rect(tx - 2, hy - 9, 4, 3, '#f43f5e');          // antena
+      rect(tx - 8, hy - 1, 16, 14, '#0b1220'); rect(tx - 7, hy, 14, 12, '#a8b0bd'); rect(tx - 7, hy, 14, 2, '#e5e7eb');
+      rect(tx - 5, hy + 5, 10, 1, '#6b7280'); rect(tx - 5, hy + 8, 10, 1, '#6b7280');
+      rect(tx - 10, hy + 4, 3, 5, '#4b5563'); rect(tx + 7, hy + 4, 3, 5, '#4b5563');
+    } else {
+      rect(tx - 4, top - 3, 8, 4, '#a16207');                                                 // cuello
+      rect(tx - 8, hy - 1, 16, 14, '#0b1220');
+      rect(tx - 7, hy, 14, 6, '#eab308'); rect(tx - 7, hy + 4, 14, 2, '#ca8a04');             // casco
+      rect(tx - 8, hy + 5, 16, 2, '#ca8a04');
+      if (!back) {
+        rect(tx - 2, hy - 3, 4, 3, '#0b1220'); rect(tx - 1, hy - 2, 2, 2, '#fef08a');         // lámpara
+        rect(tx - 6, hy + 7, 12, 6, '#fbbf24'); rect(tx - 4, hy + 8, 2, 2, '#1e293b'); rect(tx + 2, hy + 8, 2, 2, '#1e293b');
+      } else { rect(tx - 6, hy + 7, 12, 6, '#a16207'); }
+    }
+  }
+
   let bg = null;
   function buildBg() {
     bg = document.createElement('canvas'); bg.width = LW; bg.height = LH;
@@ -121,6 +172,11 @@
     cv.width = innerWidth; cv.height = innerHeight;
     LW = Math.ceil(innerWidth / PIX); LH = Math.ceil(innerHeight / PIX);
     lo.width = LW; lo.height = LH; buildBg();
+    const cx = Math.floor(LW / 2), ty = Math.floor(LH * 0.66);
+    const nt = Math.max(2, (ty - 56) * PIX - 22) + 'px';
+    const nl = $('nm-l'), nr = $('nm-r');
+    nl.style.left = ((cx - 60) * PIX) + 'px'; nr.style.left = ((cx + 60) * PIX) + 'px'; nl.style.top = nr.style.top = nt;
+    $('pot').style.top = ((ty + 16) * PIX) + 'px';
   }
 
   function drawScene(p, tms) {
@@ -143,18 +199,27 @@
     const jit = (S.pantalla === 'partida' && !fin()) ? ((Math.floor(tms / 60) % 2) ? 1 : 0) : 0;
     // sombras
     rect(cx - 36, ty - 1, 72, 1, 'rgba(0,0,0,.45)');
-    // brazos (tras manos)
-    limb(elL.x - 30, ty - 62, elL.x, elL.y + jit, 11, 9, PAL_L);
-    limb(elR.x + 30, ty - 62, elR.x, elR.y - jit, 11, 9, PAL_R);
-    rect(elL.x - 22, ty - 46, 10, 6, '#c5611f'); rect(elR.x + 12, ty - 46, 10, 6, '#2f5f9e');    // mangas
-    limb(elL.x, elL.y, wrL.x, wrL.y, 10, 7, PAL_L);
-    limb(elR.x, elR.y, wrR.x, wrR.y, 10, 7, PAL_R);
+    const rb = isBot();
+    const R1 = rb ? null : RIV1, R2 = rb ? null : RIV2;
+    const PR = rb ? PAL_BOT : PAL_R;
+    const txL = cx - 60, txR = cx + 60, shY = ty - 20;
+    // minero izquierdo (de frente)
+    drawBody(txL, ty, PC1, PC2, false, false);
+    // brazo izquierdo caído (su izquierda) junto al torso
+    rect(txL + 14, shY - 4, 5, 14, PC1); rect(txL + 14, shY + 14, 5, 6, '#0b1220'); rect(txL + 15, shY + 14, 3, 5, PAL_L.m);
+    // brazo derecho del rival (detrás del torso): primero el brazo, luego el cuerpo
+    limb(txR + 8, shY, elR.x, elR.y - jit, 8, 8, rb ? PAL_BOT : clothPal(R1));
+    limb(elR.x, elR.y - jit, wrR.x, wrR.y, 10, 7, PR);
+    drawBody(txR, ty, R1, R2, true, rb);
+    // brazo derecho del minero izquierdo (sale por nuestro lado izquierdo)
+    limb(txL - 8, shY, elL.x, elL.y + jit, 8, 8, clothPal(PC1));
+    limb(elL.x, elL.y + jit, wrL.x, wrL.y, 10, 7, PAL_L);
     // manos entrelazadas
     const hx = Math.round(clx), hy = Math.round(cly);
-    rect(hx - 8, hy - 6, 9, 12, PAL_L.o); rect(hx - 1, hy - 6, 9, 12, PAL_R.o);
-    rect(hx - 7, hy - 5, 7, 10, PAL_L.m); rect(hx, hy - 5, 7, 10, PAL_R.m);
-    rect(hx - 7, hy - 5, 7, 2, PAL_L.l); rect(hx, hy - 5, 7, 2, PAL_R.l);
-    for (let i = 0; i < 3; i++) { rect(hx - 3, hy - 2 + i * 3, 3, 1, PAL_L.d); rect(hx + 1, hy - 3 + i * 3, 3, 1, PAL_R.d); }
+    rect(hx - 8, hy - 6, 9, 12, PAL_L.o); rect(hx - 1, hy - 6, 9, 12, PR.o);
+    rect(hx - 7, hy - 5, 7, 10, PAL_L.m); rect(hx, hy - 5, 7, 10, PR.m);
+    rect(hx - 7, hy - 5, 7, 2, PAL_L.l); rect(hx, hy - 5, 7, 2, PR.l);
+    for (let i = 0; i < 3; i++) { rect(hx - 3, hy - 2 + i * 3, 3, 1, PAL_L.d); rect(hx + 1, hy - 3 + i * 3, 3, 1, PR.d); }
     rect(hx - 1, hy - 6, 1, 12, '#1a0c05');
     rect(hx - 6, hy - 8, 6, 3, PAL_L.m); rect(hx - 6, hy - 8, 6, 1, PAL_L.l);   // pulgar
     // partículas (sudor / polvo)
