@@ -4879,12 +4879,16 @@
     // Golpear el bloque que miras / poner la dinamita en la casilla que miras (solo con el minero quieto)
     function accionBtn() {
       if (!mapaLibre() || miner.rolling) return;
-      if (isMoving()) { if (handEmpty() && !staminaExhausted()) startRoll(); return; }   // con la mano vacía y avanzando: voltereta
       const d = DIRV[miner.face] || DIRV.down, c = miner.col + d[0], r = miner.row + d[1];
-      if (c < 0 || c >= COLS || r < 0 || r >= grid.length) return;
-      if (heldType() === 'dynamite') { placeDynamite(c, r); return; }
-      if (grid[r][c].type === 'empty') return;
-      mineBlock(c, r);
+      const hayBloque = !isMoving() && c >= 0 && c < COLS && r >= 0 && r < grid.length;
+      if (hayBloque && heldType() === 'dynamite') { placeDynamite(c, r); return; }
+      if (hayBloque && grid[r][c].type !== 'empty') { mineBlock(c, r); return; }
+      if (!miner.swinging) startSwing();   // golpe al aire: solo la animación
+    }
+    // Voltereta: botón propio (3 casillas hacia donde miras), gasta estamina y no se puede con la estamina agotada
+    function rollBtn() {
+      if (!mapaLibre() || miner.rolling || staminaExhausted()) return;
+      startRoll();
     }
     hitEl.addEventListener('pointerdown', function(e) { e.preventDefault(); hitEl.classList.add('on'); accionBtn(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(n) { hitEl.addEventListener(n, function() { hitEl.classList.remove('on'); }); });
@@ -4901,7 +4905,7 @@
     const arcSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); arcSvg.id = 'act-arc'; document.body.appendChild(arcSvg);
     const ARC_SEGS = [
       { id: 'inv', a0: 147, a1: 182, ico: '\uD83C\uDF92', lab: 'INV' },
-      { id: 'cod', a0: 186, a1: 221, ico: '\uD83D\uDD11', lab: 'CÓDIGO' },
+      { id: 'rol', a0: 186, a1: 221, ico: '\uD83C\uDF00', lab: 'VOLTERETA' },
       { id: 'act', a0: 225, a1: 260, ico: '\u270B', lab: '' }
     ];
     ARC_SEGS.forEach(function(sg) {
@@ -4913,7 +4917,7 @@
       sg.path.addEventListener('pointerdown', function(e) {
         e.preventDefault(); e.stopPropagation();
         if (sg.id === 'inv') document.getElementById('btn-inv').click();
-        else if (sg.id === 'cod') document.getElementById('net-info').click();
+        else if (sg.id === 'rol') rollBtn();
         else { const b = document.getElementById('btn-attack'); if (!b.disabled) b.click(); }
       });
     });
@@ -4934,6 +4938,7 @@
       const b = document.getElementById('btn-attack');
       ARC_SEGS.forEach(function(sg) {
         let vis = libre, off = false, fill = null;
+        if (sg.id === 'rol') off = miner.rolling || staminaExhausted();
         if (sg.id === 'act') {
           vis = libre || (combatOpen && !b.disabled);
           off = b.disabled;
