@@ -1136,7 +1136,7 @@
     const ctx = canvas.getContext('2d');
 
     const HEAD_H = 60;                     // alto de la cabecera (info arriba) en horizontal
-    const VIEW_COLS = 10;                  // columnas que caben en pantalla
+    const VIEW_COLS = 12;                  // columnas que caben en pantalla
 
     // ===== MAPA =====
     // mapa_uno.html y mapa_dos.html son este mismo juego; solo cambia MAP_ID (@@MAPA@@).
@@ -1937,8 +1937,8 @@
     function resize() {
       const maxW = window.innerWidth - 40;
       const maxH = window.innerHeight - HEAD_H - 16;
-      TILE = Math.max(26, Math.min(56, Math.floor(maxW / VIEW_COLS), Math.floor(maxH / 6)));
-      VIEW_ROWS = Math.max(6, Math.floor(maxH / TILE));
+      TILE = Math.max(26, Math.min(56, Math.floor(maxW / VIEW_COLS), Math.floor(maxH / 8)));
+      VIEW_ROWS = Math.max(8, Math.floor(maxH / TILE));
       canvas.width = VIEW_COLS * TILE;
       const shownRows = MAP.plano ? VIEW_ROWS - 1 : VIEW_ROWS;   // en el mapa plano se ve un bloque menos de tierra abajo
       canvas.height = shownRows * TILE;
@@ -4875,6 +4875,7 @@
       if (!tiles.length) return;
       miner.targetCol = tiles[0][0]; miner.targetRow = tiles[0][1]; miner.path = tiles.slice(1);
       miner.rolling = true; miner.rollPh = 0;
+      if (heldIdx !== -1) { heldIdx = -1; updateUI(); }   // la voltereta suelta lo que llevas en la mano: hay que volver a elegirlo
     }
     // Golpear el bloque que miras / poner la dinamita en la casilla que miras (solo con el minero quieto)
     function accionBtn() {
