@@ -860,6 +860,13 @@
     #act-arc .seg.off path { opacity: .4; pointer-events: none; }
     #act-arc .seg:active path { fill: #8a5a2b; }
     #act-arc .seg.invite path { animation: arcPulse 1s ease-in-out infinite; }
+    body.ctl-faint #act-arc .seg:not(.help) { opacity: .45; }
+    body.ctl-faint #act-arc text.lab { display: none; }
+    body.ctl-faint #joy { opacity: .28; } body.ctl-faint #joy.on { opacity: .55; }
+    body.ctl-faint #hit { opacity: .5; }
+    body.ctl-faint .quick-btns { opacity: .6; }
+    #act-arc .seg.help path { fill: #3b2410; }
+    #act-arc .seg.help text { font-size: 12px; }
     @keyframes arcPulse { 50% { stroke: #fff3a0; } }
     #act-arc text { pointer-events: none; font-family: ui-monospace, monospace; font-weight: 700; paint-order: stroke; stroke: #000; stroke-width: 3px; fill: #fff; }
     @media (max-height: 340px) { #joy { width: 86px; height: 86px; } :root { --hw: 80px; } }
@@ -1136,7 +1143,6 @@
     const ctx = canvas.getContext('2d');
 
     const HEAD_H = 60;                     // alto de la cabecera (info arriba) en horizontal
-    const VIEW_COLS = 12;                  // columnas que caben en pantalla
 
     // ===== MAPA =====
     // mapa_uno.html y mapa_dos.html son este mismo juego; solo cambia MAP_ID (@@MAPA@@).
@@ -1144,6 +1150,7 @@
     // (fila 0) comunican con el mapa vecino: se ve como seguir explorando.
     const MAP_ID = 'uno';   // @@MAPA@@
     window.MAP_ID = MAP_ID;
+    let VIEW_COLS = 12;                    // columnas que caben en pantalla (el parque las ajusta a su ancho)
     const MAPS = {
       // Uno = el antiguo uno + dos unidos: 20 columnas, comerciante a la izquierda y herrero a la derecha
       uno: { nombre: 'Mapa uno', mundo: 'uno20', cols: 20, npc: 'comerciante', npcCol: 2, inicio: Math.floor(VIEW_COLS / 2),
@@ -1937,10 +1944,19 @@
     function resize() {
       const maxW = window.innerWidth - 40;
       const maxH = window.innerHeight - HEAD_H - 16;
-      TILE = Math.max(26, Math.min(56, Math.floor(maxW / VIEW_COLS), Math.floor(maxH / 8)));
-      VIEW_ROWS = Math.max(8, Math.floor(maxH / TILE));
+      if (MAP.plano) {
+        // Parque: se ve de lejos (cielo, globos y juegos del fondo). El bloque mide siempre un múltiplo de 10 px para que el
+        // "píxel" de la decoración (TILE/10) sea entero y el cartel, las tiendas y los juegos conserven sus proporciones.
+        TILE = Math.max(20, Math.floor(Math.min(56, maxH / 9) / 10) * 10);
+        VIEW_COLS = Math.max(10, Math.min(COLS, Math.floor((window.innerWidth - 180) / TILE)));
+        VIEW_ROWS = Math.max(9, Math.min(11, Math.floor(maxH / TILE)));
+      } else {
+        VIEW_COLS = 12;
+        TILE = Math.max(26, Math.min(56, Math.floor(maxW / VIEW_COLS), Math.floor(maxH / 8)));
+        VIEW_ROWS = Math.max(8, Math.floor(maxH / TILE));
+      }
       canvas.width = VIEW_COLS * TILE;
-      const shownRows = MAP.plano ? VIEW_ROWS - 1 : VIEW_ROWS;   // en el mapa plano se ve un bloque menos de tierra abajo
+      const shownRows = VIEW_ROWS;
       canvas.height = shownRows * TILE;
       SKY_ROWS = MAP.cielo ? Math.max(2, Math.min(MAP.cielo, shownRows - 5)) : 4;
       { const r = canvas.getBoundingClientRect(); const ds = document.documentElement.style; ds.setProperty('--xl', Math.round(r.left) + 'px'); ds.setProperty('--xr', Math.round(r.right) + 'px'); window.__ctlReset = true; }
@@ -4907,28 +4923,32 @@
     const ARC_SEGS = [
       { id: 'inv', a0: 147, a1: 182, ico: '\uD83C\uDF92', lab: 'INV' },
       { id: 'rol', a0: 186, a1: 221, ico: '\uD83C\uDF00', lab: 'VOLTERETA' },
-      { id: 'act', a0: 225, a1: 260, ico: '\u270B', lab: '' }
+      { id: 'act', a0: 225, a1: 260, ico: '\u270B', lab: '' },
+      { id: 'help', a0: 118, a1: 143, ico: '?', lab: '', small: true }
     ];
     ARC_SEGS.forEach(function(sg) {
-      const g = document.createElementNS(arcSvg.namespaceURI, 'g'); g.setAttribute('class', 'seg'); sg.g = g;
+      const g = document.createElementNS(arcSvg.namespaceURI, 'g'); g.setAttribute('class', 'seg' + (sg.small ? ' help' : '')); sg.g = g;
       sg.path = document.createElementNS(arcSvg.namespaceURI, 'path'); sg.icon = document.createElementNS(arcSvg.namespaceURI, 'text'); sg.label = document.createElementNS(arcSvg.namespaceURI, 'text');
       sg.icon.setAttribute('text-anchor', 'middle'); sg.icon.setAttribute('dominant-baseline', 'central'); sg.icon.style.stroke = 'none'; sg.icon.textContent = sg.ico;
-      sg.label.setAttribute('text-anchor', 'end'); sg.label.setAttribute('dominant-baseline', 'central'); sg.label.style.fontSize = '10px'; sg.label.textContent = sg.lab;
+      sg.label.setAttribute('text-anchor', 'end'); sg.label.setAttribute('dominant-baseline', 'central'); sg.label.style.fontSize = '10px'; sg.label.setAttribute('class', 'lab'); sg.label.textContent = sg.lab;
       g.appendChild(sg.path); g.appendChild(sg.icon); g.appendChild(sg.label); arcSvg.appendChild(g);
       sg.path.addEventListener('pointerdown', function(e) {
         e.preventDefault(); e.stopPropagation();
         if (sg.id === 'inv') document.getElementById('btn-inv').click();
         else if (sg.id === 'rol') rollBtn();
+        else if (sg.id === 'help') { const on = document.body.classList.toggle('ctl-faint'); try { localStorage.setItem('cl-ctl-faint', on ? '1' : '0'); } catch (err) {} }
         else { const b = document.getElementById('btn-attack'); if (!b.disabled) b.click(); }
       });
     });
+    try { if (localStorage.getItem('cl-ctl-faint') === '1') document.body.classList.add('ctl-faint'); } catch (err) {}
     function arcLayout(cx, cy, hw) {
       const r0 = hw / 2 + 12, r1 = r0 + (innerHeight < 340 ? 28 : 34), rm = (r0 + r1) / 2;
       const pt = function(r, a) { const t = a * Math.PI / 180; return (cx + r * Math.cos(t)).toFixed(1) + ' ' + (cy + r * Math.sin(t)).toFixed(1); };
       ARC_SEGS.forEach(function(sg) {
-        sg.path.setAttribute('d', 'M ' + pt(r1, sg.a0) + ' A ' + r1 + ' ' + r1 + ' 0 0 1 ' + pt(r1, sg.a1) + ' L ' + pt(r0, sg.a1) + ' A ' + r0 + ' ' + r0 + ' 0 0 0 ' + pt(r0, sg.a0) + ' Z');
+        const ra = sg.small ? rm - (r1 - r0) / 4 : r0, rb = sg.small ? rm + (r1 - r0) / 4 : r1;
+        sg.path.setAttribute('d', 'M ' + pt(rb, sg.a0) + ' A ' + rb + ' ' + rb + ' 0 0 1 ' + pt(rb, sg.a1) + ' L ' + pt(ra, sg.a1) + ' A ' + ra + ' ' + ra + ' 0 0 0 ' + pt(ra, sg.a0) + ' Z');
         const m = (sg.a0 + sg.a1) / 2, p = pt(rm, m).split(' '), q = pt(r1 + 6, m).split(' ');
-        sg.icon.setAttribute('x', p[0]); sg.icon.setAttribute('y', p[1]); sg.icon.style.fontSize = (r1 - r0 - 8) + 'px';
+        sg.icon.setAttribute('x', p[0]); sg.icon.setAttribute('y', p[1]); sg.icon.style.fontSize = (sg.small ? (r1 - r0) / 2 : r1 - r0 - 8) + 'px';
         sg.label.setAttribute('x', q[0]); sg.label.setAttribute('y', q[1]);
       });
     }
@@ -4938,7 +4958,7 @@
       if (!show) return;
       const b = document.getElementById('btn-attack');
       ARC_SEGS.forEach(function(sg) {
-        let vis = libre, off = false, fill = null;
+        let vis = libre || sg.id === 'help', off = false, fill = null;
         if (sg.id === 'rol') off = miner.rolling || staminaExhausted();
         if (sg.id === 'act') {
           vis = libre || (combatOpen && !b.disabled);
@@ -5600,12 +5620,44 @@
       });
     }
 
+    // ===== OSCURIDAD DEL SUBSUELO =====
+    // Bajo la superficie todo está oscuro salvo lo que alumbra el casco. El borde de la luz es un degradé de píxeles (tramado) que
+    // sigue al minero: en la capa 0 se ve como un halo alrededor suyo; al bajar, el resto del mapa queda a oscuras.
+    const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    function drawSubsuelo() {
+      if (MAP.plano) return;
+      const P = Math.max(4, Math.round(TILE / 8));
+      const lx = miner.x, ly = miner.y - TILE * 0.25, R0 = TILE * 1.5, R1 = TILE * 3.7, gy = TILE, ramp = TILE * 1.3;
+      const xa = Math.floor(camX / P) * P, xb = camX + canvas.width, ya = Math.max(gy, Math.floor(camY / P) * P), yb = camY + canvas.height;
+      ctx.fillStyle = 'rgba(2,4,14,0.94)';
+      for (let y = ya; y < yb; y += P) {
+        const iy = Math.round(y / P), s = Math.min(1, (y - gy) / ramp);
+        let run = -1;
+        for (let x = xa; x <= xb; x += P) {
+          let dark = false;
+          if (x < xb) {
+            const d = Math.hypot(x + P / 2 - lx, y + P / 2 - ly);
+            let l = d <= R0 ? 1 : d >= R1 ? 0 : 1 - (d - R0) / (R1 - R0);
+            l = l * l * (3 - 2 * l);
+            dark = s * (1 - l) > (BAYER4[((iy & 3) << 2) | (Math.round(x / P) & 3)] + 0.5) / 16;
+          }
+          if (dark) { if (run < 0) run = x; }
+          else if (run >= 0) { ctx.fillRect(run, y, x - run, P); run = -1; }
+        }
+      }
+      if (miner.row >= 1) {   // resplandor cálido del casco
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (let i = 6; i >= 1; i--) { ctx.fillStyle = 'rgba(255,196,90,0.035)'; ctx.beginPath(); ctx.arc(Math.round(lx / P) * P, Math.round(ly / P) * P, R1 * 0.75 * i / 6, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+
     // De noche la superficie se tiñe de azul (con bandas de píxeles) y se enciende la luz del casco y las farolas del parque.
     function drawNoche() {
       const nn = HORA.n; if (nn < 0.01) return;
       const P = Math.max(4, Math.round(TILE / 8)), BAND = P * 2;
       const W = canvas.width, X0 = Math.floor(camX / BAND) * BAND - BAND, WW = W + BAND * 3;
-      const baseY = (MAP.plano ? 4 : 2) * TILE, fade = TILE * 3.2, yTop = Math.min(-SKY_ROWS * TILE, camY) - P;
+      const baseY = (MAP.plano ? 4 : 2) * TILE, fade = MAP.plano ? TILE * 3.2 : P * 2, yTop = Math.min(-SKY_ROWS * TILE, camY) - P;
       const k = 0.88 * nn, T = [255 - (255 - 88) * k, 255 - (255 - 104) * k, 255 - (255 - 188) * k];
       ctx.save();
       ctx.globalCompositeOperation = 'multiply';
@@ -5722,18 +5774,22 @@
       R: ['####.', '#...#', '####.', '#..#.', '#...#'], Q: ['.###.', '#...#', '#.#.#', '#..#.', '.##.#'],
       U: ['#...#', '#...#', '#...#', '#...#', '.###.'], E: ['#####', '#....', '####.', '#....', '#####']
     };
-    function pkU() { return Math.max(3, Math.round(TILE / 10)); }
+    function pkU() { return TILE / 10; }   // el "píxel" del parque es exactamente 1/10 de bloque: así las proporciones no cambian con el zoom
+    function pkFill(x, y, w, h) {          // bordes redondeados al píxel de pantalla (sin costuras entre cuadritos vecinos)
+      const X = Math.round(x), Y = Math.round(y);
+      ctx.fillRect(X, Y, Math.max(1, Math.round(x + w) - X), Math.max(1, Math.round(y + h) - Y));
+    }
     function pkR(x, y, w, h, col) {   // rectángulo alineado a la cuadrícula de píxeles
       const u = pkU();
       ctx.fillStyle = col;
-      ctx.fillRect(Math.round(x / u) * u, Math.round(y / u) * u, Math.max(u, Math.round(w / u) * u), Math.max(u, Math.round(h / u) * u));
+      pkFill(Math.round(x / u) * u, Math.round(y / u) * u, Math.max(u, Math.round(w / u) * u), Math.max(u, Math.round(h / u) * u));
     }
     function pkLine(x0, y0, x1, y1, col) {
       const u = pkU();
       const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / u));
       ctx.fillStyle = col;
       for (let i = 0; i <= n; i++) {
-        ctx.fillRect(Math.round((x0 + (x1 - x0) * i / n) / u) * u, Math.round((y0 + (y1 - y0) * i / n) / u) * u, u, u);
+        pkFill(Math.round((x0 + (x1 - x0) * i / n) / u) * u, Math.round((y0 + (y1 - y0) * i / n) / u) * u, u, u);
       }
     }
     function pkSeen(x0, x1) { return x1 > camX - 8 && x0 < camX + canvas.width + 8; }
@@ -6189,6 +6245,8 @@
           }
         }
       }
+
+      drawSubsuelo();
 
       // Resaltar adyacentes
       const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
