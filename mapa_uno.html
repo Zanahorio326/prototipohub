@@ -1961,7 +1961,7 @@
       const shownRows = VIEW_ROWS;
       canvas.height = shownRows * TILE;
       SKY_ROWS = MAP.cielo ? Math.max(2, Math.min(MAP.cielo, shownRows - 5)) : 4;
-      if (MAP.d25) D25.resize();
+      D25.resize();
       { const r = canvas.getBoundingClientRect(); const ds = document.documentElement.style; ds.setProperty('--xl', Math.round(r.left) + 'px'); ds.setProperty('--xr', Math.round(r.right) + 'px'); window.__ctlReset = true; }
       miner.x = miner.col * TILE + TILE / 2;
       miner.y = miner.row * TILE + TILE / 2;
@@ -4939,7 +4939,7 @@
     let bowPid = null, bowX = 0, bowY = 0;
     hitEl.addEventListener('pointerdown', function(e) {
       e.preventDefault(); hitEl.classList.add('on');
-      if (MAP.d25 && heldType() === 'bow') {
+      if (heldType() === 'bow') {
         if (!mapaLibre() || miner.rolling) return;
         bowPid = e.pointerId; bowX = e.clientX; bowY = e.clientY; D25.bowStart(e.pointerId);
         try { hitEl.setPointerCapture(e.pointerId); } catch (x) {}
@@ -4962,10 +4962,10 @@
       if (d) { if (mapaLibre()) { e.preventDefault(); if (keyStack.indexOf(d) < 0) keyStack.push(d); } return; }
       if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') && !e.repeat && mapaLibre()) {
         e.preventDefault();
-        if (MAP.d25 && heldType() === 'bow') { if (!miner.rolling) D25.bowStart('key'); } else accionBtn();
+        if (heldType() === 'bow') { if (!miner.rolling) D25.bowStart('key'); } else accionBtn();
       }
     });
-    window.addEventListener('keyup', function(e) { if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') && MAP.d25 && D25.bowCharge.active && D25.bowCharge.id === 'key') D25.releaseBow(); });
+    window.addEventListener('keyup', function(e) { if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') && D25.bowCharge.active && D25.bowCharge.id === 'key') D25.releaseBow(); });
     window.addEventListener('keyup', function(e) { const d = KEYDIR[e.key]; if (d) keyStack = keyStack.filter(function(x) { return x !== d; }); });
     window.addEventListener('blur', function() { keyStack = []; joyRelease(); });
     // ===== Barra lateral de acciones (abraza el botón de golpe): Inventario · Código de partida · Acción contextual (Hombre Topo / Comer / Curar / Explorar...) =====
@@ -5487,7 +5487,7 @@
 
       if (held === 'bow') {
         // Arco de madera con cuerda; al cargar, la cuerda y la flecha se tensan hacia atrás
-        const pull = (p === miner && MAP.d25) ? (D25.bowCharge.active ? D25.bowCharge.power : 0) : 0;
+        const pull = p === miner ? (D25.bowCharge.active ? D25.bowCharge.power : 0) : 0;
         const bx = 13, by = -6, br = 11, ex = bx + Math.cos(1.15) * br, ey1 = by - Math.sin(1.15) * br, ey2 = by + Math.sin(1.15) * br;
         const nock = bx + br - 2 - pull * 7;
         ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
@@ -7100,6 +7100,345 @@
       }
     }
 
+
+    function shadeCol(c, f) {
+      const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return c;
+      const n = parseInt(m[1], 16);
+      return 'rgb(' + Math.round(((n >> 16) & 255) * f) + ',' + Math.round(((n >> 8) & 255) * f) + ',' + Math.round((n & 255) * f) + ')';
+    }
+
+    // Curandero 2.5D: túnica verde con capucha, barba blanca, cruz al pecho y frasco burbujeante
+    function drawHealer25(col) {
+      const cx = Math.round(col * TILE + TILE / 2), cy = Math.round(projY(TILE / 2));
+      const u = Math.max(1, TILE / 28), t = performance.now() / 1000;
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+      const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1, backView = cosP < 0;
+      const px = function(gx, gy, gw, gh, c) { ctx.fillStyle = c; ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u)); };
+      ctx.save();
+      ctx.translate(cx, cy); ctx.scale(1, signY); ctx.translate(-cx, -cy);
+      const bY = function(gy) { return Math.round(gy * (0.35 + 0.65 * absCos)); };
+      const bH = function(gh) { return Math.max(1, Math.round(gh * (0.35 + 0.65 * absCos))); };
+      px(-6, bY(7), 12, 3, 'rgba(0,0,0,0.36)');
+      // túnica
+      px(-5, bY(-1), 10, bH(8), backView ? '#14532d' : '#166534');
+      px(-5, bY(-1), 2, bH(8), '#14532d');
+      if (!backView) {
+        px(-1, bY(0), 2, bH(5), '#f5e6c8'); px(-2, bY(1), 4, bH(1), '#f5e6c8');   // cruz
+        px(-5, bY(5), 10, bH(1), '#fde047');                                          // cinturón
+        // brazo con frasco
+        px(5, bY(-1), 2, bH(5), '#166534'); px(5, bY(3), 2, bH(1), '#fcd9b6');
+        const bub = Math.round(Math.sin(t * 4) * 0.6 + 0.6);
+        px(6, bY(-2) - bub, 3, bH(3), '#a7f3d0'); px(6, bY(0) - bub, 3, bH(1), '#16a34a'); px(7, bY(-3) - bub, 1, bH(1), '#8b5a2b');
+      } else {
+        px(-5, bY(-2), 10, bH(8), '#14532d'); px(-1, bY(-1), 2, bH(6), '#052e16');
+      }
+      // rostro y barba
+      const faceVis = Math.max(0, (absCos - 0.18) / 0.82);
+      if (faceVis > 0.05) {
+        const fh = Math.max(1, Math.round(6 * faceVis)), fy = Math.round(-7 * absCos);
+        px(-4, fy, 8, fh, backView ? '#14532d' : '#e8b894');
+        if (!backView && faceVis > 0.4) {
+          px(-2, fy + 1, 1, Math.max(1, Math.round(2 * faceVis)), '#1e293b'); px(1, fy + 1, 1, Math.max(1, Math.round(2 * faceVis)), '#1e293b');
+          px(-3, fy + fh - 1, 6, Math.max(1, Math.round(4 * faceVis)), '#e5e7eb'); px(-2, fy + fh + 2, 4, Math.max(1, Math.round(2 * faceVis)), '#f5f5f4');
+        }
+      }
+      // capucha
+      const hoodY = Math.round(-9 * absCos - 4 * sinP), hoodH = Math.round(3 + sinP * 6);
+      const topY = Math.round(-12 * absCos - 3 * sinP), topH = Math.round(3 + sinP * 3);
+      px(-5, hoodY, 10, hoodH, '#15803d'); px(-4, topY, 8, topH, '#166534'); px(-3, topY + 1, 6, Math.max(1, topH - 2), '#4ade80');
+      ctx.restore();
+    }
+
+    function drawMiner25(p, held, moving, look) {
+      const isSelf = p === miner, x = Math.round(p.x), y = Math.round(p.y);
+      const c1 = (look && look.c1) || (typeof look === 'string' ? look : '#1d4ed8'), c2 = (look && look.c2) || c1, c1d = shadeCol(c1, 0.8);
+      const bowC = isSelf ? bowCharge : { active: false, angle: 0, power: 0 };
+      p.rollBlend = (p.rollBlend || 0) + ((p.rolling ? 1 : 0) - (p.rollBlend || 0)) * 0.35;
+      const u = Math.max(2, Math.round(TILE / 24));
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+      const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
+      const px = function(gx, gy, gw, gh, col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x + Math.round(gx * u), y + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+      };
+            const wsin = moving ? Math.sin(p.walkT) : 0;
+      const bob = moving ? -Math.round(Math.abs(wsin) * 1.2 * Math.max(0.3, absCos)) : 0;
+
+      const rb = p.rollBlend || 0;
+      const shW = Math.round(10 - rb * 2);
+
+      if (rb >= 0.45) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, signY);
+        ctx.translate(-x, -y);
+        px(-Math.floor(shW / 2), 7, shW, 3, 'rgba(0,0,0,0.38)');
+        const ph = p.rollPh || 0, df = p.face;
+        const pop = Math.min(1, (rb - 0.45) / 0.55);
+        const arc = Math.abs(Math.sin(ph * 0.5)) * pop;
+        const airY = -Math.round(arc * 4) + Math.round((1 - pop) * 2);
+        const dv = DIRV[df] || [0, 1];
+
+        if (pop > 0.3) {
+          for (let g = 2; g >= 1; g--) {
+            const gx = x - dv[0] * g * u * 3, gy = y + (airY - dv[1] * g * 2 * Math.max(0.4, absCos)) * u;
+            ctx.fillStyle = g === 2 ? 'rgba(59,130,246,' + (0.18 * pop).toFixed(2) + ')' : 'rgba(96,165,250,' + (0.34 * pop).toFixed(2) + ')';
+            ctx.fillRect(gx - 4 * u, gy - 4 * u, 8 * u, 8 * u);
+          }
+        }
+
+        const sx = ((df === 'left' || df === 'right') ? (1 + (1 - arc) * 0.14) : (1 - arc * 0.1)) * (0.85 + 0.15 * pop);
+        const sy = ((df === 'left' || df === 'right') ? (1 - (1 - arc) * 0.12) : (1 + arc * 0.14)) * (0.78 + 0.22 * pop) * (0.68 + 0.32 * absCos);
+        ctx.save();
+        ctx.translate(x, y + Math.round((1 + airY) * (0.4 + 0.6 * absCos)) * u);
+        ctx.scale(sx, sy);
+
+        const oct = function(r, col) {
+          ctx.fillStyle = col;
+          ctx.fillRect(-r * u, -(r - 1) * u, r * 2 * u, (r - 1) * 2 * u);
+          ctx.fillRect(-(r - 1) * u, -r * u, (r - 1) * 2 * u, r * 2 * u);
+        };
+        oct(5, '#0f172a');
+        oct(4, c1);
+
+        if (df === 'left' || df === 'right') {
+          const dir = df === 'right' ? 1 : -1;
+          const ang = dir * ph;
+          // Proyección 2.5D de los cuadrantes en la voltereta: combina giro vertical (absCos) y vista superior (sinP)
+          const q = function(a, w, h, col) {
+            const t = ang + a;
+            const qx = Math.round(Math.cos(t) * 2.5) * u;
+            const qy = Math.round(Math.sin(t) * 2.4 * absCos - Math.sin(t) * 0.4 * sinP) * u;
+            const qh = Math.max(1, Math.round(h * (0.55 + 0.45 * absCos)));
+            ctx.fillStyle = col;
+            ctx.fillRect(qx - Math.floor(w * u / 2), qy - Math.floor(qh * u / 2), w * u, qh * u);
+          };
+          q(-Math.PI / 2, 4, 3, '#eab308');
+          q(-Math.PI / 2, 2, 1, '#fef08a');
+          q(Math.PI / 2,  4, 2, '#451a03');
+          q(0,            3, 3, '#fbbf24');
+          q(Math.PI,      3, 3, '#1e3a8a');
+          if (sinP > 0.35) {
+            // Destello superior de casco/espalda al girar visto desde ángulo o arriba
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(Math.round(Math.cos(ang) * 1.5) * u - u, -3 * u, 2 * u, 2 * u);
+          }
+        } else {
+          const sg = df === 'down' ? 1 : -1;
+          const bands = [
+            { a: 0,           h: 3, col: '#eab308', w: 4 },
+            { a: 0.45,        h: 2, col: '#fef08a', w: 2 },
+            { a: Math.PI * 0.5, h: 3, col: '#fbbf24', w: 3 },
+            { a: Math.PI,     h: 3, col: '#1e3a8a', w: 4 },
+            { a: Math.PI * 1.45, h: 2, col: '#451a03', w: 3 }
+          ];
+          bands.forEach(function(b) {
+            const t = b.a + sg * ph;
+            if (Math.cos(t) < -0.15) return;
+            const by = Math.round(Math.sin(t) * 2.8 * (0.45 + 0.55 * absCos)) * u;
+            const bh = Math.max(1, Math.round(b.h * (0.55 + 0.45 * absCos)));
+            ctx.fillStyle = b.col;
+            ctx.fillRect(-b.w * u, by - u, b.w * 2 * u, bh * u);
+          });
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(-6 * u, -u, u, 2 * u);
+          ctx.fillRect(5 * u, -u, u, 2 * u);
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, signY);
+      ctx.translate(-x, -y);
+
+      const bY = function(gy) { return Math.round(gy * (0.35 + 0.65 * absCos)); };
+      const bH = function(gh) { return Math.max(1, Math.round(gh * (0.35 + 0.65 * absCos))); };
+
+      // Sombra anclada bajo los pies
+      px(-Math.floor(shW / 2), bY(7), shW, 3, 'rgba(0,0,0,0.38)');
+
+      let tuckCtx = false;
+      if (rb > 0) {
+        const t = Math.min(1, rb / 0.45);
+        tuckCtx = true;
+        ctx.save();
+        ctx.translate(x, y + Math.round(t * 3 * u));
+        ctx.scale(1 + t * 0.18, 1 - t * 0.34);
+        ctx.translate(-x, -y);
+      }
+
+      const rawFace = p.face || 'down';
+      const backView = cosP < 0;
+      const face = backView ? (rawFace === 'down' ? 'up' : (rawFace === 'up' ? 'down' : rawFace)) : rawFace;
+      const side = face === 'left' || face === 'right';
+      const legL = moving ? Math.round(Math.max(0, wsin) * 1.5) : 0;
+      const legR = moving ? Math.round(Math.max(0, -wsin) * 1.5) : 0;
+      const hipY = bY(3 + bob);
+
+      // Piernas y botas (visibles en frente, diagonal y cenital)
+      if (side) {
+        const stepOff = moving ? Math.round(wsin * 1.4) : 0;
+        const hL = bH(Math.max(2, 4 - legL)), hR = bH(Math.max(2, 4 - legR));
+        px(-2 + stepOff, hipY, 3, hL, '#1e3a8a');
+        px(-2 + stepOff, hipY + hL, 3, 2, '#451a03');
+        px(-1 - stepOff, hipY, 3, hR, '#172554');
+        px(-1 - stepOff, hipY + hR, 3, 2, '#451a03');
+      } else {
+        const stepL = moving ? Math.round(wsin * 1.2 * sinP) : 0;
+        const hL = bH(Math.max(2, 4 - legL)), hR = bH(Math.max(2, 4 - legR));
+        px(-4, hipY + stepL, 3, hL, '#1e3a8a');
+        px(-4, hipY + stepL + hL, 3, 2, '#451a03');
+        px(1, hipY - stepL, 3, hR, '#1e3a8a');
+        px(1, hipY - stepL + hR, 3, 2, '#451a03');
+      }
+
+      // Torso y hombros (se ensanchan suavemente en ángulos diagonales/cenitales)
+      const shExp = Math.round(sinP * 2);
+      const tw = (side ? 6 : 8) + shExp * 2, tx = (side ? -3 : -4) - shExp;
+      const torsoY = bY(-2 + bob), torsoH = bH(6);
+      px(tx, torsoY, tw, torsoH, c1);
+      px(tx, torsoY, 2, torsoH, c1d);
+      if (absCos > 0.25) {
+        px(tx, bY(2 + bob), tw, 1, '#78350f');
+        px(side ? 0 : -1, bY(2 + bob), 2, 1, '#fbbf24');
+      }
+      if (!side && face !== 'up' && absCos > 0.35) {
+        px(-2, bY(-1 + bob), 4, bH(2), c2);
+      } else if (face === 'up') {
+        px(-3, torsoY, 6, Math.max(2, bH(4)), '#78350f'); // mochila/tirantes vistos de atrás
+      }
+
+      // Cabeza y cara (se asoman bajo el casco en ángulos diagonales)
+      const hw = side ? 6 : 8, hx = side ? -3 : -4;
+      const faceVis = Math.max(0, (absCos - 0.18) / 0.82);
+      if (faceVis > 0.05) {
+        const fh = Math.max(1, Math.round(6 * faceVis));
+        const fy = Math.round((-8 + bob) * absCos);
+        px(hx, fy, hw, fh, face === 'up' ? '#92400e' : '#fbbf24');
+        if (face !== 'up' && faceVis > 0.35) {
+          px(hx, fy + fh - 1, hw, 1, '#d97706');
+          const eyeH = Math.max(1, Math.round(2 * faceVis));
+          const eyeY = fy + Math.max(0, Math.round(2 * faceVis));
+          if (face === 'left') px(-2, eyeY, 1, eyeH, '#1e293b');
+          else if (face === 'right') px(1, eyeY, 1, eyeH, '#1e293b');
+          else { px(-2, eyeY, 1, eyeH, '#1e293b'); px(1, eyeY, 1, eyeH, '#1e293b'); }
+        }
+      }
+
+      // Casco minero 2.5D: en diagonal muestra copa amplia + borde + linterna
+      const helmY = Math.round((-10 + bob) * absCos - 4 * sinP);
+      const helmH = Math.round(3 + sinP * 5);
+      const crownY = Math.round((-11 + bob) * absCos - 3 * sinP);
+      const crownH = Math.round(1 + sinP * 5);
+      px(hx - 1, helmY, hw + 2, helmH, '#eab308');
+      px(hx, crownY, hw, crownH, '#facc15');
+      px(hx + 1, crownY, Math.max(2, hw - 2), Math.max(1, Math.round(crownH * 0.5)), '#fde047');
+      px(hx - 1, helmY + helmH - 1, hw + 2, 1, '#ca8a04');
+      if (face !== 'up') {
+        const lx = face === 'left' ? -3 : (face === 'right' ? 1 : -1);
+        const ly = helmY + Math.max(0, helmH - 2);
+        px(lx, ly, 2, 2, '#fef08a');
+        px(lx, ly, 1, 1, '#ffffff');
+      }
+
+      // Brazos / Puños / Herramienta
+      const h = held;
+      const sw = p.swinging ? 2 : 0;
+      const dirX = face === 'left' ? -1 : 1;
+      const armY = bY(-1 + bob);
+      if (!h) {
+        const pL = p.swinging && p.punchSide < 0 ? 2 : 0;
+        const pR = p.swinging && p.punchSide > 0 ? 2 : 0;
+        if (!side) {
+          px(-6 - shExp, armY - pL, 2, bH(3), c1); px(-6 - shExp, armY + bH(2) - pL, 2, 2, '#fbbf24');
+          px(4 + shExp, armY - pR, 2, bH(3), c1); px(4 + shExp, armY + bH(2) - pR, 2, 2, '#fbbf24');
+        } else {
+          px(dirX * 2, bY(bob) - sw, 3 * dirX, 2, '#fbbf24');
+        }
+      } else if (h === 'bow') {
+        const aimAng = bowC.active
+          ? bowC.angle
+          : ((rawFace === 'right' ? 0 : (rawFace === 'left' ? Math.PI : (rawFace === 'up' ? -Math.PI / 2 : Math.PI / 2))));
+        const ldx = Math.cos(aimAng);
+        const ldy = Math.sin(aimAng) * signY;
+        const visAng = Math.atan2(ldy * Math.max(0.45, absCos), ldx);
+        const pull = bowC.active ? bowC.power : (p.swinging ? 0.2 : 0);
+        const pullPx = Math.round(pull * 3.5);
+        const pivotY = y + Math.round((bY(bob) + (ldy < -0.45 ? -3 : (ldy > 0.45 ? 1 : 0))) * u);
+
+        ctx.save();
+        ctx.translate(x, pivotY);
+        ctx.rotate(visAng);
+
+        // Mano delantera sosteniendo el arco (cuadrado)
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(5 * u, -1 * u, 2 * u, 2 * u);
+
+        // Arco curvo de madera
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(6 * u, -2 * u, 1 * u, 4 * u);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(5 * u, -4 * u, 1 * u, 2 * u);
+        ctx.fillRect(5 * u,  2 * u, 1 * u, 2 * u);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(4 * u, -5 * u, 1 * u, 1 * u);
+        ctx.fillRect(4 * u,  4 * u, 1 * u, 1 * u);
+
+        // Cuerda tensándose en V al recargar
+        const nockX = 4 - pullPx;
+        ctx.fillStyle = '#e2e8f0';
+        for (let s = 0; s <= 4; s++) {
+          const t = s / 4;
+          const sx = Math.round((4 + (nockX - 4) * t) * u);
+          const syU = Math.round((-5 + 5 * t) * u);
+          const syD = Math.round((4 - 4 * t) * u);
+          ctx.fillRect(sx, syU, u, u);
+          ctx.fillRect(sx, syD, u, u);
+        }
+
+        // Flecha cargada
+        const tipX = 9 - Math.floor(pullPx * 0.35);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(nockX * u, -Math.floor(u / 2), (tipX - nockX) * u, u);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(nockX * u, -Math.floor(u / 2), u, u);
+        ctx.fillStyle = pull > 0.85 ? '#fde047' : '#e2e8f0';
+        ctx.fillRect(tipX * u, -u, u, 2 * u);
+
+        // Segunda mano tirando de la cuerda (cuadrado)
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect((nockX - 1) * u, -1 * u, 2 * u, 2 * u);
+
+        ctx.restore();
+      } else {
+        const ax = face === 'left' ? (-5 - shExp - sw) : (4 + shExp + sw);
+        px(face === 'left' ? (-5 - shExp) : (4 + shExp), bY(bob), 2, 2, '#fbbf24');
+        const tY = bY(bob);
+        if (h === 'pick') {
+          px(ax, tY - 5 + sw, 1, 6, '#78350f');
+          px(ax - 2, tY - 6 + sw, 5, 1, '#94a3b8');
+          px(ax - 1, tY - 7 + sw, 3, 1, '#e2e8f0');
+        } else if (h === 'sword') {
+          px(ax - 1, tY + sw, 3, 1, '#eab308');
+          px(ax, tY - 6 + sw, 1, 6, '#e2e8f0');
+          px(ax, tY - 7 + sw, 1, 1, '#ffffff');
+        } else if (h === 'dynamite') {
+          px(ax, tY - 3, 2, 4, '#dc2626');
+          px(ax, tY - 1, 2, 1, '#fef2f2');
+          px(ax, tY - 5, 1, 2, '#fde047');
+        } else if (h === 'cooked') {
+          px(ax, tY - 2, 3, 3, '#b45309');
+          px(ax, tY - 3, 2, 1, '#f5f5f4');
+        }
+      }
+      if (tuckCtx) ctx.restore();
+      ctx.restore();
+    }
+
+    // Hombre Topo en pixel art 2.5D detallado (frontal, diagonal, cenital y espalda)
     // ----- Entidades del juego dibujadas con su sprite normal pero proyectadas (aplastadas) según la inclinación -----
     function ent(wy, fn) {
       const cosP = Math.cos(camPitch), k = (0.35 + 0.65 * Math.abs(cosP)) * (cosP >= 0 ? 1 : -1);
@@ -7128,7 +7467,8 @@
       const bCount = bRoll < 0.30 ? 0 : (bRoll < 0.70 ? 1 : 2), bCand = [];
       for (let c = 0; c < COLS; c++) {
         if (c === START_COL) continue;
-        if (NPCS.some(function(n) { return Math.abs(n.col - c) <= 0; })) continue;
+        if (NPCS.some(function(n) { return Math.abs(n.col - c) <= 2; })) continue;   // nada junto a los NPC
+        if (c <= 2 || c >= COLS - 3) continue;                                          // ni en las salidas laterales
         if (grid[1][c] && grid[1][c].type !== 'empty' && grid[1][c].type !== 'metal') bCand.push(c);
       }
       for (let i = 0; i < bCount && bCand.length > 0; i++) {
@@ -7189,8 +7529,9 @@
           NPCS.forEach(function(n) {
             if (n.tipo === 'cazador') { drawHunter(n.col); return; }
             MERCHANT_COL = n.col;
+            if (n.tipo === 'curandero') { drawHealer25(n.col); return; }
             ent(TILE / 2, function() {
-              if (n.tipo === 'herrero') drawBlacksmith(); else if (n.tipo === 'sastre') drawTailor(); else if (n.tipo === 'curandero') drawHealer(); else drawMerchant();
+              if (n.tipo === 'herrero') drawBlacksmith(); else if (n.tipo === 'sastre') drawTailor(); else drawMerchant();
             });
           });
           MERCHANT_COL = keep;
@@ -7205,7 +7546,7 @@
         }
       }
       if (minerVisRow < r0 || minerVisRow > r1) drawSelf();
-      drawRemotePlayers(ent, swapFace, upright);
+      drawRemotePlayers({ draw: dibujaJugador, upright: upright });
 
       // Bloques adyacentes minables
       if (!isMoving()) {
@@ -7219,6 +7560,7 @@
           }
         });
       }
+      ent(TILE, drawExits);   // brillos laterales hacia los mapas vecinos
       drawBlasts(); drawArrows(); drawBowAim(); drawHunterBubble();
       if (HORA.n > 0.01) {   // noche: el mundo se tiñe de azul (igual que en los otros mapas)
         const k = 0.88 * HORA.n, T = [255 - (255 - 88) * k, 255 - (255 - 104) * k, 255 - (255 - 188) * k], Rr = R * 1.6;
@@ -7258,18 +7600,20 @@
       }
       ctx.restore();
     }
-    function drawSelf() {
-      ent(miner.y, function() {
-        swapFace(miner, function() { drawMiner(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined); });
-      });
+    const PROPIOS = { pick: 1, sword: 1, dynamite: 1, cooked: 1, bow: 1 };
+    function dibujaJugador(p, held, moving, look) {   // minero 2.5D de la maqueta; con objetos que no tiene, el sprite normal proyectado
+      const spec = held && !PROPIOS[held];
+      if (spec || (p === miner && eatAnim)) { ent(p.y, function() { swapFace(p, function() { drawMiner(p, held, moving, look); }); }); return; }
+      drawMiner25(p, held, moving, look);
     }
+    function drawSelf() { dibujaJugador(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined); }
     function reset() { camPitch = 0; arrows = []; hunterCatch = { t: 0, dir: 1 }; hunterBubble = { text: '', life: 0 }; }
 
     return {
       world: world, resize: resize, genScenery: genScenery, reset: reset, label: label,
       get pitch() { return camPitch; }, set pitch(v) { camPitch = Math.max(0, Math.min(Math.PI, v)); },
       back: function() { return Math.cos(camPitch) < 0; },
-      projY: projY, getCamRoll: getCamRoll, cellAt: cellAt,
+      projY: projY, getCamRoll: getCamRoll, cellAt: cellAt, drawPlayer: dibujaJugador, tickBow: function() { updateBowCharge(); updateArrows(); }, drawBowStuff: function() { drawArrows(); drawBowAim(); },
       bowActive: bowActive, bowStart: bowStart, bowAim: bowAim, bowFace: bowFace, releaseBow: releaseBow, bowCharge: bowCharge,
       hunterBubbleSay: function(t) { hunterBubble = { text: t, life: 2.3 }; }
     };
@@ -7457,9 +7801,11 @@
 
       joyTick();
       updateMiner();
+      D25.tickBow();   // arco: carga y flechas (también en los mapas 2D)
       // (ya no se cruza solo: en el borde aparece el botón Explorar)
       drawRemotePlayers();
       drawMiner(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined);
+      D25.drawBowStuff();
       drawSubsuelo();   // bajo la capa 0 todo (incluidos otros jugadores) queda en penumbra salvo el radio del casco
       if (MAP.plano) { drawParkOver(); drawParkArch(); }   // el cartel va por encima de todo
 
@@ -8050,7 +8396,7 @@
     }
 
     // Dibuja a los demás jugadores y sus topos (y flechas si están fuera de pantalla)
-    function drawRemotePlayers(ent, swapFace, upright) {   // en el mapa 2.5D recibe las funciones de proyección
+    function drawRemotePlayers(d25) {   // en el mapa 2.5D recibe { draw, upright } para dibujarlos con la cámara inclinada
       if (!mp.active) return;
       Object.keys(mp.players).forEach(function(id) {
         const p = mp.players[id];
@@ -8063,8 +8409,8 @@
 
         const color = p.color || ('hsl(' + p.hue + ', 70%, 45%)');
         const tagColor = p.color ? lighten(nameBase(p.color, p.color2, p.ncol), 0.45) : 'hsl(' + p.hue + ', 90%, 75%)';
-        const dibuja = function() { drawMiner(p, p.held, moving, p.color ? lookOf(p.color, p.color2) : color); };
-        if (ent) ent(p.y, function() { swapFace(p, dibuja); }); else dibuja();
+        const lk = p.color ? lookOf(p.color, p.color2) : color;
+        if (d25) d25.draw(p, p.held, moving, lk); else drawMiner(p, p.held, moving, lk);
 
         // Nombre sobre la cabeza
         const nombre = function(ox, oy) {
@@ -8075,7 +8421,7 @@
           ctx.fillStyle = tagColor;
           ctx.fillText(p.name, ox, oy);
         };
-        if (upright) upright(p.x, p.y, function() { nombre(0, -TILE * 0.62); }); else nombre(p.x, p.y - TILE * 0.62);
+        if (d25) d25.upright(p.x, p.y, function() { nombre(0, -TILE * 0.62); }); else nombre(p.x, p.y - TILE * 0.62);
 
         // Fuera de pantalla: marcador en el borde con su profundidad
         const top = camY;
