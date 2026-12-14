@@ -1152,13 +1152,13 @@
     window.MAP_ID = MAP_ID;
     let VIEW_COLS = 12;                    // columnas que caben en pantalla (el parque las ajusta a su ancho)
     const MAPS = {
-      // Uno = el antiguo uno + dos unidos: 20 columnas, comerciante a la izquierda y herrero a la derecha
-      uno: { nombre: 'Mapa uno', mundo: 'uno20', cols: 20, npc: 'comerciante', npcCol: 2, inicio: Math.floor(VIEW_COLS / 2),
-             npcs: [{ tipo: 'comerciante', col: 2 }, { tipo: 'herrero', col: 14 }],
+      // Uno: 35 columnas con tres NPC separados por 13 bloques (columnas 3, 17 y 31): comerciante, herrero y sastre
+      uno: { nombre: 'Mapa uno', mundo: 'uno20', cols: 35, npc: 'comerciante', npcCol: 3, inicio: Math.floor(VIEW_COLS / 2),
+             npcs: [{ tipo: 'comerciante', col: 3 }, { tipo: 'herrero', col: 17 }, { tipo: 'sastre', col: 31 }],
              salidas: [{ lado: 'derecha', a: 'mapa_dos.html', llegaPor: 'izquierda', nombre: 'Mapa dos' }] },
-      // Dos = el antiguo dos (sastre) + tres (curandero) unidos: 20 columnas, sastre a la izquierda y curandero a la derecha
-      dos: { nombre: 'Mapa dos', mundo: 'dos20', cols: 20, npc: 'sastre', npcCol: 5, inicio: 0,
-             npcs: [{ tipo: 'sastre', col: 5 }, { tipo: 'curandero', col: 14 }],
+      // Dos (2.5D): 20 columnas con cazador (arco) y curandero; la cámara se inclina de frontal a vista superior y otra cara
+      dos: { nombre: 'Mapa dos', mundo: 'dos20', cols: 20, d25: true, npc: 'cazador', npcCol: 3, inicio: 8,
+             npcs: [{ tipo: 'cazador', col: 3 }, { tipo: 'curandero', col: 14 }],
              salidas: [{ lado: 'izquierda', a: 'mapa_uno.html', llegaPor: 'derecha', nombre: 'Mapa uno' },
                        { lado: 'derecha', a: 'mapa_tres.html', llegaPor: 'izquierda', nombre: 'Mapa tres' }] },
       // Mapa plano (parque de atracciones a futuro): 50 columnas, sin excavar, con mucho cielo y 3 bloques de césped transitable
@@ -1219,6 +1219,7 @@
       // (en `uses` guarda cuántas quedan).
       // (max = dinamitas por ranura; no hay tope total, solo el de ranuras libres)
       dynamite: { label: 'Dinamita', icon: '🧨', max: 5, cost: 2, plural: 'dinamitas' },
+      bow: { label: 'Arco', icon: '🏹', max: 20, cost: 2, plural: 'arcos' },   // lo vende el cazador del mapa dos (2.5D)
       // Carne cocida: también en pilas de 5; en la mano habilita el botón de comer (+1 de vida)
       cooked: { label: 'Carne cocida', icon: '🍖', max: 5, plural: 'carnes cocidas' },
       apple: { label: 'Manzana', icon: '🍎', max: 5, plural: 'manzanas' }   // la sueltan los árboles del parque; +0,5 de vida
@@ -1939,6 +1940,7 @@
       grid = [];
       ensureRows(VIEW_ROWS + 6);
       respawnMiner();
+      if (MAP.d25) D25.genScenery(worldSeed);
     }
 
     function resize() {
@@ -1959,6 +1961,7 @@
       const shownRows = VIEW_ROWS;
       canvas.height = shownRows * TILE;
       SKY_ROWS = MAP.cielo ? Math.max(2, Math.min(MAP.cielo, shownRows - 5)) : 4;
+      if (MAP.d25) D25.resize();
       { const r = canvas.getBoundingClientRect(); const ds = document.documentElement.style; ds.setProperty('--xl', Math.round(r.left) + 'px'); ds.setProperty('--xr', Math.round(r.right) + 'px'); window.__ctlReset = true; }
       miner.x = miner.col * TILE + TILE / 2;
       miner.y = miner.row * TILE + TILE / 2;
@@ -2205,8 +2208,8 @@
       MERCHANT_COL = n.col;
       if (npcShown === n.tipo) return;
       npcShown = n.tipo;
-      ['comerciante', 'herrero', 'sastre', 'curandero'].forEach(function(t) { document.body.classList.toggle('npc-' + t, t === n.tipo); });
-      const titles = { comerciante: '🤝 Comerciante', herrero: '🔨 Herrero', sastre: '🧵 Sastre', curandero: '💚 Curandero' };
+      ['comerciante', 'herrero', 'sastre', 'curandero', 'cazador'].forEach(function(t) { document.body.classList.toggle('npc-' + t, t === n.tipo); });
+      const titles = { comerciante: '🤝 Comerciante', herrero: '🔨 Herrero', sastre: '🧵 Sastre', curandero: '💚 Curandero', cazador: '🏹 Cazador' };
       const el = document.getElementById('npc-title');
       if (el) el.textContent = titles[n.tipo] || '';
     }
@@ -2215,7 +2218,7 @@
     function openTrade() {
       closeSocial(true);
       closeInventory();
-      if (MAP.npc === 'comerciante' || MAP.npc === 'herrero' || MAP.npc === 'sastre' || MAP.npc === 'curandero') { openNpc(); return; }
+      if (MAP.npc === 'comerciante' || MAP.npc === 'herrero' || MAP.npc === 'sastre' || MAP.npc === 'curandero' || MAP.npc === 'cazador') { openNpc(); return; }
       showInventoryIn('trade-panel', MAP.npc === 'herrero' ? 'forge-section' : (MAP.npc === 'sastre' ? 'tailor-section' : (MAP.npc === 'curandero' ? 'healer-section' : 'forge-section')));   // inventario visible, encima de la tienda
       document.getElementById('trade-panel').classList.add('open');
       if (MAP.npc === 'sastre') tailorInit();
@@ -2415,6 +2418,10 @@
         npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, rev: shopReverse, cooked: toolUnits('cooked'), items: items });
         return;
       }
+      if (npcTipo === 'cazador') {
+        npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, rev: shopReverse, block: { bow: toolBuyBlock('bow') } });
+        return;
+      }
       npcSend({ t: 'estado', ore: ore, over: gameOver, tools: inv, slots: slots, cookRoom: !!(stackWithRoom('cooked') || tools.length < toolCap()),
         block: { pick: toolBuyBlock('pick'), sword: toolBuyBlock('sword'), dynamite: toolBuyBlock('dynamite') } });
     }
@@ -2424,7 +2431,7 @@
       npcTipo = MAP.npc;
       document.body.classList.add('park-open');
       npcPlace(); npcBox.classList.add('open'); npcSeguir();
-      npcFrame.src = (npcTipo === 'herrero' ? 'npc_dos.html' : npcTipo === 'sastre' ? 'npc_tres.html' : npcTipo === 'curandero' ? 'npc_cuatro.html' : 'npc_uno.html') + '?emb=1';
+      npcFrame.src = (npcTipo === 'herrero' ? 'npc_dos.html' : npcTipo === 'sastre' ? 'npc_tres.html' : npcTipo === 'curandero' ? 'npc_cuatro.html' : npcTipo === 'cazador' ? 'npc_cinco.html' : 'npc_uno.html') + '?emb=1';
       clearInterval(npcTimer);
       npcTimer = setInterval(function() { if (!nearMerchant() || gameOver) { closeNpc(); return; } npcEstado(); }, 400);
     }
@@ -2940,7 +2947,7 @@
         b.classList.toggle('social', mode === 'social');
         b.classList.toggle('explore', mode === 'explore');
         b.classList.toggle('play', mode === 'play' || mode === 'shake');
-        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : '🤝 Comerciar'))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : (mode === 'shake' ? '🌳 Agitar' : 'Hombre Topo')))));
+        b.textContent = mode === 'trade' ? (MAP.npc === 'herrero' ? '🔨 Forjar' : (MAP.npc === 'sastre' ? '🧵 Sastre' : (MAP.npc === 'curandero' ? '💚 Curandero' : (MAP.npc === 'cazador' ? '🏹 Cazador' : '🤝 Comerciar')))) : (mode === 'heal' ? 'Curar ❤️‍🩹' : mode === 'eat' ? '🍖 Comer' : (mode === 'social' ? 'Socializar 👤' : (mode === 'explore' ? '🌍 Explorar' : (mode === 'play' ? '🎡 Jugar' : (mode === 'shake' ? '🌳 Agitar' : 'Hombre Topo')))));
         b.disabled = (mode === null);
         if (mode === 'explore' && exploreLeft() <= 0) {
           flashHint('¿Qué habrá más allá? Toca Explorar');
@@ -4864,6 +4871,27 @@
     let joyHX = 100, joyHY = 200;
     function joyPlace(cx, cy) { const jw = joyEl.offsetWidth || 100; joyEl.style.left = Math.round(cx - jw / 2) + 'px'; joyEl.style.top = Math.round(cy - jw / 2) + 'px'; }
     function joyHome() { joyPlace(joyHX, joyHY); }
+    // 2.5D (mapa dos): arrastrar en vertical sobre la mitad derecha del mapa inclina la cámara; doble toque la deja frontal
+    if (MAP.d25) {
+      let pd = null, lastTap = 0;
+      canvas.addEventListener('pointerdown', function(e) {
+        if (!mapaLibre() || e.clientX <= innerWidth * 0.5) return;
+        e.preventDefault();
+        const now = performance.now();
+        if (now - lastTap < 280) { D25.pitch = 0; lastTap = 0; return; }
+        lastTap = now;
+        pd = { id: e.pointerId, y: e.clientY, pitch: D25.pitch };
+        try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+      });
+      canvas.addEventListener('pointermove', function(e) { if (pd && e.pointerId === pd.id) D25.pitch = pd.pitch + (e.clientY - pd.y) / 90; });
+      const fin = function(e) { if (pd && e.pointerId === pd.id) pd = null; };
+      canvas.addEventListener('pointerup', fin); canvas.addEventListener('pointercancel', fin);
+      window.addEventListener('keydown', function(e) {
+        if (e.key === 'PageDown' || e.key === ']') D25.pitch = D25.pitch + 0.12;
+        else if (e.key === 'PageUp' || e.key === '[') D25.pitch = D25.pitch - 0.12;
+        else if (e.key === 'Home') D25.pitch = 0;
+      });
+    }
     // Joystick flotante: tocar en cualquier parte de la mitad izquierda del mapa lo hace aparecer bajo el pulgar
     window.addEventListener('pointerdown', function(e) {
       if (joyId !== null || !mapaLibre() || e.clientX > innerWidth * 0.5 || e.clientY < HEAD_H) return;
@@ -4907,15 +4935,37 @@
       if (!mapaLibre() || miner.rolling || staminaExhausted()) return;
       startRoll();
     }
-    hitEl.addEventListener('pointerdown', function(e) { e.preventDefault(); hitEl.classList.add('on'); accionBtn(); });
+    // Arco (mapa 2.5D): mantener el botón de golpe carga la flecha, arrastrar apunta y soltar dispara
+    let bowPid = null, bowX = 0, bowY = 0;
+    hitEl.addEventListener('pointerdown', function(e) {
+      e.preventDefault(); hitEl.classList.add('on');
+      if (MAP.d25 && heldType() === 'bow') {
+        if (!mapaLibre() || miner.rolling) return;
+        bowPid = e.pointerId; bowX = e.clientX; bowY = e.clientY; D25.bowStart(e.pointerId);
+        try { hitEl.setPointerCapture(e.pointerId); } catch (x) {}
+        return;
+      }
+      accionBtn();
+    });
+    window.addEventListener('pointermove', function(e) {
+      if (bowPid === null || e.pointerId !== bowPid) return;
+      const dx = e.clientX - bowX, dy = e.clientY - bowY;
+      if (Math.hypot(dx, dy) > 14) D25.bowAim(-dx, -dy);   // se apunta tirando hacia atrás, como una honda
+    });
+    function bowFin(e) { if (bowPid !== null && e.pointerId === bowPid) { bowPid = null; D25.releaseBow(); } }
+    window.addEventListener('pointerup', bowFin); window.addEventListener('pointercancel', bowFin);
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(n) { hitEl.addEventListener(n, function() { hitEl.classList.remove('on'); }); });
     const KEYDIR = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
     window.addEventListener('keydown', function(e) {
       const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
       const d = KEYDIR[e.key];
       if (d) { if (mapaLibre()) { e.preventDefault(); if (keyStack.indexOf(d) < 0) keyStack.push(d); } return; }
-      if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') && !e.repeat && mapaLibre()) { e.preventDefault(); accionBtn(); }
+      if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') && !e.repeat && mapaLibre()) {
+        e.preventDefault();
+        if (MAP.d25 && heldType() === 'bow') { if (!miner.rolling) D25.bowStart('key'); } else accionBtn();
+      }
     });
+    window.addEventListener('keyup', function(e) { if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') && MAP.d25 && D25.bowCharge.active && D25.bowCharge.id === 'key') D25.releaseBow(); });
     window.addEventListener('keyup', function(e) { const d = KEYDIR[e.key]; if (d) keyStack = keyStack.filter(function(x) { return x !== d; }); });
     window.addEventListener('blur', function() { keyStack = []; joyRelease(); });
     // ===== Barra lateral de acciones (abraza el botón de golpe): Inventario · Código de partida · Acción contextual (Hombre Topo / Comer / Curar / Explorar...) =====
@@ -4990,10 +5040,11 @@
         if (joyId === null) joyHome();
         arcLayout(xr, innerHeight - 44 - hw / 2, hw);
       }
-      const ico = heldType() === 'dynamite' ? '🧨' : (handEmpty() ? '👊' : '⛏️');
+      const ico = heldType() === 'dynamite' ? '🧨' : (heldType() === 'bow' ? '🏹' : (handEmpty() ? '👊' : '⛏️'));
       if (ico !== hitIco) { hitIco = ico; hitEl.textContent = ico; }
-      const dir = joyDir || keyStack[keyStack.length - 1];
+      let dir = joyDir || keyStack[keyStack.length - 1];
       if (!dir) return;
+      if (MAP.d25 && D25.back()) dir = dir === 'left' ? 'right' : (dir === 'right' ? 'left' : dir);   // vista de "otra cara": izquierda y derecha se invierten
       const v = DIRV[dir];
       if (!isMoving()) { miner.face = dir; miner.moveAt = performance.now(); }   // al empujar hacia un bloque, solo gira y lo mira
       const falta = Math.hypot(miner.targetCol * TILE + TILE / 2 - miner.x, miner.targetRow * TILE + TILE / 2 - miner.y);
@@ -5426,13 +5477,31 @@
 
       // Espada o pico (en la mano derecha)
       ctx.save();
-      if (p.swinging) {
+      if (held === 'bow') {
+        ctx.rotate(0);
+      } else if (p.swinging) {
         ctx.rotate(0.9);
       } else {
         ctx.rotate(-0.3 + (walking ? wsin * 0.15 : 0));
       }
 
-      if (held === 'sword') {
+      if (held === 'bow') {
+        // Arco de madera con cuerda; al cargar, la cuerda y la flecha se tensan hacia atrás
+        const pull = (p === miner && MAP.d25) ? (D25.bowCharge.active ? D25.bowCharge.power : 0) : 0;
+        const bx = 13, by = -6, br = 11, ex = bx + Math.cos(1.15) * br, ey1 = by - Math.sin(1.15) * br, ey2 = by + Math.sin(1.15) * br;
+        const nock = bx + br - 2 - pull * 7;
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(bx - 2, by, br, -1.15, 1.15); ctx.stroke();
+        ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(bx - 2, by, br, -1.15, 1.15); ctx.stroke();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey1); ctx.lineTo(nock, by); ctx.lineTo(ex - 2, ey2); ctx.stroke();
+        if (pull > 0) {
+          ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(nock, by); ctx.lineTo(bx + br + 3, by); ctx.stroke();
+          ctx.fillStyle = pull > 0.85 ? '#fde047' : '#e2e8f0'; ctx.fillRect(bx + br + 3, by - 1.5, 3, 3);
+        }
+        ctx.fillStyle = '#fbbf24'; ctx.fillRect(bx + br - 3, by - 2, 4, 4);   // mano
+      } else if (held === 'sword') {
         // Hoja plateada, guarda dorada y empuñadura
         ctx.fillStyle = '#e2e8f0';
         ctx.beginPath();
@@ -5631,7 +5700,8 @@
       if (subAmt < 0.01) return;   // en la capa 0 el casco no actúa: solo la niebla del subsuelo
       const P = Math.max(4, Math.round(TILE / 8));
       const lx = miner.x, ly = miner.y - TILE * 0.25, R0 = TILE * 1.5, R1 = TILE * 3.7;
-      const xa = Math.floor(camX / P) * P, xb = camX + canvas.width, ya = Math.floor(camY / P) * P, yb = camY + canvas.height;
+      let xa = Math.floor(camX / P) * P, xb = camX + canvas.width, ya = Math.floor(camY / P) * P, yb = camY + canvas.height;
+      if (MAP.d25) { const Rr = Math.ceil(Math.hypot(canvas.width, canvas.height)); xa = Math.floor((lx - Rr) / P) * P; xb = lx + Rr; ya = Math.floor((ly - Rr) / P) * P; yb = ly + Rr; }   // la cámara 2.5D puede girar el cuadro
       ctx.fillStyle = 'rgba(2,4,14,' + (0.97) + ')';
       for (let y = ya; y < yb; y += P) {
         const iy = Math.round(y / P);
@@ -6104,6 +6174,1107 @@
       }
     }
 
+  // =====================================================================
+  // 2.5D (mapa dos): la cámara se inclina de frontal (0°) a vista superior (90°) y "otra cara" (180°).
+  // Portado de la maqueta 2.5D. Solo dibuja; la lógica (bloques, topos, red, inventario) es la del juego.
+  // =====================================================================
+  const D25 = (function() {
+    let P = 4, DZ = 10, camPitch = 0;
+    let arrows = [], bushes = [], trees = [], hunterCatch = { t: 0, dir: 1 }, hunterBubble = { text: '', life: 0 };
+    function resize() { P = Math.max(3, Math.round(TILE / 12)); DZ = Math.round(TILE * 0.22); }
+    function hunterCol() { for (let i = 0; i < NPCS.length; i++) if (NPCS[i].tipo === 'cazador') return NPCS[i].col; return -99; }
+    const D25_TOP = { empty: '#020617', dirt: '#b45309', stone: '#94a3b8', gold: '#facc15', zanotita: '#4ade80', iron: '#d6cfc7', coal: '#52525b', metal: '#71717a' };
+    const D25_BLOCK = function(t) { const d = BLOCK_DEFS[t] || BLOCK_DEFS.dirt; return { color: d.color, dark: d.dark, hits: d.hits, top: D25_TOP[t] || d.color }; };
+    // Terreno continuo fuera de los bordes del mapa para que al orbitar jamás se vea el límite en pantalla
+    const BORDER_CELL_EMPTY = { type: 'empty', hitsLeft: 0, maxHits: 0 };
+    function cellAt(c, r) {
+      if (r < 0 || r >= grid.length) return BORDER_CELL_EMPTY;
+      if (c >= 0 && c < COLS) return grid[r][c];
+      if (r === 0) return BORDER_CELL_EMPTY;
+      if (r >= MAX_DEPTH) return { type: 'metal', hitsLeft: 1, maxHits: 1 };
+      const h = cellHash(c, r, 77) % 100;
+      const type = r >= 26 ? (h < 65 ? 'stone' : 'dirt') : (r >= 7 ? (h < 38 ? 'stone' : 'dirt') : (h < 15 ? 'stone' : 'dirt'));
+      const def = BLOCK_DEFS[type];
+      return { type: type, hitsLeft: def.hits, maxHits: def.hits };
+    }
+    // Proyección vertical 2.5D (0° frontal -> 90° arriba -> 180° otra cara)
+    function projY(wy) {
+      return miner.y + (wy - miner.y) * Math.cos(camPitch);
+    }
+    function slabHalfZ() {
+      return TILE * 0.68 * Math.sin(camPitch);
+    }
+    const ROLL_START = Math.PI * (60 / 180);
+    const ROLL_END   = Math.PI * (120 / 180);
+    function getCamRoll() {
+      const t = Math.max(0, Math.min(1, (camPitch - ROLL_START) / (ROLL_END - ROLL_START)));
+      return t * t * (3 - 2 * t) * Math.PI;
+    }
+    const bowCharge = { active: false, id: null, startX: 0, startY: 0, angle: Math.PI / 2, power: 0, startAt: 0 };
+    function screenDirToWorldAngle(sx, sy) {
+      const roll = getCamRoll(), cosR = Math.cos(roll), sinR = Math.sin(roll);
+      const cosP = Math.cos(camPitch);
+      const safeCosP = Math.abs(cosP) < 0.25 ? (cosP >= 0 ? 0.25 : -0.25) : cosP;
+      const wx = sx * cosR + sy * sinR;
+      const wy = (-sx * sinR + sy * cosR) / safeCosP;
+      return Math.atan2(wy, wx);
+    }
+    function dirToAngle(f) {
+      const v = DIRV[f] || [0, 1];
+      return screenDirToWorldAngle(v[0], v[1]);
+    }
+    function angleToFace(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return Math.abs(c) >= Math.abs(s) ? (c >= 0 ? 'right' : 'left') : (s >= 0 ? 'down' : 'up');
+    }
+    function startBowCharge(id, x, y) {
+      if (gameOver || !mapaLibre() || miner.rolling || heldType() !== 'bow') return;
+      bowCharge.active = true; bowCharge.id = id;
+      bowCharge.startX = x; bowCharge.startY = y;
+      const fv = DIRV[miner.face] || [0, 1];
+      bowCharge.angle = Math.atan2(fv[1], fv[0]);
+      bowCharge.power = 0; bowCharge.startAt = performance.now();
+    }
+    function releaseBow() {
+      if (!bowCharge.active) return;
+      const p = Math.max(0.2, bowCharge.power);
+      const ang = bowCharge.angle;
+      bowCharge.active = false;
+      if (gameOver || heldType() !== 'bow') return;
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      arrows.push({
+        x: miner.x + dx * TILE * 0.3,
+        y: miner.y + dy * TILE * 0.3,
+        dx: dx, dy: dy,
+        speed: TILE * (6 + 7.5 * p),
+        dmg: Number((0.5 + 1.5 * p).toFixed(1)),
+        life: 1.8
+      });
+      wearHeldTool();
+      startSwing();
+      playHit();
+      updateUI();
+    }
+    function updateBowCharge() {
+      if (!bowCharge.active) return;
+      if (gameOver || !mapaLibre() || heldType() !== 'bow') { bowCharge.active = false; return; }
+      bowCharge.power = Math.min(1, (performance.now() - bowCharge.startAt) / 650);
+    }
+    function drawBowAim() {
+      if (!bowCharge.active) return;
+      const p = bowCharge.power;
+      const dx = Math.cos(bowCharge.angle), dy = Math.sin(bowCharge.angle);
+      const reach = TILE * (1.1 + 2.2 * p);
+      const steps = 6;
+      for (let i = 1; i <= steps; i++) {
+        const dist = (reach * i) / steps;
+        const px = snap(miner.x + dx * dist), py = snap(projY(miner.y + dy * dist));
+        ctx.fillStyle = i === steps ? (p > 0.85 ? '#ef4444' : '#fde047') : 'rgba(255,255,255,0.75)';
+        const sz = i === steps ? P * 2 : P;
+        ctx.fillRect(px - Math.floor(sz / 2), py - Math.floor(sz / 2), sz, sz);
+      }
+      // Barra de carga sobre el minero
+      ctx.save();
+      ctx.translate(miner.x, miner.y);
+      ctx.rotate(-getCamRoll());
+      const bw = TILE * 0.8, bx = -bw / 2, by = -TILE * 0.8;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+      ctx.fillStyle = p > 0.85 ? '#ef4444' : (p > 0.45 ? '#f97316' : '#fde047');
+      ctx.fillRect(bx, by, bw * p, 4);
+      ctx.restore();
+    }
+
+    function updateArrows() {
+      if (gameOver) return;
+      for (let i = arrows.length - 1; i >= 0; i--) {
+        const a = arrows[i];
+        const sp = (a.speed || TILE * 9) * FDT;
+        a.x += a.dx * sp;
+        a.y += a.dy * sp;
+        a.life -= FDT;
+        const c = Math.floor(a.x / TILE), r = Math.floor(a.y / TILE);
+        if (a.life <= 0 || c < 0 || c >= COLS || a.y < -SKY_ROWS * TILE || r >= grid.length) {
+          arrows.splice(i, 1);
+          continue;
+        }
+        if (r >= 0 && grid[r][c].type !== 'empty') {
+          spawnParticles(a.x, a.y, '#b45309', 5);
+          arrows.splice(i, 1);
+          continue;
+        }
+        let caughtByBush = false;
+        for (let bi = 0; bi < bushes.length; bi++) {
+          const b = bushes[bi];
+          const bx = b.col * TILE + TILE / 2, by = TILE * 0.5;
+          if (Math.abs(a.x - bx) < TILE * 0.36 && Math.abs(a.y - by) < TILE * 0.38) {
+            b.swayV += a.dx * (9 + (a.dmg || 1) * 5);
+            b.pushY = Math.max(-1, Math.min(1, b.pushY + a.dy * 0.8));
+            b.rustle = 1;
+            b.arrows.push({ ox: a.x - bx, oy: a.y - by, dx: a.dx, dy: a.dy, life: 2.2, vib: 1 });
+            if (b.arrows.length > 3) b.arrows.shift();
+            spawnParticles(a.x, a.y, '#4ade80', 5);
+            spawnParticles(a.x, a.y, '#22c55e', 4);
+            spawnParticles(a.x, a.y, '#15803d', 2);
+            playHit();
+            arrows.splice(i, 1);
+            caughtByBush = true;
+            break;
+          }
+        }
+        if (caughtByBush) continue;
+        let caughtByTree = false;
+        for (let ti = 0; ti < trees.length; ti++) {
+          const tr = trees[ti];
+          const tx = tr.col * TILE + TILE / 2;
+          const hitTrunk = Math.abs(a.x - tx) < TILE * 0.22 && a.y >= -TILE * 0.1 && a.y <= TILE * 0.95;
+          const hitCanopy = Math.abs(a.x - tx) < TILE * 0.48 && a.y >= -TILE * 1.0 && a.y <= TILE * 0.12;
+          if (hitTrunk || hitCanopy) {
+            tr.swayV += a.dx * (7 + (a.dmg || 1) * 4);
+            tr.rustle = 1;
+            tr.arrows.push({ ox: a.x - tx, wy: a.y, dx: a.dx, dy: a.dy, life: 2.2, vib: 1 });
+            if (tr.arrows.length > 3) tr.arrows.shift();
+            if (hitCanopy) {
+              spawnParticles(a.x, a.y, '#4ade80', 5);
+              spawnParticles(a.x, a.y, '#22c55e', 4);
+            } else {
+              spawnParticles(a.x, a.y, '#92400e', 5);
+            }
+            playHit();
+            arrows.splice(i, 1);
+            caughtByTree = true;
+            break;
+          }
+        }
+        if (caughtByTree) continue;
+        const hx = hunterCol() * TILE + TILE / 2, hy = TILE * 0.5;
+        if (Math.abs(a.x - hx) < TILE * 0.44 && Math.abs(a.y - hy) < TILE * 0.52) {
+          hunterCatch = { t: 1.0, dir: a.dx >= 0 ? -1 : 1 };
+          hunterBubble = { text: 'Gracias, novato', life: 2.3 };
+          spawnParticles(hx, hy - TILE * 0.1, '#fde047', 4);
+          playGold();
+          arrows.splice(i, 1);
+          continue;
+        }
+        for (let mi = moles.length - 1; mi >= 0; mi--) {
+          const m = moles[mi];
+          if (Math.hypot(a.x - m.x, a.y - m.y) < TILE * 0.48) {
+            damageMole(m, a.dmg || 1.5);
+            spawnParticles(m.x, m.y, '#f87171', 7);
+            playHit();
+            arrows.splice(i, 1);
+            break;
+          }
+        }
+      }
+      if (hunterCatch.t > 0) hunterCatch.t = Math.max(0, hunterCatch.t - FDT * 1.4);
+      if (hunterBubble.life > 0) hunterBubble.life = Math.max(0, hunterBubble.life - FDT);
+    }
+
+    function drawArrows() {
+      const cosP = Math.cos(camPitch);
+      for (let i = 0; i < arrows.length; i++) {
+        const a = arrows[i];
+        const ax = Math.round(a.x), ay = Math.round(projY(a.y));
+        const visAng = Math.atan2(a.dy * cosP, a.dx);
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(visAng);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-P * 2, -Math.floor(P / 2), P * 4, P);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(P, -Math.floor(P / 2), P, P);
+        ctx.restore();
+      }
+    }
+
+
+    function cellHash(a, b, k) {
+      let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 1, 668265263) ^ Math.imul(k + 1, 2147483647);
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return (h ^ (h >>> 16)) >>> 0;
+    }
+
+    function snap(v) { return Math.round(v / P) * P; }
+
+    // Cielo y fondo continuo 2.5D (cubre todo el cuadro en 0°..180° sin mostrar vacíos)
+    const SKY_COLORS = ['#2563eb', '#3b82f6', '#60a5fa', '#7dd3fc', '#bae6fd'];
+    const CLOUD_SHAPE = [[2,5],[1,8],[0,10],[1,8]];
+    const CLOUDS = [{ y: 0.18, x: 0.1, sp: 6 }, { y: 0.45, x: 0.55, sp: 4 }, { y: 0.72, x: 0.85, sp: 8 }];
+
+    function drawBackdrop() {
+      const W = canvas.width, H = canvas.height;
+      const R = Math.ceil(Math.hypot(W, H)) + TILE * 2;
+      const X0 = Math.floor((miner.x - R) / P) * P, XE = Math.ceil((miner.x + R) / P) * P;
+      const Y0 = Math.floor((miner.y - R) / P) * P, YE = Math.ceil((miner.y + R) / P) * P;
+      const cosP = Math.cos(camPitch), absCos = Math.abs(cosP);
+      const hz = slabHalfZ();
+      const horizonBase = projY(TILE);
+      const skyEdge = cosP >= 0 ? (horizonBase + hz) : (horizonBase - hz);
+
+      const bothSky = miner.row === 0 && absCos < 0.45;
+      ctx.fillStyle = bothSky ? '#3b82f6' : '#160c06';
+      ctx.fillRect(X0, Y0, XE - X0, YE - Y0);
+
+      const drawSkyBand = function(topY, botY, flipDir, withDecor) {
+        if (botY <= topY) return;
+        const span = Math.max(TILE * 2, botY - topY);
+        const bandH = Math.ceil(span / SKY_COLORS.length);
+        for (let i = 0; i < SKY_COLORS.length; i++) {
+          const ci = !flipDir ? i : (SKY_COLORS.length - 1 - i);
+          const y = topY + i * bandH;
+          ctx.fillStyle = SKY_COLORS[ci];
+          ctx.fillRect(X0, y, XE - X0, bandH + 1);
+          if (i < SKY_COLORS.length - 1) {
+            ctx.fillStyle = SKY_COLORS[!flipDir ? (ci + 1) : (ci - 1)];
+            for (let x = X0 + (i % 2) * P; x < XE; x += P * 2) ctx.fillRect(x, y + bandH - P, P, P);
+          }
+        }
+        if (!withDecor) return;
+
+        // Sol pixel art siempre en la parte alta del cielo visible
+        const visX0 = Math.floor((miner.x - W * 0.5) / P) * P;
+        const skyH = Math.min(span, SKY_ROWS * TILE);
+        const sx = visX0 + snap(W * (flipDir ? 0.18 : 0.82));
+        const sy = !flipDir ? (botY - snap(skyH * 0.72)) : (topY + snap(skyH * 0.72));
+        ctx.fillStyle = 'rgba(253,224,71,0.35)'; ctx.fillRect(sx - P * 3, sy - P * 3, P * 6, P * 6);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(sx - P * 2, sy - P * 2, P * 4, P * 4);
+        ctx.fillStyle = '#fef9c3'; ctx.fillRect(sx - P, sy - P, P * 2, P * 2);
+
+        // Nubes siempre derechas (parte blanca arriba y sombra abajo en pantalla)
+        const t = performance.now() / 1000;
+        const nRows = CLOUD_SHAPE.length;
+        CLOUDS.forEach(function(c) {
+          const cw = 10 * P;
+          const x0 = visX0 + snap(((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw);
+          const distFromHorizon = (1 - c.y) * skyH;
+          const y0 = snap(!flipDir ? (botY - distFromHorizon) : (topY + distFromHorizon));
+          for (let j = 0; j < nRows; j++) {
+            const row = flipDir ? CLOUD_SHAPE[nRows - 1 - j] : CLOUD_SHAPE[j];
+            const isShadow = flipDir ? (j === 0) : (j === nRows - 1);
+            ctx.fillStyle = isShadow ? '#dbeafe' : '#ffffff';
+            ctx.fillRect(x0 + row[0] * P, y0 + j * P, row[1] * P, P);
+          }
+        });
+      };
+
+      if (bothSky) {
+        drawSkyBand(Y0, horizonBase + hz, false, cosP >= 0);
+        drawSkyBand(horizonBase - hz, YE, true, cosP < 0);
+      } else if (cosP >= 0) {
+        drawSkyBand(Y0, skyEdge, false, true);
+      } else {
+        drawSkyBand(skyEdge, YE, true, true);
+      }
+    }
+
+    // Cavidad 2.5D proyectada verticalmente (con tapa de agujero en capa 1)
+    const CAV_COLORS = ['#4a3220', '#402a1a', '#362315', '#2c1c10', '#23160c', '#1a1009', '#120b06', '#0a0603'];
+    function drawCavidad25D(c, r) {
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch), hz = slabHalfZ();
+      const shift = cosP >= 0 ? hz : -hz;
+      const yTopMid = projY(r * TILE);
+      const py0 = yTopMid + shift, py1 = projY((r + 1) * TILE) + shift;
+      const y = Math.min(py0, py1), h = Math.abs(py1 - py0);
+      const x = c * TILE;
+      const idx = Math.min(CAV_COLORS.length - 1, Math.max(0, r - 1));
+
+      // Tapa superior de color de agujero en la boca del túnel (capa 1 o hueco abierto arriba)
+      if (r === 1 && sinP >= 0.02) {
+        const ty = yTopMid - hz, th = hz * 2;
+        ctx.fillStyle = '#2c1c10';
+        ctx.fillRect(x, ty, TILE + 0.5, th + 0.6);
+        const rim = Math.max(1, Math.min(P, th * 0.35));
+        ctx.fillStyle = '#160c06';
+        ctx.fillRect(x, cosP >= 0 ? ty : (ty + th - rim), TILE + 0.5, rim);
+        if (cellAt(c - 1, r).type !== 'empty') ctx.fillRect(x, ty, P, th + 0.6);
+        if (cellAt(c + 1, r).type !== 'empty') ctx.fillRect(x + TILE - P, ty, P, th + 0.6);
+      }
+
+      if (h < 0.8) return;
+      ctx.fillStyle = CAV_COLORS[idx];
+      ctx.fillRect(x, y, TILE + 0.5, h + 0.6);
+      const texScale = h / TILE;
+      const shTop = Math.max(1, Math.round(DZ * 0.5 * texScale));
+      if (cellAt(c, r - 1).type !== 'empty') {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(x, cosP >= 0 ? y : (y + h - shTop), TILE, shTop);
+      }
+      if (r > 1) {
+        const hh = cellHash(c, r, 7);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x + (hh % 6) * P + P, y + ((hh >> 4) % 6) * P * texScale, P * 2, Math.max(1, P * texScale));
+      }
+    }
+
+    // ===== BLOQUES FUNDIDOS 2.5D (como mapa_uno.html) =====
+    function blendColor(t) { return t === 'coal' ? '#27272a' : (BLOCK_DEFS[t] || BLOCK_DEFS.dirt).color; }
+    const FRINGE_DEPTH = [0, 0, 1, 1, 1, 2, 2, 3];
+    const FRINGE_ORE = [0, 0, 0, 1, 1];
+    const IS_ORE = { gold: 1, zanotita: 1, coal: 1, iron: 1 };
+
+    function blendCell25D(r, c, x, fy, fh, cell, isFront) {
+      const p = Math.max(2, Math.round(TILE / 12));
+      const n = Math.ceil(TILE / p);
+      const texScale = fh / TILE;
+
+      // Motas fijas
+      for (let k = 0; k < 5; k++) {
+        const hh = cellHash(c, r, k + (isFront ? 0 : 30));
+        ctx.fillStyle = (k % 2) ? 'rgba(0,0,0,0.11)' : 'rgba(255,255,255,0.07)';
+        const sz = (hh >>> 20) % 4 === 0 ? 2 : 1;
+        ctx.fillRect(x + (hh % n) * p, fy + ((hh >>> 8) % n) * p * texScale, p * sz, Math.max(1, p * texScale));
+      }
+
+      // Bordes fundidos con vecinos de otro tipo (arriba, abajo, izquierda, derecha)
+      const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+      for (let sd = 0; sd < 4; sd++) {
+        const nb = cellAt(c + sides[sd][0], r + sides[sd][1]);
+        if (!nb || nb.type === 'empty' || nb.type === cell.type) continue;
+        ctx.fillStyle = blendColor(nb.type);
+        for (let i = 0; i < n; i++) {
+          const gx = sd < 2 ? c * n + i : r * n + i;
+          const gy = sd === 0 ? r : sd === 1 ? r + 1 : sd === 2 ? c : c + 1;
+          const tbl = (IS_ORE[nb.type] || IS_ORE[cell.type]) ? FRINGE_ORE : FRINGE_DEPTH;
+          const dp = tbl[cellHash(gx, gy, 11 + (sd >> 1)) % tbl.length] * p;
+          if (!dp) continue;
+          const w = Math.min(p, TILE - i * p);
+          const visSd = (!isFront && sd < 2) ? (1 - sd) : sd;
+          if (visSd === 0) ctx.fillRect(x + i * p, fy, w, Math.max(1, dp * texScale));
+          else if (visSd === 1) { const dh = Math.max(1, dp * texScale); ctx.fillRect(x + i * p, fy + fh - dh, w, dh); }
+          else if (visSd === 2) ctx.fillRect(x, fy + i * p * texScale, dp, Math.max(1, w * texScale));
+          else ctx.fillRect(x + TILE - dp, fy + i * p * texScale, dp, Math.max(1, w * texScale));
+        }
+      }
+    }
+
+    // Bloque 2.5D Pixel Art con fusión continua entre bloques
+    function drawBlock25D(c, r, cell) {
+      const def = D25_BLOCK(cell.type);
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+      const hz = slabHalfZ();
+      const x = c * TILE;
+      const yTopMid = projY(r * TILE), yBotMid = projY((r + 1) * TILE);
+
+      // Cara frontal (cosP > 0) o cara trasera ("otra cara", cosP < 0)
+      if (Math.abs(cosP) >= 0.02) {
+        const isFront = cosP >= 0;
+        const shift = isFront ? hz : -hz;
+        const py0 = yTopMid + shift, py1 = yBotMid + shift;
+        const fy = Math.min(py0, py1), fh = Math.abs(py1 - py0);
+        const texScale = fh / TILE;
+
+        if (cell.type === 'coal') {
+          const gr = ctx.createLinearGradient(x, fy, x + TILE, fy + fh);
+          gr.addColorStop(0, '#050506');
+          gr.addColorStop(0.55, '#27272a');
+          gr.addColorStop(1, '#71717a');
+          ctx.fillStyle = gr;
+        } else {
+          ctx.fillStyle = def.color;
+        }
+        ctx.fillRect(x, fy, TILE + 0.5, fh + 0.6);
+
+        if (cell.type !== 'metal') {
+          blendCell25D(r, c, x, fy, fh, cell, isFront);
+          if (!isFront) {
+            ctx.fillStyle = 'rgba(0,0,0,0.16)';
+            ctx.fillRect(x, fy, TILE + 0.5, fh + 0.6);
+          }
+        } else {
+          ctx.fillStyle = 'rgba(255,255,255,0.10)';
+          ctx.fillRect(x + 4, fy + fh * 0.45, TILE - 8, Math.max(1, 3 * texScale));
+          ctx.fillStyle = 'rgba(250,204,21,0.35)';
+          ctx.fillRect(x + P * 2, fy + fh * 0.5, TILE - P * 4, Math.max(1, P * texScale));
+        }
+
+        if (cell.type === 'gold') {
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(x + P * 2, fy + P * 2 * texScale, P * 2, Math.max(1, P * 2 * texScale));
+          ctx.fillRect(x + TILE - P * 4, fy + fh - P * 4 * texScale, P * 2, Math.max(1, P * 2 * texScale));
+        } else if (cell.type === 'zanotita') {
+          ctx.fillStyle = '#f97316';
+          ctx.fillRect(x + P * 4, fy + P * 4 * texScale, P * 3, Math.max(1, P * 3 * texScale));
+        } else if (cell.type === 'iron') {
+          ctx.fillStyle = '#f5f5f4';
+          ctx.fillRect(x + P * 3, fy + P * 2 * texScale, P * 2, Math.max(1, P * texScale));
+        }
+
+        // Borde solo contra aire/vacío (no entre bloques sólidos)
+        if (cellAt(c, r + 1).type === 'empty' && fh >= 4) {
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.fillRect(x, isFront ? (fy + fh - Math.max(1, P * texScale)) : fy, TILE + 0.5, Math.max(1, P * texScale));
+        }
+
+        // Grietas pixel art
+        const hitsTaken = cell.maxHits - cell.hitsLeft;
+        if (hitsTaken > 0 && fh >= 4) {
+          ctx.fillStyle = 'rgba(0,0,0,0.72)';
+          ctx.fillRect(x + P * 3, fy + P * 2 * texScale, P, Math.max(1, P * 4 * texScale));
+          if (hitsTaken >= 2) ctx.fillRect(x + P * 7, fy + P * 2 * texScale, P, Math.max(1, P * 4 * texScale));
+          if (hitsTaken >= 3) ctx.fillRect(x + P * 5, fy + P * 2 * texScale, P, Math.max(1, P * 7 * texScale));
+        }
+      }
+
+      // Cara superior 2.5D (se expande al pasar por arriba del mapa hacia 90°)
+      const emptyAbove = r === 0 || cellAt(c, r - 1).type === 'empty';
+      if (emptyAbove && sinP >= 0.02) {
+        const ty = yTopMid - hz, th = hz * 2;
+        const isGrass = r === 1 && cell.type !== 'metal';
+        ctx.fillStyle = isGrass ? '#4fae4c' : def.top;
+        ctx.fillRect(x, ty, TILE + 0.5, th + 0.6);
+        if (th >= 4) {
+          const tScale = th / TILE;
+          const h1 = cellHash(c, r, 91);
+          ctx.fillStyle = isGrass ? '#3f9a3f' : 'rgba(0,0,0,0.14)';
+          ctx.fillRect(x + (h1 % 8) * P + P, ty + ((h1 >>> 4) % 8) * P * tScale, P * 2, Math.max(1, P * 2 * tScale));
+          if (isGrass) {
+            ctx.fillStyle = '#6cc766';
+            ctx.fillRect(x + ((h1 >>> 8) % 8) * P + P, ty + ((h1 >>> 12) % 8) * P * tScale, P, Math.max(1, P * tScale));
+          }
+        }
+        ctx.fillStyle = isGrass ? '#3f9a3f' : 'rgba(255,255,255,0.20)';
+        ctx.fillRect(x, cosP >= 0 ? (ty + th - Math.min(P, th)) : ty, TILE + 0.5, Math.min(P, th));
+      }
+    }
+
+    // Césped fundido con la tierra y briznas en la fila 1 (como mapa_uno.html)
+    function drawGrassFront() {
+      if (!grid[1]) return;
+      const cosP = Math.cos(camPitch);
+      if (Math.abs(cosP) < 0.08) return;
+      const gp = Math.max(4, Math.round(TILE / 8));
+      const shift = cosP >= 0 ? slabHalfZ() : -slabHalfZ();
+      const y1 = projY(TILE) + shift;
+      const dir = cosP >= 0 ? 1 : -1;
+      const gh = Math.max(1, gp * Math.abs(cosP));
+      const cols = ['#4fae4c', '#3f9a3f', '#5cb857'];
+      const dens = [0.75, 0.5, 0.3, 0.12];
+      const R = Math.ceil(Math.hypot(canvas.width, canvas.height)) + TILE * 2;
+      const c0 = Math.floor((miner.x - R) / TILE), c1 = Math.ceil((miner.x + R) / TILE);
+
+      for (let c = c0; c <= c1; c++) {
+        const cell = cellAt(c, 1);
+        if (!cell || cell.type === 'empty' || cell.type === 'metal') continue;
+        const x = c * TILE;
+        for (let k = 0; k * gp < TILE; k++) {
+          const hx = x + k * gp, w = Math.min(gp, x + TILE - hx);
+          ctx.fillStyle = cols[cellHash(c * 50 + k, 1, 21) % 3];
+          ctx.fillRect(hx, dir > 0 ? y1 : (y1 - gh), w, gh);
+          for (let j = 0; j < dens.length; j++) {
+            if ((cellHash(c * 50 + k, j + 2, 22) % 100) / 100 < dens[j]) {
+              ctx.fillStyle = cols[cellHash(c * 50 + k, j + 2, 23) % 3];
+              const py = dir > 0 ? (y1 + gh * (j + 1)) : (y1 - gh * (j + 2));
+              ctx.fillRect(hx, py, w, gh);
+            }
+          }
+          if (cellHash(c * 50 + k, 9, 24) % 5 < 2) {
+            ctx.fillStyle = '#6cc766';
+            ctx.fillRect(hx, dir > 0 ? (y1 - gh) : y1, w, gh);
+          }
+        }
+      }
+    }
+
+    // Física direccional de resistencia y destrucción al romper el bloque de soporte
+    function updateBushes() {
+      for (let i = bushes.length - 1; i >= 0; i--) {
+        const b = bushes[i];
+        const bx = b.col * TILE + TILE / 2;
+        if (!b.dying && grid[1] && grid[1][b.col] && grid[1][b.col].type === 'empty') {
+          b.dying = true;
+          b.fallT = 0;
+          b.fallDir = Math.random() < 0.5 ? -1 : 1;
+          b.rustle = 1;
+          spawnParticles(bx, TILE * 0.55, '#4ade80', 6);
+          spawnParticles(bx, TILE * 0.55, '#22c55e', 5);
+          spawnParticles(bx, TILE * 0.72, '#78350f', 4);
+          playBreak();
+        }
+        if (b.dying) {
+          b.fallT += FDT * 1.9;
+          if (Math.random() < 0.35) spawnParticles(bx + (Math.random() - 0.5) * TILE * 0.4, TILE * 0.5, '#4ade80', 1);
+          if (b.fallT >= 1) bushes.splice(i, 1);
+          continue;
+        }
+        const dx = miner.x - bx;
+        const inside = miner.row === 0 && Math.abs(dx) < TILE * 0.62;
+        if (inside && isMoving()) {
+          const moveX = miner.face === 'right' ? 1 : (miner.face === 'left' ? -1 : 0);
+          const moveY = miner.face === 'down' ? 1 : (miner.face === 'up' ? -1 : 0);
+          b.tense = true;
+          b.sway += (moveX * 1.15 - b.sway) * Math.min(1, FDT * 14);
+          b.swayV = 0;
+          b.pushY += (moveY - b.pushY) * Math.min(1, FDT * 12);
+          b.rustle = 0;
+          b.leafT += FDT;
+          if (b.leafT > 0.18) {
+            b.leafT = 0;
+            spawnParticles(bx + moveX * TILE * 0.35, TILE * 0.42, Math.random() < 0.5 ? '#4ade80' : '#22c55e', 1);
+          }
+        } else {
+          if (b.tense) {
+            b.tense = false;
+            b.swayV = -b.sway * 15;   // latigazo de regreso al soltar la tensión
+            b.rustle = 1;             // vibración de hojas al volver de golpe
+          }
+          b.rustle = Math.max(0, b.rustle - FDT * 2.2);
+          b.pushY += (0 - b.pushY) * Math.min(1, FDT * 14);
+          b.swayV += (-b.sway * 320 - b.swayV * 8.5) * FDT;
+          b.sway += b.swayV * FDT;
+          if (Math.abs(b.sway) < 0.002 && Math.abs(b.swayV) < 0.002) { b.sway = 0; b.swayV = 0; }
+        }
+        for (let ai = b.arrows.length - 1; ai >= 0; ai--) {
+          const sa = b.arrows[ai];
+          sa.life -= FDT;
+          sa.vib = Math.max(0, sa.vib - FDT * 1.8);
+          if (sa.life <= 0) b.arrows.splice(ai, 1);
+        }
+      }
+    }
+
+    // Capa trasera del arbusto (sombra, tronco visible abajo y follaje de fondo)
+    function drawBushBack(b) {
+      if (!b.dying && (!grid[1] || !grid[1][b.col] || grid[1][b.col].type === 'empty')) return;
+      const ft = b.dying ? Math.min(1, b.fallT || 0) : 0;
+      const cx = Math.round(b.col * TILE + TILE / 2), cy = Math.round(projY(TILE / 2 + ft * ft * TILE * 0.6));
+      const u = Math.max(2, Math.round(TILE / 24));
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+      const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
+      const sw = Math.round(b.sway * 3.2), sy = Math.round(b.pushY * 1.5);
+      const px = function(gx, gy, gw, gh, c) {
+        ctx.fillStyle = c;
+        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+      };
+      ctx.save();
+      if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - ft);
+      ctx.translate(cx, cy);
+      if (ft > 0) { ctx.rotate((b.fallDir || 1) * ft * 0.45); ctx.scale(1 - ft * 0.35, (1 - ft * 0.45) * signY); }
+      else ctx.scale(1, signY);
+      ctx.translate(-cx, -cy);
+      const bY = function(gy) { return Math.round(gy * (0.42 + 0.58 * absCos)); };
+      const bH = function(gh) { return Math.max(1, Math.round(gh * (0.42 + 0.58 * absCos))); };
+
+      px(-6, bY(7), 12, 3, 'rgba(0,0,0,0.34)');
+      // Pequeño tronco anclado abajo (visible debajo de las hojas)
+      px(-2, bY(4), 4, bH(4), '#78350f');
+      px(-1, bY(4), 2, bH(4), '#92400e');
+      // Follaje trasero inclinado hacia la dirección de movimiento
+      px(-7 + sw, bY(-4) + sy - Math.round(sinP * 2), 14, bH(7) + Math.round(sinP * 3), '#14532d');
+      px(-6 + sw, bY(-5) + sy - Math.round(sinP * 2), 12, bH(6) + Math.round(sinP * 2), '#15803d');
+      ctx.restore();
+    }
+
+    // Capa delantera del arbusto (envuelve al minero y se dobla hacia su dirección)
+    function drawBushFront(b) {
+      if (!b.dying && (!grid[1] || !grid[1][b.col] || grid[1][b.col].type === 'empty')) return;
+      const ft = b.dying ? Math.min(1, b.fallT || 0) : 0;
+      const cx = Math.round(b.col * TILE + TILE / 2), cy = Math.round(projY(TILE / 2 + ft * ft * TILE * 0.6));
+      const u = Math.max(2, Math.round(TILE / 24));
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+      const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
+      const swLead = Math.round(b.sway * 4.5), swMid = Math.round(b.sway * 3.0), swTrail = Math.round(b.sway * 1.6);
+      const sy = Math.round(b.pushY * 2.0);
+      const vib = b.rustle > 0.03 ? Math.round(Math.sin(performance.now() * 0.065 + b.col) * b.rustle * 1.5) : 0;
+      const px = function(gx, gy, gw, gh, c) {
+        ctx.fillStyle = c;
+        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+      };
+      ctx.save();
+      if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - ft);
+      ctx.translate(cx, cy);
+      if (ft > 0) { ctx.rotate((b.fallDir || 1) * ft * 0.45); ctx.scale(1 - ft * 0.35, (1 - ft * 0.45) * signY); }
+      else ctx.scale(1, signY);
+      ctx.translate(-cx, -cy);
+      const bY = function(gy) { return Math.round(gy * (0.42 + 0.58 * absCos)); };
+      const bH = function(gh) { return Math.max(1, Math.round(gh * (0.42 + 0.58 * absCos))); };
+
+      const leftShift  = b.sway < 0 ? swLead : swTrail;
+      const rightShift = b.sway > 0 ? swLead : swTrail;
+
+      // Hojas laterales dobladas hacia la dirección de avance
+      px(-8 + leftShift + vib, bY(-2) + sy, 5, bH(6) + Math.round(sinP * 2), '#15803d');
+      px(-7 + leftShift + vib, bY(-3) + sy, 4, bH(5) + Math.round(sinP * 2), '#22c55e');
+      px(3 + rightShift + vib, bY(-2) + sy, 5, bH(6) + Math.round(sinP * 2), '#15803d');
+      px(3 + rightShift + vib, bY(-3) + sy, 4, bH(5) + Math.round(sinP * 2), '#22c55e');
+
+      // Follaje frontal medio (deja ver el tronco debajo en bY(5..7))
+      px(-5 + swMid, bY(0) + sy, 10, bH(4) + Math.round(sinP * 1), '#22c55e');
+      px(-4 + swMid, bY(-1) + sy, 8, bH(3), '#4ade80');
+      if (b.var % 2 === 0) {
+        px(-4 + leftShift,  bY(0) + sy, 2, bH(2), '#86efac');
+        px(2 + rightShift,  bY(1) + sy, 2, bH(2), '#86efac');
+      } else {
+        px(-4 + leftShift,  bY(1) + sy, 2, bH(2), '#f43f5e');
+        px(2 + rightShift,  bY(0) + sy, 2, bH(2), '#f43f5e');
+      }
+      ctx.restore();
+
+      // Flechas clavadas en el arbusto (se mecen con el follaje y vibran al impactar)
+      for (let ai = 0; ai < b.arrows.length; ai++) {
+        const sa = b.arrows[ai];
+        const ax = Math.round(cx + sa.ox + swMid * u);
+        const ay = Math.round(projY(TILE * 0.5 + sa.oy) + sy * u * signY);
+        const twang = sa.vib > 0 ? Math.sin(performance.now() * 0.065 + ai) * sa.vib * 0.24 : 0;
+        const visAng = Math.atan2(sa.dy * cosP, sa.dx) + twang;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, sa.life * 2);
+        ctx.translate(ax, ay);
+        ctx.rotate(visAng);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-P * 3, -Math.floor(P / 2), P * 3, P);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-P * 3, -Math.floor(P / 2), P, P);
+        ctx.restore();
+      }
+    }
+
+    // Física de árboles (resorte al recibir flechas y destrucción al romper el soporte)
+    function updateTrees() {
+      for (let i = trees.length - 1; i >= 0; i--) {
+        const tr = trees[i];
+        const tx = tr.col * TILE + TILE / 2;
+        if (!tr.dying && grid[1] && grid[1][tr.col] && grid[1][tr.col].type === 'empty') {
+          tr.dying = true;
+          tr.fallT = 0;
+          tr.fallDir = Math.random() < 0.5 ? -1 : 1;
+          tr.rustle = 1;
+          spawnParticles(tx, -TILE * 0.3, '#4ade80', 8);
+          spawnParticles(tx, -TILE * 0.1, '#22c55e', 6);
+          spawnParticles(tx, TILE * 0.65, '#78350f', 6);
+          playBreak();
+        }
+        if (tr.dying) {
+          tr.fallT += FDT * 1.45;
+          if (Math.random() < 0.4) spawnParticles(tx + tr.fallDir * tr.fallT * TILE * 0.6, -TILE * 0.2 + tr.fallT * TILE * 0.6, '#4ade80', 1);
+          if (tr.fallT >= 1) trees.splice(i, 1);
+          continue;
+        }
+        tr.rustle = Math.max(0, tr.rustle - FDT * 2.2);
+        tr.swayV += (-tr.sway * 220 - tr.swayV * 8) * FDT;
+        tr.sway += tr.swayV * FDT;
+        if (Math.abs(tr.sway) < 0.002 && Math.abs(tr.swayV) < 0.002) { tr.sway = 0; tr.swayV = 0; }
+        for (let ai = tr.arrows.length - 1; ai >= 0; ai--) {
+          const sa = tr.arrows[ai];
+          sa.life -= FDT;
+          sa.vib = Math.max(0, sa.vib - FDT * 1.8);
+          if (sa.life <= 0) tr.arrows.splice(ai, 1);
+        }
+      }
+    }
+
+    // Tronco del árbol 2.5D
+    function drawTreeTrunk(tr) {
+      if (!tr.dying && (!grid[1] || !grid[1][tr.col] || grid[1][tr.col].type === 'empty')) return;
+      const ft = tr.dying ? Math.min(1, tr.fallT || 0) : 0;
+      const cx = Math.round(tr.col * TILE + TILE / 2), cy = Math.round(projY(TILE * 0.5 + ft * ft * TILE * 0.45));
+      const u = Math.max(2, Math.round(TILE / 24));
+      const cosP = Math.cos(camPitch), absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
+      const px = function(gx, gy, gw, gh, c) {
+        ctx.fillStyle = c;
+        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+      };
+      ctx.save();
+      if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, (ft - 0.35) / 0.65));
+      ctx.translate(cx, cy);
+      if (ft > 0) ctx.rotate((tr.fallDir || 1) * ft * ft * 1.15 * signY);
+      ctx.scale(1, signY);
+      ctx.translate(-cx, -cy);
+      const bY = function(gy) { return Math.round(gy * (0.38 + 0.62 * absCos)); };
+      const bH = function(gh) { return Math.max(1, Math.round(gh * (0.38 + 0.62 * absCos))); };
+
+      px(-7, bY(7), 14, 3, 'rgba(0,0,0,0.34)');
+      px(-4, bY(6), 8, bH(3), '#451a03');   // raíces
+      px(-3, bY(-10), 6, bH(17), '#78350f'); // tronco
+      px(-1, bY(-10), 3, bH(17), '#92400e'); // luz corteza
+      px(-2, bY(-2), 1, bH(5), '#451a03');   // veta
+      ctx.restore();
+    }
+
+    // Copa de hojas del árbol 2.5D (tapa al minero en transición alta y en la cara 2)
+    function drawTreeCanopy(tr) {
+      if (!tr.dying && (!grid[1] || !grid[1][tr.col] || grid[1][tr.col].type === 'empty')) return;
+      const ft = tr.dying ? Math.min(1, tr.fallT || 0) : 0;
+      const angFall = (tr.fallDir || 1) * ft * ft * 1.15;
+      const baseWy = TILE * 0.5 + ft * ft * TILE * 0.45;
+      const relY = -TILE * 0.88;
+      const tipX = -Math.sin(angFall) * relY;
+      const tipY = baseWy + Math.cos(angFall) * relY;
+      const cx = Math.round(tr.col * TILE + TILE / 2 + tipX), cy = Math.round(projY(tipY));
+      const u = Math.max(2, Math.round(TILE / 24));
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+      const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
+      const sw = Math.round(tr.sway * 3.5);
+      const vib = tr.rustle > 0.03 ? Math.round(Math.sin(performance.now() * 0.065 + tr.col) * tr.rustle * 1.4) : 0;
+      const px = function(gx, gy, gw, gh, c) {
+        ctx.fillStyle = c;
+        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+      };
+      ctx.save();
+      if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, (ft - 0.35) / 0.65));
+      ctx.translate(cx, cy);
+      if (ft > 0) ctx.rotate(angFall * signY);
+      ctx.scale(1, signY);
+      ctx.translate(-cx, -cy);
+      const bY = function(gy) { return Math.round(gy * (0.48 + 0.52 * absCos)); };
+      const bH = function(gh) { return Math.max(1, Math.round(gh * (0.48 + 0.52 * absCos))); };
+
+      // Copa amplia en pixel art
+      px(-11 + sw + vib, bY(-4) - Math.round(sinP * 2), 22, bH(11) + Math.round(sinP * 4), '#14532d');
+      px(-10 + sw + vib, bY(-7) - Math.round(sinP * 2), 20, bH(12) + Math.round(sinP * 4), '#15803d');
+      px(-8 + sw,        bY(-10) - Math.round(sinP * 2), 16, bH(11) + Math.round(sinP * 3), '#22c55e');
+      px(-5 + sw,        bY(-12) - Math.round(sinP * 1), 10, bH(6) + Math.round(sinP * 2), '#4ade80');
+      px(-4 + sw,        bY(-9), 3, bH(2), '#86efac');
+      px(3 + sw,         bY(-6), 3, bH(2), '#86efac');
+      if (tr.var % 2 === 1) {
+        px(-6 + sw, bY(-3), 2, bH(2), '#f43f5e');
+        px(4 + sw,  bY(-7), 2, bH(2), '#f43f5e');
+      }
+      ctx.restore();
+
+      // Flechas clavadas en el árbol
+      for (let ai = 0; ai < tr.arrows.length; ai++) {
+        const sa = tr.arrows[ai];
+        const ax = Math.round(cx + sa.ox + sw * u);
+        const ay = Math.round(projY(sa.wy));
+        const twang = sa.vib > 0 ? Math.sin(performance.now() * 0.065 + ai) * sa.vib * 0.24 : 0;
+        const visAng = Math.atan2(sa.dy * cosP, sa.dx) + twang;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, sa.life * 2);
+        ctx.translate(ax, ay);
+        ctx.rotate(visAng);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-P * 3, -Math.floor(P / 2), P * 3, P);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-P * 3, -Math.floor(P / 2), P, P);
+        ctx.restore();
+      }
+    }
+
+    // Dibujo pixel art 2.5D del Cazador con transición diagonal continua (0°..180°)
+    function drawHunter(col) {
+      const cx = Math.round(col * TILE + TILE / 2), cy = Math.round(projY(TILE / 2));
+      const u = Math.max(1, TILE / 28);
+      const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+      const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
+      const backView = cosP < 0;
+      const px = function(gx, gy, gw, gh, c) {
+        ctx.fillStyle = c;
+        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+      };
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, signY);
+      ctx.translate(-cx, -cy);
+
+      const bY = function(gy) { return Math.round(gy * (0.35 + 0.65 * absCos)); };
+      const bH = function(gh) { return Math.max(1, Math.round(gh * (0.35 + 0.65 * absCos))); };
+
+      // Sombra anclada al suelo
+      px(-6, bY(7), 12, 3, 'rgba(0,0,0,0.36)');
+
+      // Botas de cuero y capa de explorador
+      px(-4, bY(6), 3, bH(2), '#451a03'); px(1, bY(6), 3, bH(2), '#451a03');
+      px(-5, bY(-1), 10, bH(7), backView ? '#14532d' : '#166534');
+      if (!backView) {
+        px(-5, bY(-1), 2, bH(7), '#14532d');
+        px(-4, bY(2), 8, bH(1), '#78350f');   // cinturón de cuero
+        px(-1, bY(2), 2, bH(1), '#eab308');   // hebilla
+        px(-3, bY(-1), 6, bH(2), '#a16207');  // bufanda de cazador
+        // Arco de madera en mano derecha
+        px(5, bY(-3), 2, bH(8), '#92400e');
+        px(6, bY(-2), 1, bH(6), '#b45309');
+        px(4, bY(-2), 1, bH(6), '#e2e8f0');   // cuerda tensa
+        px(3, bY(0), 5, bH(1), '#d6d3d1');    // flecha
+        px(7, bY(0), 2, bH(1), '#f8fafc');    // punta
+        // Carcaj asomando por el hombro
+        px(-6, bY(-4), 2, bH(4), '#78350f');
+        px(-6, bY(-5), 1, bH(1), '#f8fafc');
+      } else {
+        // Espalda: capa verde y carcaj lleno de flechas
+        px(-5, bY(-2), 10, bH(8), '#14532d');
+        px(-3, bY(-3) - Math.round(sinP * 2), 4, bH(8) + Math.round(sinP * 2), '#78350f');
+        px(-3, bY(-5) - Math.round(sinP * 2), 1, bH(2), '#f8fafc');
+        px(-1, bY(-5) - Math.round(sinP * 2), 1, bH(2), '#f8fafc');
+        px(5, bY(-3), 2, bH(7), '#92400e');
+      }
+
+      // Rostro bajo la capucha (se oculta suavemente al subir hacia 90°)
+      const faceVis = Math.max(0, (absCos - 0.18) / 0.82);
+      if (faceVis > 0.05) {
+        const fh = Math.max(1, Math.round(6 * faceVis));
+        const fy = Math.round(-7 * absCos);
+        px(-4, fy, 8, fh, backView ? '#14532d' : '#fcd9b6');
+        if (!backView && faceVis > 0.4) {
+          px(-2, fy + 1, 1, Math.max(1, Math.round(2 * faceVis)), '#1e293b');
+          px(1, fy + 1, 1, Math.max(1, Math.round(2 * faceVis)), '#1e293b');
+        }
+      }
+
+      // Capucha verde de cazador con pluma roja/dorada
+      const hoodY = Math.round(-9 * absCos - 4 * sinP);
+      const hoodH = Math.round(3 + sinP * 6);
+      const topY = Math.round(-12 * absCos - 3 * sinP);
+      const topH = Math.round(3 + sinP * 3);
+      px(-5, hoodY, 10, hoodH, '#15803d');
+      px(-4, topY, 8, topH, '#166534');
+      px(-3, topY + 1, 6, Math.max(1, topH - 2), '#22c55e');
+      // Pluma roja llamativa
+      px(3, topY - 2, 2, 3, '#ef4444');
+      px(4, topY - 3, 2, 2, '#fde047');
+
+      // Animación de atrapar la flecha en el aire y guardarla en el carcaj
+      if (hunterCatch.t > 0) {
+        const ct = hunterCatch.t;
+        if (ct > 0.52) {
+          // Brazo extendido atrapando la flecha al vuelo
+          const ex = hunterCatch.dir < 0 ? -8 : 6;
+          px(hunterCatch.dir < 0 ? -7 : 5, bY(-2), 2, bH(2), '#166534');
+          px(ex, bY(-3), 2, bH(2), '#fcd9b6');
+          px(ex - 2, bY(-4), 6, bH(1), '#92400e');
+          px(ex + (hunterCatch.dir < 0 ? -2 : 3), bY(-4), 1, bH(1), '#f8fafc');
+        } else {
+          // Guardándola hacia el carcaj detrás del hombro
+          px(-6, bY(-5), 2, bH(3), '#fcd9b6');
+          px(-6, bY(-7), 1, bH(3), '#92400e');
+          px(-6, bY(-7), 1, bH(1), '#f8fafc');
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawHunterBubble() {
+      if (hunterBubble.life <= 0) return;
+      const hx = Math.round(hunterCol() * TILE + TILE / 2);
+      const hy = Math.round(projY(TILE * 0.5));
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, hunterBubble.life * 2.5);
+      ctx.translate(hx, hy);
+      ctx.rotate(-getCamRoll());
+      const fz = Math.max(10, Math.round(TILE * 0.25));
+      ctx.font = '800 ' + fz + 'px monospace';
+      const tw = ctx.measureText(hunterBubble.text).width;
+      const bw = Math.ceil(tw + 14), bh = Math.ceil(fz + 10);
+      const bx = Math.round(-bw / 2), by = Math.round(-TILE * 0.92 - bh);
+      // Globo pixel art con colita
+      ctx.fillStyle = '#1a0f07';
+      ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      ctx.fillRect(-3, by + bh + 2, 6, 4);
+      ctx.fillStyle = '#fffbe6';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillRect(-2, by + bh, 4, 3);
+      ctx.fillStyle = '#1a0f07';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hunterBubble.text, 0, by + Math.floor(bh / 2) + 1);
+      ctx.restore();
+    }
+
+    // Minero en pixel art 2.5D con vistas diagonales continuas (0°..180°)
+    function drawBlasts() {
+      const now = performance.now();
+      blasts.forEach(function(b) {
+        const cx = snap(b.col * TILE + TILE / 2), cy = snap(projY(b.row * TILE + TILE / 2));
+        const secs = Math.max(0, Math.ceil((b.fuseEnd - now) / 1000));
+        const c0 = Math.max(0, b.col - 1), c1 = Math.min(COLS - 1, b.col + 1), r0 = Math.max(0, b.row - 1), r1 = b.row + 1;
+        const pyA = projY(r0 * TILE), pyB = projY((r1 + 1) * TILE);
+        ctx.fillStyle = 'rgba(239,68,68,' + (0.16 + 0.1 * Math.sin(now / 110)) + ')';
+        ctx.fillRect(c0 * TILE, Math.min(pyA, pyB), (c1 - c0 + 1) * TILE, Math.abs(pyB - pyA));
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(cx - P * 2, cy - P * 2, P * 4, P * 5);
+        ctx.fillStyle = '#fef2f2'; ctx.fillRect(cx - P * 2, cy, P * 4, P);
+        ctx.fillStyle = Math.random() < 0.5 ? '#fde047' : '#fb923c'; ctx.fillRect(cx, cy - P * 4, P * 2, P * 2);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-getCamRoll());
+        ctx.textAlign = 'center'; ctx.font = 'bold ' + Math.round(TILE * 0.45) + 'px monospace';
+        ctx.fillStyle = '#000'; ctx.fillText(String(secs), 2, -TILE * 0.5 + 2);
+        ctx.fillStyle = '#fff'; ctx.fillText(String(secs), 0, -TILE * 0.5);
+        ctx.restore();
+      });
+      for (let i = blastFx.length - 1; i >= 0; i--) {
+        const f = blastFx[i]; f.life -= 0.06;
+        if (f.life <= 0) { blastFx.splice(i, 1); continue; }
+        const bh = TILE * 3 * Math.max(0.25, Math.abs(Math.cos(camPitch)));
+        ctx.fillStyle = 'rgba(251,146,60,' + (f.life * 0.55) + ')';
+        ctx.fillRect(f.x - TILE * 1.5, projY(f.y) - bh / 2, TILE * 3, bh);
+      }
+    }
+
+    // ----- Entidades del juego dibujadas con su sprite normal pero proyectadas (aplastadas) según la inclinación -----
+    function ent(wy, fn) {
+      const cosP = Math.cos(camPitch), k = (0.35 + 0.65 * Math.abs(cosP)) * (cosP >= 0 ? 1 : -1);
+      ctx.save();
+      ctx.translate(0, projY(wy));
+      ctx.scale(1, k);
+      ctx.translate(0, -wy);
+      fn();
+      ctx.restore();
+    }
+    // De "otra cara" se ve el frente/espalda al revés
+    function swapFace(o, fn) {
+      if (Math.cos(camPitch) >= 0 || !o || (o.face !== 'up' && o.face !== 'down')) { fn(); return; }
+      const f = o.face; o.face = f === 'up' ? 'down' : 'up';
+      try { fn(); } finally { o.face = f; }
+    }
+    function upright(x, wy, fn) {   // texto/barras: siempre derechos respecto a la pantalla
+      ctx.save(); ctx.translate(x, projY(wy)); ctx.rotate(-getCamRoll()); fn(); ctx.restore();
+    }
+
+    // ----- Escenografía (arbustos y árboles) según la semilla del mundo, igual para todos los jugadores -----
+    function genScenery(seed) {
+      bushes = []; trees = []; arrows = [];
+      if (!grid[1]) return;
+      const bRand = rowRng(seed, 999), bRoll = bRand();
+      const bCount = bRoll < 0.30 ? 0 : (bRoll < 0.70 ? 1 : 2), bCand = [];
+      for (let c = 0; c < COLS; c++) {
+        if (c === START_COL) continue;
+        if (NPCS.some(function(n) { return Math.abs(n.col - c) <= 0; })) continue;
+        if (grid[1][c] && grid[1][c].type !== 'empty' && grid[1][c].type !== 'metal') bCand.push(c);
+      }
+      for (let i = 0; i < bCount && bCand.length > 0; i++) {
+        const pick = Math.floor(bRand() * bCand.length);
+        bushes.push({ col: bCand.splice(pick, 1)[0], var: i, sway: 0, swayV: 0, pushY: 0, rustle: 0, leafT: 0, tense: false, arrows: [] });
+      }
+      const tRand = rowRng(seed, 1001), tRoll = tRand();
+      const tCount = bCount === 0 ? (tRoll < 0.57 ? 1 : 2) : (tRoll < 0.30 ? 0 : (tRoll < 0.70 ? 1 : 2));
+      const tCand = bCand.slice();
+      for (let i = 0; i < tCount && tCand.length > 0; i++) {
+        const pick = Math.floor(tRand() * tCand.length);
+        trees.push({ col: tCand.splice(pick, 1)[0], var: i, sway: 0, swayV: 0, rustle: 0, arrows: [] });
+      }
+    }
+
+    // ----- Arco: mantener el botón de golpe carga; soltar dispara -----
+    function bowActive() { return bowCharge.active; }
+    function bowStart(id) { startBowCharge(id, 0, 0); }
+    function bowAim(dx, dy) { if (bowCharge.active) { bowCharge.angle = screenDirToWorldAngle(dx, dy); miner.face = angleToFace(bowCharge.angle); } }
+    function bowFace(f) { if (bowCharge.active) bowCharge.angle = dirToAngle(f); }
+
+    function label() {
+      const deg = Math.round(camPitch * 180 / Math.PI);
+      return deg < 30 ? 'Frontal' : (deg > 150 ? 'Otra cara' : (deg >= 70 && deg <= 110 ? 'Arriba' : '2.5D')) + ' · ' + deg + '°';
+    }
+
+    // ----- Un cuadro del mundo (se llama dentro de la transformación de cámara del juego) -----
+    function world() {
+      const cosP = Math.cos(camPitch), camRoll = getCamRoll();
+      ctx.save();
+      if (camRoll !== 0) {
+        ctx.translate(miner.x, miner.y); ctx.rotate(camRoll); ctx.translate(-miner.x, -miner.y);
+      }
+      drawBackdrop();
+      const R = Math.ceil(Math.hypot(canvas.width, canvas.height)) + TILE * 2;
+      let r0, r1;
+      if (Math.abs(cosP) > 0.08) {
+        r0 = Math.max(0, Math.floor((miner.y - R / Math.abs(cosP)) / TILE));
+        r1 = Math.min(grid.length - 1, Math.ceil((miner.y + R / Math.abs(cosP)) / TILE));
+      } else { r0 = Math.max(0, miner.row - 8); r1 = Math.min(grid.length - 1, miner.row + 8); }
+      const c0 = Math.floor((miner.x - R) / TILE), c1 = Math.ceil((miner.x + R) / TILE);
+
+      updateBlasts(); updateMoles();
+      joyTick(); updateMiner();
+      updateBushes(); updateTrees(); updateBowCharge(); updateArrows();
+
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (cellAt(c, r).type === 'empty' && r > 0) drawCavidad25D(c, r);
+
+      const minerVisRow = Math.max(0, Math.floor(miner.y / TILE));
+      const hc = hunterCol();
+      for (let r = r1; r >= r0; r--) {
+        for (let c = c0; c <= c1; c++) { const cell = cellAt(c, r); if (cell.type !== 'empty') drawBlock25D(c, r, cell); }
+        if (r === 1) drawGrassFront();
+        if (r === 0) {
+          for (let ti = 0; ti < trees.length; ti++) { if (cosP >= 0) drawTreeTrunk(trees[ti]); if (cosP >= 0.82) drawTreeCanopy(trees[ti]); }
+          for (let bi = 0; bi < bushes.length; bi++) drawBushBack(bushes[bi]);
+          const keep = MERCHANT_COL;
+          NPCS.forEach(function(n) {
+            if (n.tipo === 'cazador') { drawHunter(n.col); return; }
+            MERCHANT_COL = n.col;
+            ent(TILE / 2, function() {
+              if (n.tipo === 'herrero') drawBlacksmith(); else if (n.tipo === 'sastre') drawTailor(); else if (n.tipo === 'curandero') drawHealer(); else drawMerchant();
+            });
+          });
+          MERCHANT_COL = keep;
+        }
+        for (let mi = 0; mi < moles.length; mi++) {
+          if (Math.max(0, Math.floor(moles[mi].y / TILE)) === r) { const m = moles[mi]; ent(m.y, function() { drawMole(m); }); }
+        }
+        if (minerVisRow === r) drawSelf();
+        if (r === 0) {
+          for (let bi = 0; bi < bushes.length; bi++) drawBushFront(bushes[bi]);
+          for (let ti = 0; ti < trees.length; ti++) { if (cosP < 0) drawTreeTrunk(trees[ti]); if (cosP < 0.82) drawTreeCanopy(trees[ti]); }
+        }
+      }
+      if (minerVisRow < r0 || minerVisRow > r1) drawSelf();
+      drawRemotePlayers(ent, swapFace, upright);
+
+      // Bloques adyacentes minables
+      if (!isMoving()) {
+        const shift = cosP >= 0 ? slabHalfZ() : -slabHalfZ();
+        [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function(d) {
+          const nc = miner.col + d[0], nr = miner.row + d[1];
+          if (nc >= 0 && nc < COLS && nr >= 0 && nr < grid.length && grid[nr][nc].type !== 'empty') {
+            const py0 = projY(nr * TILE) + shift, py1 = projY((nr + 1) * TILE) + shift;
+            const by = Math.min(py0, py1), bh = Math.abs(py1 - py0);
+            if (bh >= 2) { ctx.strokeStyle = 'rgba(251,191,36,0.75)'; ctx.lineWidth = 2; ctx.strokeRect(nc * TILE + 2, by + 2, TILE - 4, bh - 4); }
+          }
+        });
+      }
+      drawBlasts(); drawArrows(); drawBowAim(); drawHunterBubble();
+      if (HORA.n > 0.01) {   // noche: el mundo se tiñe de azul (igual que en los otros mapas)
+        const k = 0.88 * HORA.n, T = [255 - (255 - 88) * k, 255 - (255 - 104) * k, 255 - (255 - 188) * k], Rr = R * 1.6;
+        ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(' + Math.round(T[0]) + ',' + Math.round(T[1]) + ',' + Math.round(T[2]) + ')';
+        ctx.fillRect(miner.x - Rr, miner.y - Rr, Rr * 2, Rr * 2); ctx.restore();
+      }
+      if (miner.row >= 1 || subAmt > 0.01) drawSubsuelo();
+
+      updateAttackBtn();
+      const lab = MAP.plano ? '' : (camPitch > 0.02 ? ' · ' + Math.round(camPitch * 180 / Math.PI) + '°' : '');
+      if (miner.row !== shownDepth || lab !== D25._lab) {
+        shownDepth = miner.row; D25._lab = lab;
+        document.getElementById('depth').textContent = 'Profundidad ' + shownDepth + lab;
+      }
+      upright(miner.x, miner.y - TILE * 0.62, function() {
+        const bw = TILE * 0.8, bx = -bw / 2, by = 0, pct = handEmpty() ? 0 : heldUses() / heldMax();
+        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+        ctx.fillStyle = pct > 0.5 ? '#22c55e' : (pct > 0.2 ? '#eab308' : '#ef4444');
+        ctx.fillRect(bx, by, bw * pct, 4);
+      });
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= 0.05;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+        ctx.fillRect(snap(p.x), snap(projY(p.y)), p.size, p.size);
+        ctx.globalAlpha = 1;
+      }
+      for (let i = floaters.length - 1; i >= 0; i--) {
+        const f = floaters[i];
+        f.y -= 0.8; f.life -= 0.02;
+        if (f.life <= 0) { floaters.splice(i, 1); continue; }
+        ctx.save(); ctx.translate(f.x, projY(f.y)); ctx.rotate(-camRoll);
+        ctx.globalAlpha = f.life; ctx.fillStyle = f.color || '#fde047';
+        ctx.font = 'bold ' + Math.round(TILE * 0.34) + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(f.text, 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+    function drawSelf() {
+      ent(miner.y, function() {
+        swapFace(miner, function() { drawMiner(miner, heldType(), isMoving(), PERFIL ? lookOf(PERFIL.color, PERFIL.color2) : undefined); });
+      });
+    }
+    function reset() { camPitch = 0; arrows = []; hunterCatch = { t: 0, dir: 1 }; hunterBubble = { text: '', life: 0 }; }
+
+    return {
+      world: world, resize: resize, genScenery: genScenery, reset: reset, label: label,
+      get pitch() { return camPitch; }, set pitch(v) { camPitch = Math.max(0, Math.min(Math.PI, v)); },
+      back: function() { return Math.cos(camPitch) < 0; },
+      projY: projY, getCamRoll: getCamRoll, cellAt: cellAt,
+      bowActive: bowActive, bowStart: bowStart, bowAim: bowAim, bowFace: bowFace, releaseBow: releaseBow, bowCharge: bowCharge,
+      hunterBubbleSay: function(t) { hunterBubble = { text: t, life: 2.3 }; }
+    };
+  })();
+
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -6133,6 +7304,7 @@
       ctx.save();                       // (2) mundo (se desplaza con la cámara)
       ctx.translate(-Math.round(camX), -Math.round(camY));
 
+      if (MAP.d25) { D25.world(); } else {
       drawSky();
       if (MAP.plano) drawParkBack();
 
@@ -6379,6 +7551,7 @@
         ctx.globalAlpha = 1;
       }
 
+      }   // fin del mundo 2D (en el mapa 2.5D lo dibuja D25.world)
       ctx.restore();                    // fin (2) mundo
 
       // Destello rojo al recibir daño
@@ -6877,7 +8050,7 @@
     }
 
     // Dibuja a los demás jugadores y sus topos (y flechas si están fuera de pantalla)
-    function drawRemotePlayers() {
+    function drawRemotePlayers(ent, swapFace, upright) {   // en el mapa 2.5D recibe las funciones de proyección
       if (!mp.active) return;
       Object.keys(mp.players).forEach(function(id) {
         const p = mp.players[id];
@@ -6890,15 +8063,19 @@
 
         const color = p.color || ('hsl(' + p.hue + ', 70%, 45%)');
         const tagColor = p.color ? lighten(nameBase(p.color, p.color2, p.ncol), 0.45) : 'hsl(' + p.hue + ', 90%, 75%)';
-        drawMiner(p, p.held, moving, p.color ? lookOf(p.color, p.color2) : color);
+        const dibuja = function() { drawMiner(p, p.held, moving, p.color ? lookOf(p.color, p.color2) : color); };
+        if (ent) ent(p.y, function() { swapFace(p, dibuja); }); else dibuja();
 
         // Nombre sobre la cabeza
-        ctx.font = 'bold ' + Math.round(TILE * 0.24) + 'px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillText(p.name, p.x + 1, p.y - TILE * 0.62 + 1);
-        ctx.fillStyle = tagColor;
-        ctx.fillText(p.name, p.x, p.y - TILE * 0.62);
+        const nombre = function(ox, oy) {
+          ctx.font = 'bold ' + Math.round(TILE * 0.24) + 'px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillText(p.name, ox + 1, oy + 1);
+          ctx.fillStyle = tagColor;
+          ctx.fillText(p.name, ox, oy);
+        };
+        if (upright) upright(p.x, p.y, function() { nombre(0, -TILE * 0.62); }); else nombre(p.x, p.y - TILE * 0.62);
 
         // Fuera de pantalla: marcador en el borde con su profundidad
         const top = camY;
