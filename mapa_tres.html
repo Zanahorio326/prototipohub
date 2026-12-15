@@ -880,14 +880,20 @@
   </div>
 
   <!-- Entrar a una partida con su código (se abre tocando el panel de información) -->
-  <div id="code-modal" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(10,6,3,.7);align-items:center;justify-content:center;padding:16px">
-    <div style="width:100%;max-width:290px;padding:14px;text-align:center;background:#1d120a;border:4px solid #6b4423;box-shadow:0 5px 0 #0a0603,inset 0 0 0 2px #120a05;color:#f0e2c8;font-family:var(--px-font,monospace);image-rendering:pixelated">
-      <div style="font-size:.95rem;color:#fbbf24;letter-spacing:.06em">PARTIDA</div>
-      <div id="code-mine" style="margin:8px 0;font-size:.8rem;color:#b79c76"></div>
-      <input id="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" style="width:100%;box-sizing:border-box;padding:10px;text-align:center;font:inherit;font-size:1.2rem;letter-spacing:.3em;text-transform:uppercase;color:#fff;background:#150c06;border:3px solid #5a3a1e;border-radius:0;outline:none">
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button id="code-cancel" style="flex:1;padding:9px 4px;font:inherit;font-size:.85rem;color:#fff;background:#5a3a1e;border:3px solid #2b1a0e;border-bottom-width:6px;border-radius:0">Cancelar</button>
-        <button id="code-go" style="flex:1;padding:9px 4px;font:inherit;font-size:.85rem;color:#fff;background:#b3402c;border:3px solid #5e1c10;border-bottom-width:6px;border-radius:0">Entrar</button>
+  <div id="code-modal" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(10,6,3,.7);align-items:center;justify-content:center;padding:10px">
+    <div style="width:100%;max-width:470px;max-height:100%;overflow:auto;padding:12px;background:#1d120a;border:4px solid #6b4423;box-shadow:0 5px 0 #0a0603,inset 0 0 0 2px #120a05;color:#f0e2c8;font-family:var(--px-font,monospace);image-rendering:pixelated">
+      <div style="font-size:.95rem;color:#fbbf24;letter-spacing:.08em;text-align:center;margin-bottom:8px">INFORMACIÓN</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div id="info-rows" style="flex:1 1 210px;min-width:0;font-size:.74rem;line-height:1.35"></div>
+        <div style="flex:1 1 150px;min-width:0;text-align:center">
+          <div style="font-size:.7rem;color:#b79c76;margin-bottom:5px">ENTRAR A OTRA PARTIDA</div>
+          <div id="code-mine" style="margin-bottom:6px;font-size:.78rem;color:#f0e2c8"></div>
+          <input id="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" style="width:100%;box-sizing:border-box;padding:8px;text-align:center;font:inherit;font-size:1.1rem;letter-spacing:.3em;text-transform:uppercase;color:#fff;background:#150c06;border:3px solid #5a3a1e;border-radius:0;outline:none">
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="code-cancel" style="flex:1;padding:8px 4px;font:inherit;font-size:.8rem;color:#fff;background:#5a3a1e;border:3px solid #2b1a0e;border-bottom-width:6px;border-radius:0">Cerrar</button>
+            <button id="code-go" style="flex:1;padding:8px 4px;font:inherit;font-size:.8rem;color:#fff;background:#b3402c;border:3px solid #5e1c10;border-bottom-width:6px;border-radius:0">Entrar</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -8002,7 +8008,17 @@
         mp.active ? '👥 ' + (1 + Object.keys(mp.players).length) + ' en línea · #' + String(mp.epoch || '').slice(-4) : '';
     }
 
+    let sinArcoNube = false;   // si las reglas publicadas aún no conocen el arco, se guarda todo lo demás sin él
     function getSaveData() {
+      if (sinArcoNube && tools.some(function(t) { return t.type === 'bow'; })) {
+        const idx = []; tools.forEach(function(t, i) { if (t.type !== 'bow') idx.push(i); });
+        const hi = idx.indexOf(heldIdx);
+        return {
+          life: life, heldIdx: hi,
+          tools: idx.map(function(i) { const t = tools[i]; return { type: t.type, uses: t.uses, max: toolMax(t), up: toolStars(t) > 0, stars: toolStars(t) }; }),
+          ore: oreSlots.map(function(o) { return o ? { type: o.type, n: o.n } : null; })
+        };
+      }
       return {
         life: life,
         heldIdx: heldIdx,
@@ -8063,12 +8079,18 @@
       lastSaved = str;
       cloud.save(data).then(function() {
         saveRetries = 0;
-        setCloudStatus('☁️ Guardado', '#4ade80');
+        setCloudStatus(sinArcoNube ? '☁️ Guardado (sin arco)' : '☁️ Guardado', sinArcoNube ? '#fbbf24' : '#4ade80');
       }).catch(function(e) {
         lastSaved = '';
         console.warn('No se pudo guardar:', e);
         // Si las reglas lo frenan por ir demasiado rápido (p. ej. justo tras un intercambio), se reintenta en unos segundos sin alarmar
         if (e && e.code === 'permission-denied' && saveRetries < 5) { saveRetries++; setTimeout(saveNow, 4000); return; }
+        if (e && e.code === 'permission-denied' && !sinArcoNube && tools.some(function(t) { return t.type === 'bow'; })) {
+          // Las reglas de Firestore publicadas todavía no incluyen el arco: se guarda el resto de la partida y se avisa
+          sinArcoNube = true; saveRetries = 0; setTimeout(saveNow, 300);
+          flashHint('Publica las reglas nuevas de Firestore para guardar el arco');
+          return;
+        }
         setCloudStatus('⚠️ Sin guardar (' + String((e && (e.code || e.message)) || 'error').slice(0, 28) + ')', '#f59e0b');
       });
     }
@@ -8296,11 +8318,30 @@
     // Forzar la entrada a una partida con su código (los 4 últimos caracteres del mundo, visibles en el panel)
     (function() {
       const modal = document.getElementById('code-modal'), inp = document.getElementById('code-input');
-      function abrir() {
-        document.getElementById('code-mine').textContent = mp.active ? 'La tuya: #' + String(mp.epoch).slice(-4).toUpperCase() : 'Sin conexión a partidas';
-        inp.value = ''; modal.style.display = 'flex'; setTimeout(function() { inp.focus(); }, 50);
+      const rows = document.getElementById('info-rows');
+      let tick = null;
+      function esc(t) { return String(t).replace(/[&<>]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+      function fila(k, v, col) { return '<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px solid #3a2412"><span style="flex:0 0 86px;color:#b79c76">' + k + '</span><span style="flex:1;min-width:0;overflow-wrap:anywhere;color:' + (col || '#f0e2c8') + '">' + v + '</span></div>'; }
+      function pinta() {
+        const code = mp.active ? '#' + String(mp.epoch || '').slice(-4).toUpperCase() : '—';
+        const otros = Object.keys(mp.players).map(function(k) { return mp.players[k].name || 'Minero'; });
+        const yo = (PERFIL && PERFIL.nombre) || mp.name || 'Minero';
+        const grados = (MAP.d25 && D25.pitch > 0.02) ? ' · cámara ' + Math.round(D25.pitch * 180 / Math.PI) + '°' : '';
+        const err = /⚠|Sin /.test(cloudMsg);
+        rows.innerHTML =
+          fila('Jugador', esc(yo)) +
+          fila('Mapa', esc(MAP.nombre || '')) +
+          fila('Profundidad', 'capa ' + miner.row + grados) +
+          fila('Conexión', esc(cloudMsg || '—'), err ? '#fbbf24' : cloudColor) +
+          fila('En línea', mp.active ? (1 + otros.length) + (otros.length ? ' · ' + esc(yo) + ', ' + otros.map(esc).join(', ') : ' · solo tú') : 'sin conexión a partidas', mp.active ? '#f0e2c8' : '#fbbf24') +
+          fila('Partida', code);
+        document.getElementById('code-mine').textContent = mp.active ? 'La tuya: ' + code : 'Sin conexión a partidas';
       }
-      function cerrar() { modal.style.display = 'none'; inp.blur(); }
+      function abrir() {
+        pinta(); clearInterval(tick); tick = setInterval(pinta, 500);
+        inp.value = ''; modal.style.display = 'flex';
+      }
+      function cerrar() { modal.style.display = 'none'; inp.blur(); clearInterval(tick); }
       function entrar() {
         const code = inp.value.trim().replace(/^#/, '').toLowerCase();
         if (code.length < 4) { flashHint('Escribe el código de 4 letras'); return; }
