@@ -6174,6 +6174,36 @@
       }
     }
 
+    // Niebla: en la superficie (altura 0) no se ve lo que hay desde la capa 1 hacia abajo. Se disipa suavemente al entrar a la capa 1.
+    function drawFog(fx0, fw, bottomY) {
+      fogAmt += ((miner.row === 0 && !MAP.plano ? 1 : 0) - fogAmt) * 0.1;
+      if (fogAmt > 0.01) {
+        // En píxeles: casi un bloque entero de franjas con borde tramado; después se oscurece poco a poco hasta negro
+        const P = Math.max(4, Math.round(TILE / 8));
+        const fogTop = TILE + P * 5;
+        const FX0 = fx0, FW = fw;               // empieza debajo del césped
+        const STEPS = 7;
+        const A0 = 0.85;                           // opacidad al terminar la transición
+        const aOf = function(k) { return A0 * fogAmt * Math.min(1, Math.max(0, k / STEPS)); };
+        for (let k = 0; k < STEPS; k++) {
+          const y = fogTop + k * P;
+          ctx.fillStyle = 'rgba(2,6,23,' + aOf(k + 0.5) + ')';
+          ctx.fillRect(FX0, y, FW, P);
+          ctx.fillStyle = 'rgba(2,6,23,' + aOf(k + 1.5) + ')';
+          for (let x = FX0 + (k % 2) * P; x < FX0 + FW; x += P * 2) ctx.fillRect(x, y, P, P);
+        }
+        const solidTop = fogTop + STEPS * P;
+        const fogBottom = bottomY;
+        const BAND = P * 2, DEEP = TILE * 6;       // a los 6 bloques de profundidad ya es negro total
+        for (let y = solidTop; y < fogBottom; y += BAND) {
+          const f = Math.min(1, (y - solidTop) / DEEP);
+          const k = 1 - f;
+          ctx.fillStyle = 'rgba(' + Math.round(2 * k) + ',' + Math.round(6 * k) + ',' + Math.round(23 * k) + ',' + ((A0 + (1 - A0) * f) * fogAmt) + ')';
+          ctx.fillRect(FX0, y, FW, Math.min(BAND, Math.ceil(fogBottom) - y));   // sin solapar: si no, se ven rayitas
+        }
+      }
+    }
+
   // =====================================================================
   // 2.5D (mapa dos): la cámara se inclina de frontal (0°) a vista superior (90°) y "otra cara" (180°).
   // Portado de la maqueta 2.5D. Solo dibuja; la lógica (bloques, topos, red, inventario) es la del juego.
@@ -6396,74 +6426,103 @@
 
     function snap(v) { return Math.round(v / P) * P; }
 
-    // Cielo y fondo continuo 2.5D (cubre todo el cuadro en 0°..180° sin mostrar vacíos)
-    const SKY_COLORS = ['#2563eb', '#3b82f6', '#60a5fa', '#7dd3fc', '#bae6fd'];
-    const CLOUD_SHAPE = [[2,5],[1,8],[0,10],[1,8]];
-    const CLOUDS = [{ y: 0.18, x: 0.1, sp: 6 }, { y: 0.45, x: 0.55, sp: 4 }, { y: 0.72, x: 0.85, sp: 8 }];
-
+    // Cielo y fondo continuo 2.5D (cubre todo el cuadro en 0°..180° sin mostrar vacíos).
+    // Usa el MISMO cielo del mapa 1 (franjas con tramado, sol, luna, estrellas, colinas y nubes, con su ciclo de día y noche).
     function drawBackdrop() {
-      const W = canvas.width, H = canvas.height;
-      const R = Math.ceil(Math.hypot(W, H)) + TILE * 2;
+      HORA = cicloHora();
+      const nn = HORA.n;
+      const W = canvas.width;
+      const R = Math.ceil(Math.hypot(W, canvas.height)) + TILE * 2;
       const X0 = Math.floor((miner.x - R) / P) * P, XE = Math.ceil((miner.x + R) / P) * P;
       const Y0 = Math.floor((miner.y - R) / P) * P, YE = Math.ceil((miner.y + R) / P) * P;
       const cosP = Math.cos(camPitch), absCos = Math.abs(cosP);
       const hz = slabHalfZ();
       const horizonBase = projY(TILE);
       const skyEdge = cosP >= 0 ? (horizonBase + hz) : (horizonBase - hz);
-
       const bothSky = miner.row === 0 && absCos < 0.45;
       ctx.fillStyle = bothSky ? '#3b82f6' : '#160c06';
       ctx.fillRect(X0, Y0, XE - X0, YE - Y0);
+      const SKC = SKY_COLORS.map(function(c, i) { return nn > 0.005 ? mezcla(c, SKY_NIGHT[i], nn) : c; });
+      const NB = SKY_COLORS.length, skyH = SKY_ROWS * TILE;
+      const Ps = Math.max(4, Math.round(TILE / 8));   // "píxel" del cielo: igual que en el mapa 1
+      const scr0 = Math.floor((miner.x - W / 2) / Ps) * Ps;   // el cielo queda fijo respecto a la pantalla
 
-      const drawSkyBand = function(topY, botY, flipDir, withDecor) {
-        if (botY <= topY) return;
-        const span = Math.max(TILE * 2, botY - topY);
-        const bandH = Math.ceil(span / SKY_COLORS.length);
-        for (let i = 0; i < SKY_COLORS.length; i++) {
-          const ci = !flipDir ? i : (SKY_COLORS.length - 1 - i);
-          const y = topY + i * bandH;
-          ctx.fillStyle = SKY_COLORS[ci];
-          ctx.fillRect(X0, y, XE - X0, bandH + 1);
-          if (i < SKY_COLORS.length - 1) {
-            ctx.fillStyle = SKY_COLORS[!flipDir ? (ci + 1) : (ci - 1)];
-            for (let x = X0 + (i % 2) * P; x < XE; x += P * 2) ctx.fillRect(x, y + bandH - P, P, P);
+      // dir = -1: el cielo está arriba del horizonte; dir = +1: la "otra cara" lo muestra invertido
+      const skyBand = function(hor, dir, withDecor) {
+        const bandH = Math.ceil(skyH / NB);
+        const far = dir < 0 ? Y0 : YE;
+        if (dir < 0) ctx.fillRect(X0, far, 0, 0);
+        ctx.fillStyle = SKC[0];
+        if (dir < 0) ctx.fillRect(X0, Y0, XE - X0, Math.max(0, hor - skyH - Y0)); else ctx.fillRect(X0, hor + skyH, XE - X0, Math.max(0, YE - hor - skyH));
+        for (let i = 0; i < NB; i++) {
+          const y = dir < 0 ? hor - skyH + i * bandH : hor + (NB - 1 - i) * bandH;
+          ctx.fillStyle = SKC[i]; ctx.fillRect(X0, y, XE - X0, bandH + 1);
+          if (i < NB - 1) {
+            ctx.fillStyle = SKC[i + 1];
+            const yy = dir < 0 ? y + bandH - Ps : y - Ps + bandH * 0;   // borde tramado hacia el lado del horizonte
+            const yd = dir < 0 ? y + bandH - Ps : hor + (NB - 1 - i) * bandH - Ps;
+            for (let x = X0 + (i % 2) * Ps; x < XE; x += Ps * 2) ctx.fillRect(x, dir < 0 ? yy : yd + (dir > 0 ? 0 : 0), Ps, Ps);
           }
         }
         if (!withDecor) return;
-
-        // Sol pixel art siempre en la parte alta del cielo visible
-        const visX0 = Math.floor((miner.x - W * 0.5) / P) * P;
-        const skyH = Math.min(span, SKY_ROWS * TILE);
-        const sx = visX0 + snap(W * (flipDir ? 0.18 : 0.82));
-        const sy = !flipDir ? (botY - snap(skyH * 0.72)) : (topY + snap(skyH * 0.72));
-        ctx.fillStyle = 'rgba(253,224,71,0.35)'; ctx.fillRect(sx - P * 3, sy - P * 3, P * 6, P * 6);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(sx - P * 2, sy - P * 2, P * 4, P * 4);
-        ctx.fillStyle = '#fef9c3'; ctx.fillRect(sx - P, sy - P, P * 2, P * 2);
-
-        // Nubes siempre derechas (parte blanca arriba y sombra abajo en pantalla)
-        const t = performance.now() / 1000;
-        const nRows = CLOUD_SHAPE.length;
-        CLOUDS.forEach(function(c) {
-          const cw = 10 * P;
-          const x0 = visX0 + snap(((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw);
-          const distFromHorizon = (1 - c.y) * skyH;
-          const y0 = snap(!flipDir ? (botY - distFromHorizon) : (topY + distFromHorizon));
-          for (let j = 0; j < nRows; j++) {
-            const row = flipDir ? CLOUD_SHAPE[nRows - 1 - j] : CLOUD_SHAPE[j];
-            const isShadow = flipDir ? (j === 0) : (j === nRows - 1);
-            ctx.fillStyle = isShadow ? '#dbeafe' : '#ffffff';
-            ctx.fillRect(x0 + row[0] * P, y0 + j * P, row[1] * P, P);
+        const sg = dir < 0 ? -1 : 1;                         // hacia "arriba" del cielo
+        const px = function(f) { return scr0 + Math.round(f * W / Ps) * Ps; };
+        const py = function(f) { return Math.round((hor + sg * (1 - f) * skyH * 0 + sg * skyH * (1 - f) * 1) / Ps) * Ps; };
+        const up = function(h) { return Math.round((hor + sg * h) / Ps) * Ps; };   // altura h sobre el horizonte
+        if (nn > 0.02) {
+          for (let i = 0; i < 46; i++) {
+            const fx = ((Math.sin(i * 91.3) * 43758.5) % 1 + 1) % 1, fy = (((Math.sin(i * 17.7 + 3) * 24634.6) % 1 + 1) % 1) * 0.78;
+            ctx.fillStyle = 'rgba(254,243,199,' + (nn * (i % 3 ? 0.75 : 1)) + ')';
+            const sz = i % 7 === 0 ? Ps * 2 : Ps;
+            ctx.fillRect(px(fx), up(skyH * (1 - fy)), sz, sz);
           }
+          const mf = HORA.noche, mx = px(0.1 + 0.8 * mf), my = up(Math.sin(Math.PI * mf) * skyH * 0.68 + Ps * 6), mr = Ps * 4;
+          ctx.globalAlpha = Math.min(1, nn * 1.2);
+          for (let dy = -mr; dy <= mr; dy += Ps) { const w = Math.floor(Math.sqrt(mr * mr - dy * dy) / Ps) * Ps; ctx.fillStyle = '#e8eefc'; ctx.fillRect(mx - w, my + dy, w * 2, Ps); }
+          ctx.fillStyle = '#b7c3df'; ctx.fillRect(mx - Ps * 2, my - Ps, Ps * 2, Ps * 2); ctx.fillRect(mx + Ps, my + Ps * 2, Ps * 2, Ps * 2);
+          ctx.globalAlpha = 1;
+        }
+        if (nn < 0.98) {
+          const df = HORA.dia, sxx = px(0.08 + 0.84 * df), syy = up(Math.sin(Math.PI * df) * skyH * 0.7 + Ps * 4), sr = Ps * 4;
+          ctx.globalAlpha = 1 - nn;
+          const baja = Math.sin(Math.PI * df) < 0.35;
+          for (let dy = -sr - Ps; dy <= sr + Ps; dy += Ps) { const w = Math.floor(Math.sqrt(Math.max(0, (sr + Ps) * (sr + Ps) - dy * dy)) / Ps) * Ps; ctx.fillStyle = baja ? 'rgba(251,146,60,0.55)' : 'rgba(253,224,71,0.35)'; ctx.fillRect(sxx - w, syy + dy, w * 2, Ps); }
+          for (let dy = -sr; dy <= sr; dy += Ps) { const w = Math.floor(Math.sqrt(sr * sr - dy * dy) / Ps) * Ps; ctx.fillStyle = baja ? '#fb923c' : '#fde047'; ctx.fillRect(sxx - w, syy + dy, w * 2, Ps); }
+          ctx.fillStyle = baja ? '#fed7aa' : '#fff7ae'; ctx.fillRect(sxx - Ps * 2, syy - Ps * 2, Ps * 2, Ps * 2);
+          ctx.globalAlpha = 1;
+        }
+        // colinas lejanas en escalones
+        const hill = function(col, amp, ph, w) {
+          ctx.fillStyle = col;
+          for (let x = Math.floor(X0 / w) * w, i = Math.floor(X0 / w); x < XE; x += w, i++) {
+            const h = Math.max(1, Math.round(amp * (1.6 + Math.sin(i * 0.37 + ph) + 0.6 * Math.sin(i * 0.13 + ph * 2)))) * Ps;
+            if (dir < 0) ctx.fillRect(x, hor - h, w, h); else ctx.fillRect(x, hor, w, h);
+          }
+        };
+        hill(nn > 0.005 ? mezcla('#a4dccb', '#1f3d4d', nn) : '#a4dccb', 1.1, 1.0, Ps * 2);
+        hill(nn > 0.005 ? mezcla('#86d095', '#16332a', nn) : '#86d095', 0.75, 4.0, Ps * 2);
+        // nubes
+        const t = performance.now() / 1000;
+        CLOUDS.forEach(function(c) {
+          const u = Math.max(3, Math.round(Ps * c.s)), cw = 12 * u;
+          const x0 = scr0 + Math.round((((c.x * (W + cw) + t * c.sp) % (W + cw)) - cw) / u) * u;
+          const h = -(c.y * TILE * SKY_ROWS / 4 - TILE);       // altura sobre el horizonte, igual que en el mapa 1
+          const nr = CLOUD_SHAPE.length;
+          CLOUD_SHAPE.forEach(function(r, j) {
+            const jj = dir < 0 ? j : nr - 1 - j;
+            ctx.fillStyle = mezcla(j === nr - 1 ? '#d6e9fb' : '#ffffff', j === nr - 1 ? '#25305a' : '#34406e', nn);
+            ctx.fillRect(x0 + r[0] * u, Math.round((hor + sg * h) / u) * u + (dir < 0 ? j : -j) * u, r[1] * u, u);
+          });
         });
       };
 
       if (bothSky) {
-        drawSkyBand(Y0, horizonBase + hz, false, cosP >= 0);
-        drawSkyBand(horizonBase - hz, YE, true, cosP < 0);
+        skyBand(horizonBase + hz, -1, cosP >= 0);
+        skyBand(horizonBase - hz, 1, cosP < 0);
       } else if (cosP >= 0) {
-        drawSkyBand(Y0, skyEdge, false, true);
+        skyBand(skyEdge, -1, true);
       } else {
-        drawSkyBand(skyEdge, YE, true, true);
+        skyBand(skyEdge, 1, true);
       }
     }
 
@@ -6743,7 +6802,7 @@
       const sw = Math.round(b.sway * 3.2), sy = Math.round(b.pushY * 1.5);
       const px = function(gx, gy, gw, gh, c) {
         ctx.fillStyle = c;
-        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+        { const ax = Math.round(gx * u), ay = Math.round(gy * u); ctx.fillRect(cx + ax, cy + ay, Math.round((gx + gw) * u) - ax, Math.round((gy + gh) * u) - ay); }
       };
       ctx.save();
       if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - ft);
@@ -6777,7 +6836,7 @@
       const vib = b.rustle > 0.03 ? Math.round(Math.sin(performance.now() * 0.065 + b.col) * b.rustle * 1.5) : 0;
       const px = function(gx, gy, gw, gh, c) {
         ctx.fillStyle = c;
-        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+        { const ax = Math.round(gx * u), ay = Math.round(gy * u); ctx.fillRect(cx + ax, cy + ay, Math.round((gx + gw) * u) - ax, Math.round((gy + gh) * u) - ay); }
       };
       ctx.save();
       if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - ft);
@@ -6871,7 +6930,7 @@
       const cosP = Math.cos(camPitch), absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
       const px = function(gx, gy, gw, gh, c) {
         ctx.fillStyle = c;
-        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+        { const ax = Math.round(gx * u), ay = Math.round(gy * u); ctx.fillRect(cx + ax, cy + ay, Math.round((gx + gw) * u) - ax, Math.round((gy + gh) * u) - ay); }
       };
       ctx.save();
       if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, (ft - 0.35) / 0.65));
@@ -6907,7 +6966,7 @@
       const vib = tr.rustle > 0.03 ? Math.round(Math.sin(performance.now() * 0.065 + tr.col) * tr.rustle * 1.4) : 0;
       const px = function(gx, gy, gw, gh, c) {
         ctx.fillStyle = c;
-        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+        { const ax = Math.round(gx * u), ay = Math.round(gy * u); ctx.fillRect(cx + ax, cy + ay, Math.round((gx + gw) * u) - ax, Math.round((gy + gh) * u) - ay); }
       };
       ctx.save();
       if (ft > 0) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, (ft - 0.35) / 0.65));
@@ -6953,13 +7012,13 @@
     // Dibujo pixel art 2.5D del Cazador con transición diagonal continua (0°..180°)
     function drawHunter(col) {
       const cx = Math.round(col * TILE + TILE / 2), cy = Math.round(projY(TILE / 2));
-      const u = Math.max(1, TILE / 28);
+      const u = TILE / 26.25;
       const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
       const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
       const backView = cosP < 0;
       const px = function(gx, gy, gw, gh, c) {
         ctx.fillStyle = c;
-        ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+        { const ax = Math.round(gx * u), ay = Math.round(gy * u); ctx.fillRect(cx + ax, cy + ay, Math.round((gx + gw) * u) - ax, Math.round((gy + gh) * u) - ay); }
       };
 
       ctx.save();
@@ -7110,10 +7169,10 @@
     // Curandero 2.5D: túnica verde con capucha, barba blanca, cruz al pecho y frasco burbujeante
     function drawHealer25(col) {
       const cx = Math.round(col * TILE + TILE / 2), cy = Math.round(projY(TILE / 2));
-      const u = Math.max(1, TILE / 28), t = performance.now() / 1000;
+      const u = TILE / 26.25, t = performance.now() / 1000;
       const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
       const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1, backView = cosP < 0;
-      const px = function(gx, gy, gw, gh, c) { ctx.fillStyle = c; ctx.fillRect(cx + Math.round(gx * u), cy + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u)); };
+      const px = function(gx, gy, gw, gh, c) { ctx.fillStyle = c; { const ax = Math.round(gx * u), ay = Math.round(gy * u); ctx.fillRect(cx + ax, cy + ay, Math.round((gx + gw) * u) - ax, Math.round((gy + gh) * u) - ay); } };
       ctx.save();
       ctx.translate(cx, cy); ctx.scale(1, signY); ctx.translate(-cx, -cy);
       const bY = function(gy) { return Math.round(gy * (0.35 + 0.65 * absCos)); };
@@ -7154,12 +7213,12 @@
       const c1 = (look && look.c1) || (typeof look === 'string' ? look : '#1d4ed8'), c2 = (look && look.c2) || c1, c1d = shadeCol(c1, 0.8);
       const bowC = isSelf ? bowCharge : { active: false, angle: 0, power: 0 };
       p.rollBlend = (p.rollBlend || 0) + ((p.rolling ? 1 : 0) - (p.rollBlend || 0)) * 0.35;
-      const u = Math.max(2, Math.round(TILE / 24));
+      const u = TILE / 26.25;   // misma altura que el minero del mapa 1
       const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
       const absCos = Math.abs(cosP), signY = cosP >= 0 ? 1 : -1;
       const px = function(gx, gy, gw, gh, col) {
         ctx.fillStyle = col;
-        ctx.fillRect(x + Math.round(gx * u), y + Math.round(gy * u), Math.round(gw * u), Math.round(gh * u));
+        { const ax = Math.round(gx * u), ay = Math.round(gy * u); ctx.fillRect(x + ax, y + ay, Math.round((gx + gw) * u) - ax, Math.round((gy + gh) * u) - ay); }
       };
             const wsin = moving ? Math.sin(p.walkT) : 0;
       const bob = moving ? -Math.round(Math.abs(wsin) * 1.2 * Math.max(0.3, absCos)) : 0;
@@ -7562,10 +7621,21 @@
       }
       ent(TILE, drawExits);   // brillos laterales hacia los mapas vecinos
       drawBlasts(); drawArrows(); drawBowAim(); drawHunterBubble();
+      {   // niebla de la superficie sobre el subsuelo (cara frontal inclinada)
+        const sh = cosP >= 0 ? slabHalfZ() : -slabHalfZ(), Rf = Math.ceil(Math.hypot(canvas.width, canvas.height)) + TILE * 4, Pf = Math.max(4, Math.round(TILE / 8));
+        ctx.save(); ctx.translate(0, sh); ctx.translate(0, miner.y); ctx.scale(1, Math.abs(cosP) < 0.02 ? 0.02 * (cosP >= 0 ? 1 : -1) : cosP); ctx.translate(0, -miner.y);
+        drawFog(Math.floor((miner.x - Rf) / (Pf * 2)) * Pf * 2, Rf * 2, miner.y + Rf / Math.max(0.1, Math.abs(cosP)));
+        ctx.restore();
+      }
       if (HORA.n > 0.01) {   // noche: el mundo se tiñe de azul (igual que en los otros mapas)
         const k = 0.88 * HORA.n, T = [255 - (255 - 88) * k, 255 - (255 - 104) * k, 255 - (255 - 188) * k], Rr = R * 1.6;
         ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(' + Math.round(T[0]) + ',' + Math.round(T[1]) + ',' + Math.round(T[2]) + ')';
         ctx.fillRect(miner.x - Rr, miner.y - Rr, Rr * 2, Rr * 2); ctx.restore();
+      }
+      if (HORA.n > 0.01 && miner.row <= 2) {   // lámpara del casco (suma de luz), como en el mapa 1
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (let i = 7; i >= 1; i--) { ctx.fillStyle = 'rgba(255,196,90,' + (0.5 * HORA.n * 0.1) + ')'; ctx.beginPath(); ctx.arc(Math.round(miner.x / P) * P, Math.round((miner.y - TILE * 0.35) / P) * P, TILE * 2.4 * i / 7, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
       }
       if (miner.row >= 1 || subAmt > 0.01) drawSubsuelo();
 
@@ -7613,6 +7683,7 @@
       world: world, resize: resize, genScenery: genScenery, reset: reset, label: label,
       get pitch() { return camPitch; }, set pitch(v) { camPitch = Math.max(0, Math.min(Math.PI, v)); },
       back: function() { return Math.cos(camPitch) < 0; },
+      dbgHunter: drawHunter, dbgHealer: drawHealer25,
       projY: projY, getCamRoll: getCamRoll, cellAt: cellAt, drawPlayer: dibujaJugador, tickBow: function() { updateBowCharge(); updateArrows(); }, drawBowStuff: function() { drawArrows(); drawBowAim(); },
       bowActive: bowActive, bowStart: bowStart, bowAim: bowAim, bowFace: bowFace, releaseBow: releaseBow, bowCharge: bowCharge,
       hunterBubbleSay: function(t) { hunterBubble = { text: t, life: 2.3 }; }
@@ -7811,34 +7882,7 @@
 
       drawNoche();
 
-      // Niebla: en la superficie (altura 0) no se ve lo que hay desde la capa 1 hacia abajo.
-      // Se disipa suavemente al entrar a la capa 1.
-      fogAmt += ((miner.row === 0 && !MAP.plano ? 1 : 0) - fogAmt) * 0.1;
-      if (fogAmt > 0.01) {
-        // En píxeles: casi un bloque entero de franjas con borde tramado; después se oscurece poco a poco hasta negro
-        const P = Math.max(4, Math.round(TILE / 8));
-        const fogTop = TILE + P * 5;
-        const FX0 = Math.floor(camX / (P * 2)) * P * 2, FW = canvas.width + P * 4;               // empieza debajo del césped
-        const STEPS = 7;
-        const A0 = 0.85;                           // opacidad al terminar la transición
-        const aOf = function(k) { return A0 * fogAmt * Math.min(1, Math.max(0, k / STEPS)); };
-        for (let k = 0; k < STEPS; k++) {
-          const y = fogTop + k * P;
-          ctx.fillStyle = 'rgba(2,6,23,' + aOf(k + 0.5) + ')';
-          ctx.fillRect(FX0, y, FW, P);
-          ctx.fillStyle = 'rgba(2,6,23,' + aOf(k + 1.5) + ')';
-          for (let x = FX0 + (k % 2) * P; x < FX0 + FW; x += P * 2) ctx.fillRect(x, y, P, P);
-        }
-        const solidTop = fogTop + STEPS * P;
-        const fogBottom = camY + canvas.height;
-        const BAND = P * 2, DEEP = TILE * 6;       // a los 6 bloques de profundidad ya es negro total
-        for (let y = solidTop; y < fogBottom; y += BAND) {
-          const f = Math.min(1, (y - solidTop) / DEEP);
-          const k = 1 - f;
-          ctx.fillStyle = 'rgba(' + Math.round(2 * k) + ',' + Math.round(6 * k) + ',' + Math.round(23 * k) + ',' + ((A0 + (1 - A0) * f) * fogAmt) + ')';
-          ctx.fillRect(FX0, y, FW, Math.min(BAND, Math.ceil(fogBottom) - y));   // sin solapar: si no, se ven rayitas
-        }
-      }
+      drawFog(Math.floor(camX / (Math.max(4, Math.round(TILE / 8)) * 2)) * Math.max(4, Math.round(TILE / 8)) * 2, canvas.width + Math.max(4, Math.round(TILE / 8)) * 4, camY + canvas.height);
 
       // (Sin pico ya no hay game over: se puede seguir picando con los puños a costa de vida)
       updateAttackBtn();
