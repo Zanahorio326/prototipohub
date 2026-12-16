@@ -1668,7 +1668,7 @@
       const f = function(v) { return Math.round(v + (255 - v) * t); };
       return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
     }
-    const mp = { api: null, active: false, epoch: null, uid: null, name: 'Minero', players: {},
+    const mp = { api: null, active: false, epoch: null, uid: null, name: 'Minero', players: {}, otros: {}, offOtros: null,
                  unsubs: [], worldUnsub: null, lastSend: 0, lastSentStr: '', lastFlush: 0, lastAlive: 0 };
     let pendingCells = {};   // cambios de bloques propios aún sin enviar: "fila_col" -> "d1"
     let fogAmt = 0;          // niebla bajo la capa 1 mientras estás en la superficie (0 = sin niebla, 1 = total)
@@ -8000,12 +8000,28 @@
       cloudColor = color || '#64748b';
       refreshCloudStatus();
     }
+    setInterval(function() { if (mp.active) refreshCloudStatus(); }, 5000);
+    const NOMBRE_MUNDO = { uno20: 'Mapa uno', dos20: 'Mapa dos', cinco: 'Mapa tres' };
+    // Jugadores conectados en los demás mapas: [{name, mapa}]
+    function jugadoresOtrosMapas() {
+      const out = [], now = (mp.api && mp.api.now) ? mp.api.now() : Date.now();
+      Object.keys(mp.otros || {}).forEach(function(wid) {
+        const m = mp.otros[wid] || {};
+        Object.keys(m).forEach(function(uid) {
+          const d = m[uid];
+          if (!d || uid === mp.uid) return;
+          if (now - (d.tsServer || d.ts || 0) > PLAYER_TTL) return;
+          out.push({ name: d.name || 'Minero', mapa: NOMBRE_MUNDO[wid] || wid });
+        });
+      });
+      return out;
+    }
     function refreshCloudStatus() {
       const el = document.getElementById('cloud-status');
       el.textContent = cloudMsg;
       el.style.color = cloudColor;
       document.getElementById('players-online').textContent =
-        mp.active ? '👥 ' + (1 + Object.keys(mp.players).length) + ' en línea · #' + String(mp.epoch || '').slice(-4) : '';
+        mp.active ? '👥 ' + (1 + Object.keys(mp.players).length + jugadoresOtrosMapas().length) + ' en línea · #' + String(mp.epoch || '').slice(-4) : '';
     }
 
     let sinArcoNube = false;   // si las reglas publicadas aún no conocen el arco, se guarda todo lo demás sin él
@@ -8148,6 +8164,9 @@
     function startMultiplayer(api) {
       if (!api.joinWorld) { hideLoading(); return; }
       mp.api = api;
+      if (api && api.watchOtherMaps && !mp.offOtros) {
+        mp.offOtros = api.watchOtherMaps(function(id, val) { mp.otros[id] = val; refreshCloudStatus(); });
+      }
       mp.uid = api.uid;
       mp.name = PERFIL ? PERFIL.nombre : 'Minero ' + String(api.uid).slice(0, 3).toUpperCase();
       if (MAP.plano && api.tiendasWatch) api.tiendasWatch(function(v) { tiendas = v; parkOnTiendas(); });
@@ -8869,6 +8888,15 @@
           // Los eventos de cada jugador llegan antes que este: así "ready" ya trae a todos (aunque no haya nadie)
           onValue(playersR, function() { ready = true; emit(); }, { onlyOnce: true });
           return function() { offs.forEach(function(f) { f(); }); };
+        },
+        // Jugadores de los OTROS mapas (solo conteo y nombres)
+        watchOtherMaps: function(cb) {
+          const offs = [];
+          ['uno20', 'dos20', 'cinco'].forEach(function(id) {
+            if (id === WORLD_ID) return;
+            offs.push(onValue(rref(rdb, 'jugadores/' + id), function(sn) { cb(id, sn.val() || {}); }, function() {}));
+          });
+          return function() { offs.forEach(function(f) { try { f(); } catch (e) {} }); };
         },
         sendPlayer: function(data) { return rset(meR, clean(data)); },
         // --- Tiendas del parque (ocupación de máquinas, cola de duelos y pulsos) ---
